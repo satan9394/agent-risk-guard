@@ -182,6 +182,21 @@
 
 ### Fixed
 
+- **OpenCode 端误伤收敛五轮：检索命令与只读调用不再被拦，13 条「一条命令永久删除」路径同时补回（2026-11-28）**：
+  旧版把「命令字符串里出现了危险词」当成「命令执行了删除」——任何 `Add-Type`、任何 `subprocess.`、
+  `rmSync` / `unlinkSync` 字面量一律 fail-closed，连 `Select-String -Pattern 'rmSync'`、`Get-Help Add-Type`、
+  `python -c "subprocess.run(['git','show',…])"` 都被拒。现按语义分档：`Add-Type` 只在
+  `-TypeDefinition/-MemberDefinition` 载荷含永久删除 API、或出现 `FileSystem::DeleteFile` 且同段无
+  `SendToRecycleBin` 时拦，`-AssemblyName` 与 dll 的 `-Path` 放行；`subprocess` / `os.system` /
+  `child_process` 改为看调用参数里有无删除动词（按引号参数起始位置锚定）；`rmSync` / `rimraf` /
+  `child_process` 要求调用形态。四轮复审又逐个补回被收窄放走的单命令路径：`$var::DeleteFile`、
+  `-TypeDef` 缩写、`-Path *.cs`、`using static` 下的裸 `Delete(`、反引号续行、`cmd /c` / `powershell -c` /
+  `%COMSPEC% /c` 壳与壳内 `if/then/do`、`git -C`/`--git-dir`/`branch -D`/`push -f`、`node:` 前缀、
+  解构 `{ spawn }`、`execFile('git',['clean','-fd'])` 这类参数数组、块内 `if (…) { Add-Type … }`。
+  新增 `skills/agent-risk-guard/tests/opencode-fp-regression.test.ts`（**76 例：25 放行 / 51 拦**，
+  基线取自旧版实测 7/7 全拦的「应放行」样本与 13 条删除复现）。五份副本同步为
+  `3998B0C8DBC9` / 54746 B，`riskguard-wiring-check.ps1` 四项 `[OK]`。
+
 - **巡检自愈长期空转：`riskguard-wiring-check.ps1` 硬编码了仓库旧路径（2026-11-08）**：脚本里写死
   `...\workspace\2026_08_21\agent-risk-guard`（下划线），仓库改为 `2026\08\21` 后该路径不存在，
   计划任务 `RiskGuard_WiringCheck` 每 5 分钟 `exit=2`（实测 00:40–01:35 连续 12 次），巡检与 `-Fix`

@@ -80,6 +80,31 @@
   同批还发现并修掉两处**同型漂移**：skill 内 dsh patch 停在 R7b（缺 R7c 收紧）、
   agy 适配器此前完全不在比对范围。见 `docs/decisions.md` 2026-09-23 行。
 
+- [ ] **OpenCode 端残余误拦（2026-11-28 误伤收敛后登记，不再开新轮）**：
+  ① `detectRecycleBin` 仍按字面量拦——`Select-String -Pattern 'clear-recyclebin'` 这类只读检索会被拒，
+  `Select-String -Pattern 'os.remove'` / `'shutil.rmtree'` 同理；
+  ② `git log --grep='git rm'` 被 `detectGit` 的破坏子命令判据连坐（既有行为，非本轮引入）；
+  ③ 检索词里含 `; Add-Type` / `add-type`（如 `Select-String -Pattern '; Add-Type'`）已被遮罩放行，
+  但同一段里另有真删除语句时仍按整条判拦（`detectDynamicExec` 吃整条命令，属设计取舍）。
+  修法方向：字面量检索与真实调用仍是同一个字段，要彻底分开得让工具层传 `toolName`+参数结构；
+  当前收益低于误伤收敛的回归成本，登记延后。
+
+## 已知缺口与残余绕过（2026-11-28 OpenCode 端登记，需多步构造或属规避写法，不再追）
+
+> 与上一节的区别：上一节是「拦了本可放行的」，本节是「放过了本应拦的」。
+> 这些形态都需要多步构造、或本身就是刻意规避写法，且都在当前部署的 `3998B0C8DBC9` 上实测或推演确认。
+
+- [ ] **命令字符串层面的静态判据到不了的地方**：
+  ① `${t}::DeleteFile` / `$script:t::DeleteFile`（类型存进变量再调用）；
+  ② `fs['rm']`、`const f = fs.rmSync`、`Reflect.apply(...)`（属性名/引用被拆开）；
+  ③ `-EncodedCommand` 的 base64 载荷（不解码就等于不可见）；
+  ④ `Add-Type -Path` 加载带模块初始化器的 DLL（初始化器里的删除调用不在字符串里）；
+  ⑤ `npm run rimraf` / 自定义脚本名（命令位置只认 `rimraf` 本体）；
+  ⑥ `git push -uf` 这类合并短 flag、`git switch -C` 经 subprocess（窗口被小写化后判据不命中）；
+  ⑦ `-Command:"…"` 冒号写法、`%COMSPEC% /d /c`（壳形态未穷举）。
+- **判定原则**：这些属「必须刻意构造」的一类，继续加规则会让误伤面重新扩大（前四轮已实测到这种反复）。
+  真正的解法在工具层（结构化参数 + 执行前审计），不在字符串正则里。
+
 ## 运维脚本欠账（wiring-check 等）
 
 - [x] **`riskguard-wiring-check.ps1 -Fix` 不支持全新机器**（2026-09-28 密封测试发现，**2026-10-09 已修**）：
