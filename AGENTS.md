@@ -1,7 +1,7 @@
 # AGENTS.md — agent-risk-guard（本仓库的规则与上下文）
 
-> 这是**本仓库的规则入口**。读 `AGENTS.md` 的运行时（OpenCode / Codex 等）会自动加载；
-> Claude Code 走同目录 `CLAUDE.md`（一行 `@AGENTS.md` 导入，**不要在两处各写一份正文**）。
+> 这是**本仓库的规则入口**。读 `AGENTS.md` 的运行时（Claude Code / OpenCode / Codex 等）都会自动加载；
+> 本仓库只维护这一份规则文件，不要再另建 `CLAUDE.md` 并列（2026-11-12 起旧的指针文件已移除）。
 > 用户级通用规则（删除铁律、网络代理、工具路由、Notes 约定等）已在各自的全局配置里，**不在此重复**。
 
 ## 这是什么
