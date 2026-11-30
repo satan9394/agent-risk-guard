@@ -1,0 +1,83 @@
+# Orca 1.4.281 —— 新 Agent 面判定（2026-11-29，只读侦察）
+# 目的：它是不是一个新的「执行前拦截点」？它会不会挤掉 RiskGuard 在别的 Agent 里的注册？
+
+## 1 版本与形态
+1.4.281
+
+## 2 `orca agent hooks status`（只读；未执行任何 `hooks on`）
+agentStatusHooksEnabled: false
+appliedBy: offline
+settingsPath: C:\Users\REDACTED_USER\AppData\Roaming\orca\profiles\local-default\profile-state.db
+claude: not_installed (C:\Users\REDACTED_USER\.claude\settings.json)
+openclaude: not_installed (C:\Users\REDACTED_USER\.openclaude\settings.json)
+codex: not_installed (C:\Users\REDACTED_USER\.codex\hooks.json)
+qoder: not_installed (C:\Users\REDACTED_USER\.qoder\settings.json)
+qoder-cn: not_installed (C:\Users\REDACTED_USER\.qoder-cn\settings.json)
+qwen-code: not_installed (C:\Users\REDACTED_USER\.qwen\settings.json)
+codebuddy: not_installed (C:\Users\REDACTED_USER\.codebuddy\settings.json)
+antigravity: not_installed (C:\Users\REDACTED_USER\.gemini\config\hooks.json)
+amp: not_installed (C:\Users\REDACTED_USER\.config\amp\plugins\orca-agent-status.ts)
+cursor: not_installed (C:\Users\REDACTED_USER\.cursor\hooks.json)
+droid: not_installed (C:\Users\REDACTED_USER\.factory\settings.json)
+grok: not_installed (C:\Users\REDACTED_USER\.grok\hooks\orca-status.json)
+command-code: not_installed (C:\Users\REDACTED_USER\.commandcode\settings.json)
+copilot: not_installed (C:\Users\REDACTED_USER\.copilot\hooks\orca.json)
+hermes: not_installed (C:\Users\REDACTED_USER\AppData\Local\hermes\config.yaml)
+devin: not_installed (C:\Users\REDACTED_USER\AppData\Roaming\devin\config.json)
+kimi: not_installed (C:\Users\REDACTED_USER\.kimi-code\config.toml)
+muse: not_installed (C:\Users\REDACTED_USER\.config\muse\settings.json)
+zcode: not_installed (C:\Users\REDACTED_USER\.zcode\cli\config.json)
+dsh: not_installed (C:\Users\REDACTED_USER\.dsh\cordis.patch.yml)
+jcode: not_installed (C:\Users\REDACTED_USER\.jcode\config.toml)
+kiro: not_installed (C:\Users\REDACTED_USER\.kiro\agents)
+
+## 3 `orca agent hooks --help`
+orca agent hooks
+
+Usage: orca agent hooks <command> [options]
+
+Commands:
+  prepare-codex      Prepare a WSL pane's Orca-managed Codex home before a shell launch
+  status             Show whether Orca-managed agent status hooks are enabled
+  off                Disable Orca-managed agent status hooks and remove local hook entries
+  on                 Enable Orca-managed agent status hooks
+
+Run `orca agent hooks <command> --help` for command-specific usage.
+
+## 4 当前 RiskGuard 注册是否完好（判定「有没有被挤掉」）
+claude settings.json：RiskGuard PreToolUse 注册仍在（matcher "Bash|PowerShell"）
+codex hooks.json：RiskGuard 注册仍在
+
+## 5 结论（判据：有没有自己的 pre-execution 工具拦截点）
+
+**不新增 agent 键。** Orca 是「多 Agent 工作台 + CLI」（Electron 桌面 + `orca` CLI 419 个命令：
+workspace / agent session / plugin / host / skills / artifacts）。它**不自己执行工具调用**，而是启动
+并管理别的 Agent（claude / codex / cursor / agy / grok / copilot / kimi / dsh / codebuddy / qoder /
+qwen / droid / amp / muse / zcode / jcode / kiro …），因此没有自己的「执行前拒绝」层。
+
+**但它有一个必须登记的风险面**：`orca agent hooks on` 会往它管理的 Agent 配置里写**状态跟踪 hook**，
+目标共 23 个，其中与 RiskGuard 接线**同一文件**的 5 处：
+
+  claude       ~/.claude/settings.json        ← RiskGuard 的 PreToolUse 就在这里
+  codex        ~/.codex/hooks.json            ← 同上
+  antigravity  ~/.gemini/config/hooks.json    ← agy 的 PreToolUse 在这里
+  cursor       ~/.cursor/hooks.json           ← 同上
+  devin        %APPDATA%/devin/config.json    ← 同上
+
+同一目录、不同文件的 2 处（风险较低，但要确认是否整目录重写）：
+
+  grok    ~/.grok/hooks/orca-status.json      vs RiskGuard 的 ~/.grok/hooks/riskguard.json
+  copilot ~/.copilot/hooks/orca.json          vs RiskGuard 的 ~/.copilot/hooks/riskguard.json
+
+同一棵树、需确认落点的 1 处：dsh  `~/.dsh/cordis.patch.yml` vs RiskGuard 的
+`~/.dsh/profiles/<profile>/cordis.patch.yml`（若 Orca 改的是桌面 profile 的同一文件，
+等于直接改写 RiskGuard 注入的 `deny-risk-commands` 段）。
+
+当前状态：`agentStatusHooksEnabled: false`、`appliedBy: offline`，23 个目标**全部 not_installed**
+⇒ 本机尚未启用，RiskGuard 注册完好（见 §4）。
+
+**启用后的强制动作**：先跑 `pwsh -File scripts\riskguard-wiring-check.ps1`（它已断言 claude 段：
+matcher 覆盖 PowerShell + 命令用正斜杠绝对路径 + 指向我方产物），非 0 就 `-Fix` 从单源回灌，
+再跑一次 `node bin/riskguard.mjs doctor` 确认 14 端仍 PASS。
+**未实测项**：Orca 启用时是「合并进数组」还是「整段替换 PreToolUse」——本轮只在只读面取证，
+不拿真实配置试写（登记在 `docs/TODO.md`）。

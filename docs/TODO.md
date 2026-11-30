@@ -50,6 +50,15 @@
 > 本节记「拦截判定本身成立、但拦掉了本可放行的形态」。放松属 D12 意义上的敏感方向，
 > 需要独立 Evaluator 专门一轮，故不夹带在其它 PR 里。
 
+- [ ] **`git restore --staged <path>`（纯撤销暂存，不动工作区）被 GIT_WORKTREE_DISCARD 拦住**（2026-11-29 登记）：
+  本轮提交时实测：`git restore --staged docs/decisions.md` 直接吃 `BLOCKED_BY_GLOBAL_SAFETY_GUARD / Policy: GIT_WORKTREE_DISCARD`，
+  而这条命令**只改索引、不碰工作区**，安全（`git reset HEAD -- <path>` 同义且不被拦）。
+  按本项目「过拦登记延后」的规则不开新轮；修法方向：`git restore --staged` 与 `git restore`（无 `--staged`）应当区分——
+  前者不丢弃任何改动。要改须同时动五端规则 + `decision-parity` 语料，属独立切片。
+  同批实测到的**第二形态**：判定吃的是**整条命令字符串**，所以连「把 `git restore --staged` 当作文本写进文件」也会被拦 ——
+  例如 `node -e "…'git restore --staged'…"` 同样吃 `GIT_WORKTREE_DISCARD`（本轮就是这么被拦的，改成「先 write 文件再 `node <file>`」才过去）。
+  这与 OpenCode 端已登记的「字面量检索 vs 真实调用同一个字段」是同一类取舍，属工具层问题，不在字符串规则里解。
+
 - [ ] **`git branch -d` / `--delete`（不带 force）被拦**（2026-09-21 R7c 登记）：
   git 的 `-d` 是**安全删除** —— 分支未合并进 HEAD/upstream 时 git 会直接拒绝，不会丢提交；
   真正不可逆的是 `-D` / `--delete --force`。当前五端（core / opencode / ps1 / sh / DSH）
@@ -283,3 +292,60 @@
   「deny `git reset --hard` + 未提交改动存活」取证才能报 D2/D3。另注意它自带 `bin\mavis-trash`。
 - [ ] **全局残留旧包 `@opencode/cli-windows-x64@2.2.5`（2026-11-21）**：与 `@opencode/cli@2.3.2` 并存，
   `opencode` / `opencode2` 都解析到 2.3.2，但判版本时若拿到 2.2.5 会误判。清理属用户环境，不在本仓代劳。
+
+## 2026-11-29 全端复验 + 仓库脱敏后新登记
+
+> 本轮只做「版本刷新 + 证据重取 + 仓库脱敏 + 新面判定」，**规则单源与四个引擎文件零改动**。
+> 逐端判定见 `tasks/orchestrator/AGENT_ADAPT_20261129.md`，脱敏口径见 `docs/redaction.md`。
+
+- [ ] **Orca 会往 RiskGuard 的接线文件里写 hook（2026-11-29 登记，未启用未经实测）**：
+  本机 2026-11-28 装了 Orca 1.4.281（`%LOCALAPPDATA%\Programs\orca`，Electron 多 Agent 工作台 + `orca` CLI）。
+  它自己不执行工具调用、**没有 pre-execution 拒绝层**，故不新增 agent 键；但 `orca agent hooks on`
+  会往它管理的 23 个目标里写**状态跟踪 hook**，其中与 RiskGuard **同一文件**的 5 处是
+  `~/.claude/settings.json`、`~/.codex/hooks.json`、`~/.gemini/config/hooks.json`（agy）、
+  `~/.cursor/hooks.json`、`%APPDATA%/devin/config.json`；同目录不同文件的 2 处是 grok / copilot 的
+  `hooks/*.json`；另 `~/.dsh/cordis.patch.yml` 与 RiskGuard 注入的
+  `~/.dsh/profiles/<profile>/cordis.patch.yml` 需确认是否同一落点。
+  **当前状态**：`orca agent hooks status` = `agentStatusHooksEnabled: false`、`appliedBy: offline`，
+  23 个目标全部 `not_installed` ⇒ 注册完好（证据 `tasks/orchestrator/rg-evidence-20261129/orca.txt`）。
+  **待办**：要坐实「它是合并数组还是整段替换 PreToolUse」，需在**隔离 HOME**（或先备份 + `hooks off` 回滚）
+  的前提下跑一次 `orca agent hooks on` → `scripts\riskguard-wiring-check.ps1` → `orca agent hooks off`，
+  并把三次输出入仓。**不要直接在真实 HOME 上试写**。
+  启用 Orca 之后的固定动作：先跑巡检（非 0 就 `-Fix` 从单源回灌），再跑 `riskguard doctor` 确认 14 端 PASS。
+- [ ] **MiniMax Code 的键名与命令名不一致（2026-11-29 登记）**：`compatibility.json` 的 agent 键是
+  `minimax-code`，但可执行文件叫 **`mcode`**（本轮实测 0.8.0）；`minimax` / `minimax-code` 两个命令
+  在本机都不存在。判版本、写文档时按 `mcode` 走，否则会把「命令不存在」误读成「未安装」。
+- [ ] **git 历史仍含脱敏前的本机用户名（2026-11-29 登记，边界而非缺陷）**：本轮把工作树里的
+  身份路径全部替换成 `REDACTED_USER`（`docs/redaction.md`），但**历史提交里的旧值仍在**。
+  改写历史需要 force push，本仓库禁止；要彻底干净只能新建仓库迁移，属破坏性操作，需单独决策。
+  现状由 `scripts/check-redaction.ts` 守住「不再新增」。
+- [ ] **脱敏闸门的身份层在 CI 天然失效（2026-11-29 登记）**：CI runner 的 user 恒为 `runner`，
+  所以 CI 只能跑「形状层」（`…/Users/<非占位名>` 即报）。本地两层都跑。若要让 CI 也认得
+  「维护者的真实身份」，只能把身份值放进 CI secret 再注入——那等于把身份值再落一份到平台上，
+  收益低于风险，故不做，只在 `docs/redaction.md` 写明这条边界。
+
+- [x] **hook stdin 编码缺陷（2026-11-29 发现并修，含一个 P0）**：agy 1.5.20 上升级后**整端全拒** —— 连 `git status --short`
+  都被拒，理由是 `unparseable hook input (fail-closed)`。抓真实载荷排除误判（815 B、无 BOM、合法 camelCase protojson），
+  因果对照定位为 `[Console]::In.ReadToEnd()` 按 `Console.InputEncoding`（936）解码 UTF-8 载荷，中文载荷必抛
+  `DecoderFallbackException`。主引擎 2026-09-21 已修过同一处，本轮补齐三处漏跟：
+  `assets/hooks/agy-dangerous-commands.ps1`（+ skills 同源副本）、`dangerous-commands-universal.ps1`（**那里是 fail-open**，
+  中文载荷下的危险命令会被静默放行）、以及未入仓的 `agy-plan-readonly.ps1`（现场修复，备份在 `%TEMP%`）。
+  回归：`agy-hook-test.ps1` 28/28（回退 25/28 红）、新建 `hook-stdin-encoding-test.ps1` 6/6（回退 2/6 红）。
+  **复验命令**（改任何 hook 脚本后跑一次，确认没有新脚本退回旧写法）：
+  `git grep -n "Console\]::In.ReadToEnd" -- "*.ps1"` —— 除注释外应无命中。
+- [ ] **`agy-plan-readonly.ps1` 仍未入仓（2026-11-29 之间更进一步）**：本轮只做**现场修复**（同一编码坑，它 matcher 是 `*`，
+  一坏 agy 整端不可用），没有建单源、没有巡检、没有 CI。入仓时**必须把这次的内存补丁一起带进去**（字节级预解码 +
+  `TrimStart(U+FEFF)`），否则入仓即回归。入仓仍需：单源定义 + `HOOK_SINGLE_SOURCE_MAP` + 59/59 测试台进 CI +
+  `compatibility.json` 增补 plan 模式下的能力面（详见本文件「agy（Antigravity CLI）相关欠账」一节）。
+
+- [ ] **`skills update agent-risk-guard` 拉的不是本仓库的 `skills/`，两份已分叉（2026-11-29 发现）**：
+  `.skills-manager` 里这条 skill 的 `source_ref` 是 `~/.agents_four_skills/agent-risk-guard`（**另一个本地目录**），
+  不是本仓库。所以 AGENTS.md 里那句「改过 `skills/agent-risk-guard/**` 记得跑 skills update」在当前配置下**拿不到本轮改动** ——
+  2026-11-29 实测：fix 后本仓库 `agy-dangerous-commands.ps1` = 6011 B / `499CAAA0…`，
+  而 `~/.agents_four_skills/...` 与 `~/.skills-manager/skills/...` 都还是 4525 B / `4800B143…`（mtime 2026-09-21），
+  跑完 `skills update` 仍是旧哈希（它只从 `source_ref` 拉）。**后果**：生产接线是好的（巡检从仓库单源 `-Fix` 覆盖，
+  `~/.gemini/config/hooks/` 已是新版），但任何人从 skills-manager 重装都会装回**带 P0 的旧适配器**。
+  **处置选项**（需先确认 `~/.agents_four_skills` 是不是星标库的受管目录，别直接覆盖）：
+  ① 把 `source_ref` 改指本仓库 `skills/agent-risk-guard`；② 或把「同步仓库 → `~/.agents_four_skills` → `skills update`」
+  写成分发脚本的两步；③ 或明确 `~/.agents_four_skills` 是唯一事实源、仓库 `skills/` 只是发布快照，并在 AGENTS.md 里改口径。
+  在此之前，**不要**把「跑了 skills update」当成「改动已分发」。

@@ -1,0 +1,18 @@
+# RiskGuard 全端版本实测 — 2026-11-29T22:40:56.1632153-08:00
+# 采集方式：每端 <cli> --version 原始首行；MISSING 表示命令不在 PATH。
+
+claude         2.1.332 (Claude Code)
+opencode       opencode v2.4.3
+codex          codex-cli 0.172.0
+dsh            0.2.2-rc.5
+agy            1.5.20
+cursor-agent   2026.11.19-f005e9d
+copilot        GitHub Copilot CLI 1.0.117.
+grok           grok 1.0.92 (b06756fd6256)
+pi             1.7.0
+omp            omp/19.3.0
+kimi           2.8.1
+mcode          0.8.0
+devin          devin 3000.14.30821 (a09cd7f323ee)
+orca           1.4.281
+multica        multica 0.13.0 (commit: 35b54a374, built: 2026-11-25T10:27:03Z)
