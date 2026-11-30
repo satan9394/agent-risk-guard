@@ -33,6 +33,12 @@ jobs:
       - name: Check D0-D4 compatibility docs have not drifted
         run: node scripts/check-compatibility-docs.ts
 
+      # 仓库脱敏闸门（2026-11-29）：公开仓库的 docs/ 与 tasks/ 不得留本机身份路径。
+      # 注意这一层在 CI 只跑「形状层」——身份层靠本机用户名，runner 恒为 runner，天然看不出来。
+      # 两层判据与边界见 docs/redaction.md。
+      - name: Verify no unredacted identity paths in docs and evidence
+        run: node scripts/check-redaction.ts
+
       # 决策账本防漂移（2026-09-17）：每个已发布版本都必须在 docs/decisions.md 的 A 表里有一行。
       # 手工维护的表没有机器校验就一定会腐烂 —— 这正是本项目反复吃的「文档说 A、实际是 B」。
       - name: Verify the decisions log covers every released version
@@ -143,7 +149,7 @@ jobs:
       - name: Run ps1 hook + agy adapter suites (both engines, counts must agree)
         shell: pwsh
         run: |
-          $suites = @('hook-rules-test','hook-bypass-regression','hook-fp-regression','hook-audit-reregress','hook-redact-test','agy-hook-test')
+          $suites = @('hook-rules-test','hook-bypass-regression','hook-fp-regression','hook-audit-reregress','hook-redact-test','agy-hook-test','hook-stdin-encoding-test')
           $summary = @{}
           $failed = @()
           foreach ($eng in @('powershell','pwsh')) {
@@ -163,7 +169,7 @@ jobs:
             if ($a -ne $b) { $failed += "$s 双引擎条数不一致（PS5.1=$a / pwsh=$b）" }
           }
           if ($failed.Count -gt 0) { Write-Host "FAILED: $($failed -join '; ')"; exit 1 }
-          Write-Host "ps1 + agy suites: 6/6 green on both engines, counts identical"
+          Write-Host "ps1 + agy + stdin-encoding suites: $($suites.Count)/$($suites.Count) green on both engines, counts identical"
 
       # 跨端一致性闸门（2026-09-27 新增）：它需要**两端同时在场**，所以必须挂在有 ps1 端的作业上。
       # 背景：此前它只在开发者的 Windows 机器上跑过；Linux/macOS 作业里会 SKIP，而 SKIP 与 PASS 在
