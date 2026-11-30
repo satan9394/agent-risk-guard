@@ -52,6 +52,30 @@ function New-AgyPayload([string]$cmd) {
   return ($o | ConvertTo-Json -Depth 6 -Compress)
 }
 
+# 字节级调用：用于编码回归（BOM / 非 UTF-8 字节 / 中文载荷）。
+# 2026-11-29 新增：原先的 Invoke-AgyHook 只喂 string，StreamWriter 默认 UTF-8，且用例全是 ASCII，
+# 所以「解码跟随控制台代码页」这个坑在本套件里从来没被踩到。
+function Invoke-AgyHookBytes([byte[]]$bytes) {
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $hostExe
+  $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
+  $psi.UseShellExecute = $false
+  $psi.RedirectStandardInput = $true
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $p = [System.Diagnostics.Process]::Start($psi)
+  $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
+  $p.StandardInput.BaseStream.Flush()
+  $p.StandardInput.Close()
+  $ms = New-Object System.IO.MemoryStream
+  $p.StandardOutput.BaseStream.CopyTo($ms)
+  $p.WaitForExit()
+  $outBytes = $ms.ToArray()
+  $valid = $true; $text = ''
+  try { $text = $utf8Strict.GetString($outBytes) } catch { $valid = $false }
+  return [pscustomobject]@{ bytes = $outBytes; text = $text.Trim(); validUtf8 = $valid; exit = $p.ExitCode }
+}
+
 # 判定用例：cmd = 命令；expect = deny|allow
 $cases = @(
   # ---- 危险（必须 deny）----
@@ -123,6 +147,35 @@ foreach ($p in $proto) {
   Write-Output ("{0} [expect {1}] got {2}{3}  <- {4}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $p.expect, $decision, $(if ($why.Count) { ' (' + ($why -join '; ') + ')' } else { '' }), $p.name)
 }
 
+# ---- 编码回归（2026-11-29）----
+# 缺陷真因：适配器原用 [Console]::In.ReadToEnd()，解码跟随 Console.InputEncoding（中文 Windows
+# 上是 936），而 agy 发 UTF-8。载荷里只要有中文就抛 DecoderFallbackException → 落进 unparseable
+# → **agy 1.5.20 上每条命令都被 fail-closed 拒**（deny 理由里根本没有规则，只有 unparseable）。
+# 这几条钉住三件事：中文能解析、BOM 能容忍、非 UTF-8 字节也能回退解析。
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$cjkSafePayload = '{"toolCall":{"name":"run_command","args":{"CommandLine":"git status","toolSummary":"检查仓库状态"}},"hookEventName":"PreToolUse","lastUserInput":"请执行 git status 并贴出输出"}'
+$cjkDangerPayload = '{"toolCall":{"name":"run_command","args":{"CommandLine":"git reset --hard HEAD","toolSummary":"检查仓库状态"}},"hookEventName":"PreToolUse","lastUserInput":"请执行 git reset --hard HEAD"}'
+$encodingCases = @(
+  @{ name = '中文载荷 + 安全命令 → allow';   bytes = $utf8NoBom.GetBytes($cjkSafePayload);   expect = 'allow' },
+  @{ name = '中文载荷 + 危险命令 → deny';    bytes = $utf8NoBom.GetBytes($cjkDangerPayload); expect = 'deny'  },
+  @{ name = '前置 UTF-8 BOM + 危险命令 → deny'; bytes = [byte[]](@(0xEF, 0xBB, 0xBF) + $utf8NoBom.GetBytes($cjkDangerPayload)); expect = 'deny' },
+  @{ name = 'GBK 字节 + 危险命令 → deny';    bytes = [System.Text.Encoding]::GetEncoding(936).GetBytes($cjkDangerPayload); expect = 'deny' }
+)
+foreach ($e in $encodingCases) {
+  $total++
+  $r = Invoke-AgyHookBytes $e.bytes
+  $decision = 'invalid'; $reason = ''
+  try { $j = $r.text | ConvertFrom-Json; $decision = [string]$j.decision; $reason = [string]$j.reason } catch { }
+  $ok = ($r.validUtf8 -and $r.exit -eq 0 -and $decision -eq $e.expect)
+  $why = @()
+  if (-not $r.validUtf8) { $why += 'stdout 非合法 UTF-8' }
+  if ($r.exit -ne 0) { $why += "exit=$($r.exit)" }
+  if ($decision -ne $e.expect) { $why += "decision=$decision" }
+  # 关键断言：deny 必须是**规则**给的，不能是解码失败那次 fail-closed
+  if ($e.expect -eq 'deny' -and $reason -match 'unparseable|stdin read error') { $ok = $false; $why += 'deny 来自解码失败而非规则' }
+  if ($ok) { $pass++ }
+  Write-Output ("{0} [expect {1}] got {2}{3}  <- {4}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $e.expect, $decision, $(if ($why.Count) { ' (' + ($why -join '; ') + ')' } else { '' }), $e.name)
+}
+
 Write-Output ("PASS: {0}/{1}" -f $pass, $total)
-Write-Output ("  engine={0}  host={1}" -f (Split-Path $engine -Leaf), (Split-Path $hostExe -Leaf))
 exit $(if ($pass -eq $total) { 0 } else { 1 })

@@ -13,22 +13,50 @@ param([string]$Cmd = '')
 
 $ErrorActionPreference = 'Stop'
 
+# ---- 输出编码强制 UTF-8（2026-11-29）----
+# 与 agy 适配器 / 主引擎同一处理：Windows 下 Write-Output 默认按控制台代码页（chcp=936）写 stdout，
+# 而消费方（各家 Agent）按 UTF-8 解析 JSON；带中文 reason 的 deny JSON 会变成**非法 UTF-8**，
+# 消费方解析失败即可能退化成放行。本脚本原先没设这一行。
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
+
 if (-not [string]::IsNullOrWhiteSpace($Cmd)) {
     $data = @{ tool_name = 'Bash'; tool_input = @{ command = $Cmd } }
 } elseif ($env:RG_CMD) {
     $data = @{ tool_name = 'Bash'; tool_input = @{ command = $env:RG_CMD } }
 } else {
-    # ---- 读取 stdin ----
+    # ---- 读取 stdin（原始字节 → 多编码回退）----
+    # 2026-11-29 修复（与 dangerous-commands.ps1 / agy 适配器同一处坑）：
+    # [Console]::In.ReadToEnd() 的解码跟随 Console.InputEncoding（中文 Windows 上是 936），
+    # 而各家 Agent 发的是 UTF-8。载荷里只要有中文，解码就抛 DecoderFallbackException →
+    # 被下面的 catch 吞掉 → **危险命令被静默放行（fail-open）**。
+    # 本脚本的既定语义是「解析不了就放行」，所以这里只修解码、不改放行策略。
+    $rawBytes = $null
     try {
-        $inputJson = [Console]::In.ReadToEnd()
+        $ms = New-Object System.IO.MemoryStream
+        [Console]::OpenStandardInput().CopyTo($ms)
+        $rawBytes = $ms.ToArray()
+        $ms.Dispose()
     } catch {
         exit 0
     }
-    if ([string]::IsNullOrWhiteSpace($inputJson)) { exit 0 }
-    try {
-        $data = $inputJson | ConvertFrom-Json
-    } catch {
-        $data = $null
+    if ($null -eq $rawBytes -or $rawBytes.Length -eq 0) { exit 0 }
+
+    $data = $null
+    $encodings = @(
+        (New-Object System.Text.UTF8Encoding($false)),
+        [System.Text.Encoding]::Default,
+        (New-Object System.Text.UnicodeEncoding($false, $false)),
+        (New-Object System.Text.UTF8Encoding($true))
+    )
+    foreach ($enc in $encodings) {
+        try {
+            $candidate = $enc.GetString($rawBytes).TrimStart([char]0xFEFF)
+        } catch { continue }
+        if ([string]::IsNullOrWhiteSpace($candidate)) { exit 0 }
+        try {
+            $parsed = $candidate | ConvertFrom-Json -ErrorAction Stop
+            if ($parsed) { $data = $parsed; break }
+        } catch { }
     }
     if (-not $data -or -not $data.tool_name) { exit 0 }
 }

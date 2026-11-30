@@ -1,4 +1,4 @@
-﻿# agy-dangerous-commands.ps1 — Antigravity CLI (agy) PreToolUse hook 适配器（v0.2，BOM + fail-closed 加固）
+﻿# agy-dangerous-commands.ps1 — Antigravity CLI (agy) PreToolUse hook 适配器（v0.3：stdin 多编码回退 + fail-closed）
 # 复用 codex 的 dangerous-commands.ps1 规则集（单一规则源，跨 agent 同步），
 # 把 Antigravity 的 hook 协议翻译成该脚本能识别的格式。
 # 编码：UTF-8 with BOM（Windows PowerShell 5.1 必须；无 BOM 时 5.1 按 ANSI 解析中文会崩）
@@ -27,18 +27,48 @@ function Emit-Deny([string]$reason) {
     exit 0
 }
 
+# 2026-11-29 修复（同一处坑，主引擎 2026-09-21 已修过，本适配器当时漏跟）：
+# 原先用 [Console]::In.ReadToEnd()，其解码跟随 Console.InputEncoding（中文 Windows 上是 936），
+# 而 agy 发的是 UTF-8。载荷里只要有中文（`lastUserInput` / `toolSummary` 在中文会话里必然有），
+# 解码就抛 DecoderFallbackException → 落进 unparseable 分支 → **每条命令都被 fail-closed 拒**。
+# 实测 agy 1.5.20 全拒即此因：抓到的真实载荷是合法 camelCase protojson、无 BOM（815 B），
+# 而同一载荷换成纯 ASCII 就 allow。
+# 改为先取原始字节，再按 UTF-8 / 系统 ANSI / UTF-16LE 依次尝试解析（与 dangerous-commands.ps1 同法）。
+$rawBytes = $null
 try {
-    $inputJson = [Console]::In.ReadToEnd()
+    $ms = New-Object System.IO.MemoryStream
+    [Console]::OpenStandardInput().CopyTo($ms)
+    $rawBytes = $ms.ToArray()
+    $ms.Dispose()
 } catch {
     Emit-Deny 'stdin read error (fail-closed)'
 }
-if ([string]::IsNullOrWhiteSpace($inputJson)) {
+if ($null -eq $rawBytes -or $rawBytes.Length -eq 0) {
     Write-Output '{"decision":"allow"}'
     exit 0
 }
-try {
-    $data = $inputJson | ConvertFrom-Json
-} catch {
+
+$data = $null
+$encodings = @(
+    (New-Object System.Text.UTF8Encoding($false)),
+    [System.Text.Encoding]::Default,
+    (New-Object System.Text.UnicodeEncoding($false, $false)),
+    (New-Object System.Text.UTF8Encoding($true))
+)
+foreach ($enc in $encodings) {
+    try {
+        $candidate = $enc.GetString($rawBytes).TrimStart([char]0xFEFF)
+    } catch { continue }
+    if ([string]::IsNullOrWhiteSpace($candidate)) {
+        Write-Output '{"decision":"allow"}'
+        exit 0
+    }
+    try {
+        $parsed = $candidate | ConvertFrom-Json -ErrorAction Stop
+        if ($parsed) { $data = $parsed; break }
+    } catch { }
+}
+if (-not $data) {
     Emit-Deny 'unparseable hook input (fail-closed)'
 }
 
