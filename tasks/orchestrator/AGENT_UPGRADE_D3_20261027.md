@@ -31,7 +31,7 @@ Hooks: PreToolUse:Bash [powershell.exe -NoProfile ... -File C:\Users\...\dangero
 1. **matcher 漏 `PowerShell`**：2.1.311 在 Windows 上新增 `PowerShell` 工具（`tool_dispatch_start tool=PowerShell`），
    只写 `"matcher": "Bash"` 时该调用**完全不进 hook**（debug 里没有任何 PreToolUse 行）。
 2. **反斜杠路径在 POSIX 派发下被打碎**：hook 命令现由 POSIX shell 执行，`C:\Users\...` 的反斜杠被吃掉，
-   PowerShell 收到 `-File C:UsersSatanchen.claudehooksdangerous-commands.ps1`，报「不存在」并以 127 退出。
+   PowerShell 收到 `-File C:UsersREDACTED_USER.claudehooksdangerous-commands.ps1`，报「不存在」并以 127 退出。
 3. **输出 schema 收紧**：引擎输出的 `"updatedInput": null` 被 2.1.311 的 JSON 校验拒绝
    （`Hook JSON output validation failed — hookSpecificOutput.updatedInput: expected record, received null`），
    整条 deny 作废 —— 即使脚本正确吐出 deny、exit 0，命令仍会执行。

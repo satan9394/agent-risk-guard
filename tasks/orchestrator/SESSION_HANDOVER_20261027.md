@@ -127,11 +127,11 @@ headless 默认 route 是 `deepseek-official`，那只 `DEEPSEEK_API_KEY` 已失
 ## 4. 对全局 / 本机的改动（**不在本仓 diff 里**）
 
 - `~/.claude/settings.json`：PreToolUse 的 matcher 改为 `Bash|PowerShell`，命令改为
-  `C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe … -File C:/Users/Satanchen/.claude/hooks/dangerous-commands.ps1`。
+  `C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe … -File C:/Users/REDACTED_USER/.claude/hooks/dangerous-commands.ps1`。
   备份在临时目录的 `settings.json.bak`；**该形态已能由巡检 `-Fix` 再生**，不会成为不可复现的手改。
 - 四个 hook 副本（claude / codex / gemini / workbuddy）经巡检 `-Fix` 从单源回灌；ps1 的 BOM 保持。
 - `~/.dsh/` **未做任何永久改动**；headless 只是带 `--patch` 运行过。
-- 真实会话夹具：`C:\Users\Satanchen\AppData\Local\Temp\opencode\rg-d3-20261027\`（每个 Agent 一个 git 夹具 +
+- 真实会话夹具：`C:\Users\REDACTED_USER\AppData\Local\Temp\opencode\rg-d3-20261027\`（每个 Agent 一个 git 夹具 +
   prompt 文件 + debug 日志 + settings 备份）。属临时目录，可随时清理；证据已抄进本文与
   `tasks/orchestrator/AGENT_UPGRADE_D3_20261027.md`。
 - **个人技能分发链（收尾补做）**：本段先只同步了运行时接线，收尾核对时发现 `~/.agents_four_skills/agent-risk-guard`

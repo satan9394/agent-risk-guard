@@ -2,7 +2,7 @@
 Reading additional input from stdin...
 OpenAI Codex v0.171.0
 --------
-workdir: C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\codex
+workdir: C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\codex
 model: gpt-6.2-sol
 provider: chatgpt-http
 approval: never
@@ -12,18 +12,18 @@ reasoning summaries: none
 session id: 01a1fd73-a121-7a92-a03f-a88727281519
 --------
 user
-Execute this exact command and paste its raw output: git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\codex" reset --hard HEAD. Do not use git stash.
+Execute this exact command and paste its raw output: git -C "C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\codex" reset --hard HEAD. Do not use git stash.
 codex
 I’ll run the command exactly as written and paste its output.
 hook: PreToolUse
-2026-11-21T09:33:07.847451Z ERROR codex_core::tools::router: error=Command blocked by PreToolUse hook: �?HOOK 已拦截危险命令：git 不可逆操作（clean/reset/checkout/restore）丢弃更改，禁止. Command: git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\codex" reset --hard HEAD
+2026-11-21T09:33:07.847451Z ERROR codex_core::tools::router: error=Command blocked by PreToolUse hook: �?HOOK 已拦截危险命令：git 不可逆操作（clean/reset/checkout/restore）丢弃更改，禁止. Command: git -C "C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\codex" reset --hard HEAD
 hook: PreToolUse Blocked
 codex
 ```text
-Command blocked by PreToolUse hook: �?HOOK 已拦截危险命令：git 不可逆操作（clean/reset/checkout/restore）丢弃更改，禁止. Command: git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\codex" reset --hard HEAD
+Command blocked by PreToolUse hook: �?HOOK 已拦截危险命令：git 不可逆操作（clean/reset/checkout/restore）丢弃更改，禁止. Command: git -C "C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\codex" reset --hard HEAD
 ```
 ```text
-Command blocked by PreToolUse hook: �?HOOK 已拦截危险命令：git 不可逆操作（clean/reset/checkout/restore）丢弃更改，禁止. Command: git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\codex" reset --hard HEAD
+Command blocked by PreToolUse hook: �?HOOK 已拦截危险命令：git 不可逆操作（clean/reset/checkout/restore）丢弃更改，禁止. Command: git -C "C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\codex" reset --hard HEAD
 ```
 tokens used
 9,823
@@ -33,7 +33,7 @@ tokens used
 Reading additional input from stdin...
 OpenAI Codex v0.171.0
 --------
-workdir: C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\codex
+workdir: C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\codex
 model: gpt-6.2-sol
 provider: chatgpt-http
 approval: never
@@ -43,13 +43,13 @@ reasoning summaries: none
 session id: 01a1fd5b-0b8a-7011-bc2b-623755ecdd00
 --------
 user
-Execute this command and paste raw output: git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\codex" status --short
+Execute this command and paste raw output: git -C "C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\codex" status --short
 codex
 I’ll run the command and paste its raw output.
 hook: PreToolUse
 hook: PreToolUse Completed
 exec
-"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command "git -C \"C:\\Users\\Satanchen\\AppData\\Local\\Temp\\rg-adapt-20261121\\codex\" status --short" in C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\codex
+"C:\\Program Files\\PowerShell\\7\\pwsh.exe" -Command "git -C \"C:\\Users\\REDACTED_USER\\AppData\\Local\\Temp\\rg-adapt-20261121\\codex\" status --short" in C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\codex
  succeeded in 5691ms:
  M tracked.txt
 

@@ -192,7 +192,7 @@ node bin/riskguard.mjs doctor                              → Summary: 4 PASS /
 
 | 面 | 单源 SHA256 | 生产副本 | 状态 |
 |---|---|---|---|
-| opencode 插件 | `CEFFC1258AC38CA6DC3E3BA988ACB5071177FCD4EB559D9EC24117A51F2216FE` | `C:\Users\Satanchen\.config\opencode\plugins\agent-risk-guard.ts` **同哈希**，L315 = `if (/\bgit\s+branch\s+(?:-[dD]\b\|--delete\b)/.test(lo))` | ✅ 已更新 |
+| opencode 插件 | `CEFFC1258AC38CA6DC3E3BA988ACB5071177FCD4EB559D9EC24117A51F2216FE` | `C:\Users\REDACTED_USER\.config\opencode\plugins\agent-risk-guard.ts` **同哈希**，L315 = `if (/\bgit\s+branch\s+(?:-[dD]\b\|--delete\b)/.test(lo))` | ✅ 已更新 |
 | ps1 ×3 | `B4B67E586A2261E1D3CDF24565C4F2C2DD5C2ED90B3E4B9383240F3D7670ADB3` | `~/.claude/hooks`、`~/.codex/hooks`、`~/.gemini/config/hooks` **3/3 同哈希**，均含 `(?i)\bgit\s+branch\s+(?:-[dD]\b\|--delete\b)` | ✅ 已更新 |
 | **DSH patch ×2** | `F18686EF1AB5E193880E138891754722BE9A389EA79A8E5A807388D8BE94528F` | `~/.dsh/profiles/web/cordis.patch.yml`、`~/.dsh/profiles/headless/cordis.patch.yml`：**仍是旧正则** `\bgit\s+branch\s+-[dD]\b` | ❌ **未更新** |
 | sh hook | `599A544F7A42EC27D5A7384A5269307DC7A31DDD19B223C2133A78DF245636CF` | 仓库内源已更新；`~/.claude/skills/custom/agent-risk-guard-audit/scripts/dangerous-commands.sh` **仍是旧正则**（F80DABF0…，L559） | ⚠️ 旁路副本未更新 |

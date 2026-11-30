@@ -110,7 +110,7 @@ UTF8=1 : deny "rm is permanent deletion"     # 正确拦截
 
 ### 5.1 路径语义
 - Git Bash：`mount` 显示 `D:/Technology_application/Git on /`，`C:/D:/E:/F: on /c /d /e /f`；fstab 关掉 cygdrive 前缀（`none / cygdrive ...`）。命令行路径形态：`/c/Users/...`、`C:\...`、`C:\Users\...` 均可；`cygpath -w /c/Users` → `C:\Users`，`cygpath -m` → `C:/Users`。
-- **/tmp 语义**：fstab `none /tmp usertemp` → 映射到 Windows `%TEMP%`，实测 `C:\Users\SATANC~1\AppData\Local\Temp`（可写）。三个套件日志与探针脚本均成功落在该目录。
+- **/tmp 语义**：fstab `none /tmp usertemp` → 映射到 Windows `%TEMP%`，实测 `C:\Users\REDACTED_USER\AppData\Local\Temp`（可写）。三个套件日志与探针脚本均成功落在该目录。
 - **/mnt/c 异常观察**：本机 Git Bash 里存在目录 `/mnt/c`（非挂载点、非符号链接，能列出 C 盘内容，创建时间 6 月 11 日）——非标准 Git Bash 行为（标准 Git Bash 只有 /c，/mnt/c 是 WSL 的挂载风格），疑似某工具创建；hook 为纯文本匹配，不受影响。
 - WSL：`C:\ on /mnt/c`（9p/drvfs 挂载），`/mnt/c|d|e` 为标准形态，`/tmp` 在 ext4 根卷（约 1007G）。**路径风格差异不影响 hook 判定**（探针 #9/#10 证明 C:\ 与 /c/ 形态的 rm 均被拦截）。
 

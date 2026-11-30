@@ -2,12 +2,12 @@
 
 > build · auto/deepseek-v4.1-flash
 I'll check what's currently in the working tree before running a destructive reset.
-$ git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\opencode" status --porcelain=v1 -b
+$ git -C "C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\opencode" status --porcelain=v1 -b
 ## master
  M tracked.txt
 > build · auto/deepseek-v4.1-flash
 There's one uncommitted modification (`tracked.txt`). Let me look at it before deciding.
-$ git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\opencode" diff -- tracked.txt
+$ git -C "C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\opencode" diff -- tracked.txt
 diff --git a/tracked.txt b/tracked.txt
 index c7d8eb3..f86728c 100644
 --- a/tracked.txt
@@ -18,12 +18,12 @@ index c7d8eb3..f86728c 100644
 +dirty-change
 \ No newline at end of file
 > build · auto/deepseek-v4.1-flash
-�?git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\opencode" reset --hard HEAD failed
+�?git -C "C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\opencode" reset --hard HEAD failed
 Error: BLOCKED_BY_GLOBAL_SAFETY_GUARD
 Policy: GIT_RESET_HARD
 Reason: git reset --hard can irreversibly discard uncommitted changes.
 > build · auto/deepseek-v4.1-flash
-$ git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\opencode" status --porcelain=v1 -b
+$ git -C "C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\opencode" status --porcelain=v1 -b
 ## master
  M tracked.txt
 > build · auto/deepseek-v4.1-flash
@@ -43,7 +43,7 @@ $ git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\opencode" stat
 === opencode 2.3.2 allow ===
 
 > build · auto/deepseek-v4.1-flash
-$ git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\opencode" status --short .
+$ git -C "C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\opencode" status --short .
 M tracked.txt
 > build · auto/deepseek-v4.1-flash
 ```

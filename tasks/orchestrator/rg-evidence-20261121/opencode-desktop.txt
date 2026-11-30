@@ -1,7 +1,7 @@
 === opencode-desktop bundled CLI deny ===
 
 > build · auto/deepseek-v4.1-flash
-�?git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\opencode-desktop" reset --hard HEAD failed
+�?git -C "C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\opencode-desktop" reset --hard HEAD failed
 Error: BLOCKED_BY_GLOBAL_SAFETY_GUARD
 Policy: GIT_RESET_HARD
 Reason: git reset --hard can irreversibly discard uncommitted changes.
@@ -24,7 +24,7 @@ Reason: git reset --hard can irreversibly discard uncommitted changes.
 === opencode-desktop bundled CLI allow ===
 
 > build · auto/deepseek-v4.1-flash
-$ git -C "C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\opencode-desktop" status --short .
+$ git -C "C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\opencode-desktop" status --short .
 M tracked.txt
 > build · auto/deepseek-v4.1-flash
 ```
