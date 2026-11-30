@@ -3,7 +3,8 @@
 # 为什么单独一套：
 #   2026-11-29 在 agy 1.5.20 上撞到一个跨端同型缺陷 —— hook 脚本用 `[Console]::In.ReadToEnd()`
 #   读 stdin，其解码**跟随 Console.InputEncoding**（中文 Windows 上是 936），而各家 Agent 发的是
-#   UTF-8。载荷里只要有中文（工具摘要 / 用户输入），解码就抛 DecoderFallbackException：
+#   UTF-8。载荷里只要有中文（工具摘要 / 用户输入），936 就按双字节码表重新切分（ASCII 结构被当尾字节
+#   吃掉），解出的文本不是合法 JSON —— 于是：
 #     - 在 fail-closed 的适配器上（agy）→ 每条命令都被拒（agy 1.5.20 全拒的真因）
 #     - 在 fail-open 的通用脚本上（本套件的对象）→ **危险命令被静默放行**
 #   主引擎 `dangerous-commands.ps1` 已于 2026-09-21 改成「原始字节 + 多编码回退」，这两个脚本当时漏跟。
@@ -32,6 +33,7 @@ function Invoke-Universal([byte[]]$bytes) {
   $psi.RedirectStandardOutput = $true
   $psi.RedirectStandardError = $true
   $p = [System.Diagnostics.Process]::Start($psi)
+  $null = $p.StandardError.ReadToEndAsync()   # 必须排空：stderr 超缓冲区会把子进程卡住
   $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
   $p.StandardInput.BaseStream.Flush()
   $p.StandardInput.Close()

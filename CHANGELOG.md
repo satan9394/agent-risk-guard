@@ -201,14 +201,14 @@
   定位（实测）：抓到的真实载荷 815 B、无 BOM、字段为合法 camelCase `toolCall.args.CommandLine` —— 载荷没问题；
   因果对照「纯 ASCII → allow / 含中文 UTF-8 → unparseable / 含中文 GBK → allow」把真因锁在解码上：
   `[Console]::In.ReadToEnd()` 的解码跟随 `Console.InputEncoding`（中文 Windows 上是 936），而 agy 发 UTF-8，
-  中文载荷（`lastUserInput` / `toolSummary`）触发 `DecoderFallbackException` → 落进 fail-closed 分支。
+  中文载荷（`lastUserInput` / `toolSummary`）被 936 按双字节码表重新切分（ASCII 结构被当尾字节吃掉） → 落进 fail-closed 分支。
   这不是新坑：主引擎 `dangerous-commands.ps1` 已于 2026-09-21 修过同一处，`agy-dangerous-commands.ps1`、
   `dangerous-commands-universal.ps1` 与未入仓的 `agy-plan-readonly.ps1` 当时漏跟。
   修法：三处统一改成「原始字节 → UTF-8 / 系统 ANSI / UTF-16LE → `TrimStart(U+FEFF)`」；通用脚本另补
   `[Console]::OutputEncoding` = UTF-8（原先带中文 reason 的 deny JSON 会写成非法 UTF-8）。
   **方向**：agy 侧是消除误拒（fail-closed 造成的整端不可用）；通用脚本侧是**收紧**——原先中文载荷被静默放行。
-  回归：`agy-hook-test.ps1` 新增 4 例（28/28，回退即 25/28 红）、新建 `hook-stdin-encoding-test.ps1`（6/6，回退即 2/6 红），
-  两套 PS 5.1 与 pwsh 结果一致并进 CI。
+  回归：`agy-hook-test.ps1` 与新建的 `hook-stdin-encoding-test.ps1` 双引擎全绿；把适配器或通用脚本退回旧版即变红
+  （条数以 `test-all.ps1` / CI 输出为准）。两套 PS 5.1 与 pwsh 结果一致并进 CI。
 
 - **OpenCode 端误伤收敛五轮：检索命令与只读调用不再被拦，13 条「一条命令永久删除」路径同时补回（2026-11-28）**：
   旧版把「命令字符串里出现了危险词」当成「命令执行了删除」——任何 `Add-Type`、任何 `subprocess.`、
@@ -253,7 +253,7 @@
 
 - **仓库脱敏与防回流闸门（2026-11-29）**：公开仓库里 `docs/` 与 `tasks/` 的取证原文含本机身份路径，
   新增 `scripts/redaction-rules.ts`（唯一规则表）、`scripts/redact-paths.ts`（`--write` 原地替换，字节级无损）、
-  `scripts/check-redaction.ts`（形状层 + 本机身份层）、`tests/product/redaction-gate.test.ts`（5 例）与 `docs/redaction.md`。
+  `scripts/check-redaction.ts`（形状层 + 本机身份层）、`tests/product/redaction-gate.test.ts`（含负向用例）与 `docs/redaction.md`。
   本轮替换覆盖 Windows 正/反斜杠、Git Bash、WSL、「反斜杠被吃」教学形态与 8.3 短名；被改文件除名字段外逐字节一致。
   闸门已接进 `test-all.ps1` 与 CI；`.mailmap` 作者邮箱、`SECURITY.md` 安全联系、GitHub handle 与 **git 历史**为明确保留项。
 

@@ -7,7 +7,8 @@
 
 ## 1. 替换 token
 
-同一种 token 覆盖用户名与主机名，只替换路径里的**名字段**，保留前置形态，证据仍然可读：
+一共三种 token（`REDACTED_USER` / `REDACTED_USER~1` / `REDACTED_USER%7E1`），覆盖用户名与主机名；
+只替换路径里的**名字段**，保留前置形态，证据仍然可读：
 
 | 形态 | 场景 | 脱敏后 |
 |---|---|---|
@@ -17,8 +18,8 @@
 | `/mnt/c/Users/<name>/…` | WSL | `/mnt/c/Users/REDACTED_USER/…` |
 | `C:Users<name>.claudehooks…` | **反斜杠被 POSIX shell 吃掉**的教学案例 | `C:UsersREDACTED_USER.claudehooks…` |
 | `<name>`（裸） | 正文里直接点名 | `REDACTED_USER` |
-| `USERN~1` / `USERN%7E1`（8.3 短名及其 URL 编码） | `$env:TEMP` 以短名展开 | `REDACTED_USER` |
-| `D:\<个人目录>\…` | 与仓库无关的个人路径 | 手工替换成 `REDACTED_PERSONAL` |
+| `USERN~1` / `USERN%7E1`（8.3 短名及其 URL 编码） | `$env:TEMP` 以短名展开 | `REDACTED_USER~1` / `REDACTED_USER%7E1`（**带后缀，不与长名收敛**） |
+| `D:\<个人目录>\…` | 与仓库无关的个人路径 | 手工替换成 `REDACTED_PERSONAL`（**无闸门，见下方残余风险**） |
 
 「反斜杠被吃掉」这一形态**必须保持被吃**：那是 2026-10-27 那轮 fail-open 的原始判据
 （`-File` 收到 `C:Users…` → `exit 127` → 判定被丢弃 → 命令照跑）。把它「修好」等于改证据。
@@ -48,8 +49,9 @@
 `<任意>`、`%VAR%`、`$VAR`、`{var}`、`~`。测试夹具里长期使用的 `C:\Users\x` / `C:\Users\fake`
 属于这一类。
 
-文件级白名单在 `scripts/check-redaction.ts` 的 `ALLOW_FILES`，**目前为空**——加白等于承认某个文件
-可以保留真实身份路径，必须同时写理由。
+文件级白名单在 `scripts/check-redaction.ts` 的 `ALLOW_FILES`，**当前只有 1 条**：
+`tests/product/redaction-gate.test.ts`（本闸门自己的负向用例，必须含一个非本机用户名；理由写在代码注释里）。
+加白等于承认某个文件可以保留真实身份路径，必须同时写理由。
 
 ## 4. 用法
 
@@ -71,5 +73,9 @@ node scripts/check-redaction.ts         # 闸门：0 = 干净，1 = 有未脱敏
   非法 UTF-8、BOM）**一个字节都不会变**——改成「读 utf8 再写回」会把不可解码的字节洗成 U+FFFD，
   那就等于篡改证据。
 - **一行一判**：检查器按行扫，命中报 `file:line`，与原文行号一致。
-- **回退会被测试抓住**：`tests/product/redaction-gate.test.ts` 覆盖「干净通过 / 别人名字必红 /
-  身份层独立 / 四形态替换 / 反斜杠被吃保持被吃 / 邮箱不误判」六类判据。
+- **回退会被测试抓住**：`tests/product/redaction-gate.test.ts` 用 5 个用例覆盖 6 类断言
+  （干净通过 / 别人名字必红 / 身份层独立 / 四形态替换 / 反斜杠被吃保持被吃 / 邮箱不误判）。
+- **残余风险（诚实登记）**：① 与仓库无关的**个人目录**（`D:\<个人目录>\Documents\…`）只能靠人工判断，
+  形状层只认 `…/Users/<名字段>`，闸门不会为它变红；② 只看 `TEXT_EXT` 白名单里的扩展名，
+  用 `.log` / `.jsonl` / `.patch` 之类新后缀写证据会绕过闸门；③ 形状层对 Windows 路径已大小写不敏感，
+  但 `REDACTED_PERSONAL` 这类手工 token 名字写错（如全小写）不会被认出来。

@@ -91,8 +91,11 @@ agy 1.5.20 上**每条命令都被拒**，`git status --short` 也不例外，�
 | ASCII + 前置 UTF-8 BOM | `unparseable hook input (fail-closed)` |
 
 ⇒ 真因：`[Console]::In.ReadToEnd()` 的解码跟随 `Console.InputEncoding`（中文 Windows 上是 936），
-而 agy 发 UTF-8；载荷里只要有中文（中文会话的 `lastUserInput` / `toolSummary` 必然有）就抛
-`DecoderFallbackException`，落进 fail-closed 分支。BOM 只是**另一个**能命中同一分支的形态。
+而 agy 发 UTF-8；载荷里只要有中文（中文会话的 `lastUserInput` / `toolSummary` 必然有）936 就按双字节码表把它们重新切分（部分 ASCII 结构如 `\` 被当尾字节吃掉），解出的文本不是
+合法 JSON → `ConvertFrom-Json` 失败 → 落进 fail-closed 分支。
+⚠ 注意**不**走 `stdin read error` 分支：.NET 的 console reader 用替换回退、不抛异常，所以拒绝理由
+是 `unparseable hook input` 而不是读入错误 —— 这一点与证据里记录的原文一致。
+BOM 是**另一个**能命中同一分支的形态（实测载荷无 BOM）。
 
 **这不是 agy 独有**：主引擎 `dangerous-commands.ps1` 已于 2026-09-21 修过同一处
 （注释里写着「原先用 `[Console]::In.ReadToEnd()`…」），agy 适配器与通用脚本当时漏跟。
@@ -134,7 +137,8 @@ agy 1.5.20 上**每条命令都被拒**，`git status --short` 也不例外，�
 
 ## 6 闸门结果
 
-全部在本机实跑（2026-11-29/30，Windows，pwsh 7 + Windows PowerShell 5.1 + WSL）：
+全部在本机实跑（2026-11-29/30，Windows，pwsh 7 + Windows PowerShell 5.1 + WSL）。
+下面的条数是**那次运行的快照**，不是活文档里的常量；要现值就看 `test-all.ps1` / CI 输出。
 
 ```
 node scripts/check-redaction.ts                     -> OK: 403 个文本文件，未发现未脱敏的身份路径（形状层 + 本机身份层）
@@ -159,7 +163,12 @@ pwsh -File tasks\orchestrator\rg-wiring-check-sealed-test.ps1 -> 64 pass / 0 fai
 - `hook-stdin-encoding-test.ps1`：修后 **6/6**；把通用脚本退回 HEAD 版 → **2/6 + exit 1**。
 - `check-redaction.ts`：干净仓库 0 命中；把 `C:\Users\<外人名>` 插进 `docs/TODO.md` → **exit 1**；移除后回 0。
 
-规则影响面：`defaultDenyRules()` 与四个引擎文件（ps1 / sh / opencode 插件 / dsh patch）在 `git diff main...HEAD` 里**零改动**。
+规则影响面：**本轮 4 个提交**对规则单源 `defaultDenyRules()` 与四个引擎文件（`assets/hooks/dangerous-commands.ps1` / 
+`skills/agent-risk-guard/scripts/dangerous-commands.sh` / `assets/opencode/agent-risk-guard.ts` / 
+`assets/dsh/deny-risk-commands.patch.yml`）**零改动**。
+⚠ **但整个 PR 相对 `main` 会看到 opencode 插件的 +157/−17** —— 那来自随 PR 搭车的上一场提交 `93f553f`
+（收敛误伤并补回 13 条单命令删除路径），不是本轮产物。要按 PR 级口径看，见 `PR_BODY_20261129.md` 的「影响面」一节；
+别把这两件事混成一句「PR 里规则没动」。
 
 ## 7 未闭环
 

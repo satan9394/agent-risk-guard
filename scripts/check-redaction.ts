@@ -59,7 +59,7 @@ export function checkTree(root: string, opts: { identityScan: boolean }): {
     }
     if (raw.length > 4 * 1024 * 1024) continue;
     // latin1：字节级无损，命中位置的行号与原文一致
-    const text = readFileSync(file).toString('latin1');
+    const text = raw.toString('latin1');
     const lines = text.split('\n');
 
     lines.forEach((line, idx) => {

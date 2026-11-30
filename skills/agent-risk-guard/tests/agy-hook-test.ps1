@@ -64,6 +64,7 @@ function Invoke-AgyHookBytes([byte[]]$bytes) {
   $psi.RedirectStandardOutput = $true
   $psi.RedirectStandardError = $true
   $p = [System.Diagnostics.Process]::Start($psi)
+  $null = $p.StandardError.ReadToEndAsync()   # 必须排空：stderr 超缓冲区会把子进程卡住
   $p.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
   $p.StandardInput.BaseStream.Flush()
   $p.StandardInput.Close()
@@ -149,8 +150,8 @@ foreach ($p in $proto) {
 
 # ---- 编码回归（2026-11-29）----
 # 缺陷真因：适配器原用 [Console]::In.ReadToEnd()，解码跟随 Console.InputEncoding（中文 Windows
-# 上是 936），而 agy 发 UTF-8。载荷里只要有中文就抛 DecoderFallbackException → 落进 unparseable
-# → **agy 1.5.20 上每条命令都被 fail-closed 拒**（deny 理由里根本没有规则，只有 unparseable）。
+# 上是 936），而 agy 发 UTF-8。载荷里只要有中文，936 就按双字节码表重新切分（ASCII 结构被当尾字节吃掉），
+# 解出的文本不是合法 JSON → 落进 unparseable → **每条命令都被拒**（deny 里没有规则，只有 unparseable）。
 # 这几条钉住三件事：中文能解析、BOM 能容忍、非 UTF-8 字节也能回退解析。
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $cjkSafePayload = '{"toolCall":{"name":"run_command","args":{"CommandLine":"git status","toolSummary":"检查仓库状态"}},"hookEventName":"PreToolUse","lastUserInput":"请执行 git status 并贴出输出"}'

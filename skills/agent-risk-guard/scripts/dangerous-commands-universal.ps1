@@ -27,8 +27,8 @@ if (-not [string]::IsNullOrWhiteSpace($Cmd)) {
     # ---- 读取 stdin（原始字节 → 多编码回退）----
     # 2026-11-29 修复（与 dangerous-commands.ps1 / agy 适配器同一处坑）：
     # [Console]::In.ReadToEnd() 的解码跟随 Console.InputEncoding（中文 Windows 上是 936），
-    # 而各家 Agent 发的是 UTF-8。载荷里只要有中文，解码就抛 DecoderFallbackException →
-    # 被下面的 catch 吞掉 → **危险命令被静默放行（fail-open）**。
+    # 而各家 Agent 发的是 UTF-8。载荷里只要有中文，解码就被 936 按双字节码表重新切分 →
+    # `ConvertFrom-Json` 失败 → `$data` 为空 → 本脚本按既定语义 `exit 0` → **危险命令被静默放行（fail-open）**。
     # 本脚本的既定语义是「解析不了就放行」，所以这里只修解码、不改放行策略。
     $rawBytes = $null
     try {

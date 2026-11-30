@@ -20,13 +20,13 @@ Copilot **1.0.117** / Pi **1.7.0** / omp **19.3.0** / Kimi **2.8.1** / MiniMax C
 
 - 现象：连 `git status --short` 都被拒，理由 `unparseable hook input (fail-closed)`，无规则原文。
 - 定位：抓真实载荷（815 B、**无 BOM**、合法 camelCase）排除协议变更；因果对照把真因锁在
-  `[Console]::In.ReadToEnd()` 按控制台代码页（936）解码 UTF-8 载荷 → `DecoderFallbackException`。
+  `[Console]::In.ReadToEnd()` 按控制台代码页（936）解码 UTF-8 载荷 → `936 双字节码表误切分`。
   主引擎 2026-09-21 已修过同一处，三个脚本漏跟。
 - 修复：`assets/hooks/agy-dangerous-commands.ps1`（+ skills 同源副本）、`dangerous-commands-universal.ps1`
   （**原先是 fail-open**，中文载荷下危险命令被静默放行）、未入仓的 `~/.gemini/config/hooks/agy-plan-readonly.ps1`
   （现场修复，备份在 `%TEMP%`）。三处统一「原始字节 → UTF-8 / 系统 ANSI / UTF-16LE → TrimStart(U+FEFF)」。
-- 回归：`agy-hook-test.ps1` 28/28（回退 25/28 红）、新建 `hook-stdin-encoding-test.ps1` 6/6（回退 2/6 红），
-  双引擎同结果并进 CI。
+- 回归：`agy-hook-test.ps1` 与新建的 `hook-stdin-encoding-test.ps1` 在 PS 5.1 + pwsh 双引擎全绿；把脚本退回旧版即变红。
+  两套都已进 CI。
 
 ### 1.3 新 Agent 面
 

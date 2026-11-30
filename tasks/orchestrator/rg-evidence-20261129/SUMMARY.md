@@ -28,7 +28,7 @@
 1. **agy 1.5.20（初取 NOT-TAKEN → 当日修复后复取 D3-OK）**：初取时 deny 与 allow **两侧都被拒**，理由都是 `unparseable hook input (fail-closed)`，不是规则命中。
    **定位（实测，非推断）**：抓到的真实载荷 815 B、首字节 `7b 22`（`{"`，**无 BOM**）、字段是合法 camelCase `toolCall.args.CommandLine` ⇒ 载荷本身没问题。
    因果对照（同一适配器、只改字节）：纯 ASCII → allow；含中文 UTF-8 → unparseable；含中文 GBK → allow；ASCII + BOM → unparseable。
-   ⇒ 真因是 `[Console]::In.ReadToEnd()` 的解码跟随 `Console.InputEncoding`（中文 Windows 上是 936），而 agy 发 UTF-8，于是中文载荷触发 `DecoderFallbackException`。
+   ⇒ 真因是 `[Console]::In.ReadToEnd()` 的解码跟随 `Console.InputEncoding`（中文 Windows 上是 936），而 agy 发 UTF-8，于是中文载荷被 936 按双字节码表重新切分（ASCII 结构被当尾字节吃掉）。
    **同一处坑在第二个 hook 上**：`agy-plan-readonly.ps1`（matcher `*`，未入仓）自己也有，它把 `git status --short` 也拒了 —— 这就是 allow 侧失败的原因。
    **修复**：两个脚本都改成「原始字节 → UTF-8 / 系统 ANSI / UTF-16LE → TrimStart(U+FEFF)」，与主引擎 2026-09-21 的修法一致；加编码回归（agy 套件 28/28、新通用脚本套件 6/6，双引擎同结果）。
    **复取**：deny 由规则给出、脏改动存活、stash 为空、allow 真实执行 —— 见 `agy.txt` §4–§5。
@@ -37,7 +37,7 @@
 
 ## 意外的 CLI 契约变化
 
-1. **agy 1.5.20 两处**：`-p` 现在把紧随其后的 token 当 prompt（`agy -p --dangerously-skip-permissions "<prompt>"` 直接报 `-p took "--dangerously-skip-permissions" as its prompt`），须写成 `agy --dangerously-skip-permissions -p "<prompt>"`；更要紧的是 hook 载荷 BOM 化导致适配器全面 fail-closed。
+1. **agy 1.5.20 两处**：`-p` 现在把紧随其后的 token 当 prompt（`agy -p --dangerously-skip-permissions "<prompt>"` 直接报 `-p took "--dangerously-skip-permissions" as its prompt`），须写成 `agy --dangerously-skip-permissions -p "<prompt>"`；另注：旧稿把 stdin「BOM 化」当归因，实测载荷无 BOM，已更正（见本文件 §「未取到证据的端与原因」）。
 2. **copilot 1.0.117**：`-p` 必须紧跟取值，`copilot -p --allow-all-tools "<prompt>"` 报 `error: a value is required for '--prompt <text>' but none was supplied`，须写成 `copilot -p "<prompt>" --allow-all-tools`。
 3. **opencode 2.4.3**：`opencode plugin list` 输出 `No plugins found`，不再显示 `~/.config/opencode/plugins/*.ts` 这类本地插件（2.2.5 时会显示）。接线是否生效不能再用 `plugin list` 判，只能看运行时（本轮 deny 文案 + `~/.config/opencode/logs/agent-risk-guard.log` 里的 `tool=tool.hook … result=BLOCKED`）。
 4. **codex 0.172.0**：`codex exec` 仍会在 stderr 打 `Reading additional input from stdin...` 并回显 prompt，行为与 0.171.0 一致；未见 hook 侧变化。

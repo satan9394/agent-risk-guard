@@ -326,14 +326,16 @@
 
 - [x] **hook stdin 编码缺陷（2026-11-29 发现并修，含一个 P0）**：agy 1.5.20 上升级后**整端全拒** —— 连 `git status --short`
   都被拒，理由是 `unparseable hook input (fail-closed)`。抓真实载荷排除误判（815 B、无 BOM、合法 camelCase protojson），
-  因果对照定位为 `[Console]::In.ReadToEnd()` 按 `Console.InputEncoding`（936）解码 UTF-8 载荷，中文载荷必抛
-  `DecoderFallbackException`。主引擎 2026-09-21 已修过同一处，本轮补齐三处漏跟：
+  因果对照定位为 `[Console]::In.ReadToEnd()` 按 `Console.InputEncoding`（936）解码 UTF-8 载荷；936 把中文按
+  双字节码表重新切分（ASCII 结构被当尾字节吃掉），解出的文本不是合法 JSON 而 fail-closed。
   `assets/hooks/agy-dangerous-commands.ps1`（+ skills 同源副本）、`dangerous-commands-universal.ps1`（**那里是 fail-open**，
   中文载荷下的危险命令会被静默放行）、以及未入仓的 `agy-plan-readonly.ps1`（现场修复，备份在 `%TEMP%`）。
-  回归：`agy-hook-test.ps1` 28/28（回退 25/28 红）、新建 `hook-stdin-encoding-test.ps1` 6/6（回退 2/6 红）。
+  回归：`agy-hook-test.ps1` 与新建的 `hook-stdin-encoding-test.ps1` 在 PS 5.1 / pwsh 双引擎全绿；
+  把适配器或通用脚本退回旧版即变红（具体条数看 `test-all.ps1` / CI 输出，本文不抄数字）。
   **复验命令**（改任何 hook 脚本后跑一次，确认没有新脚本退回旧写法）：
-  `git grep -n "Console\]::In.ReadToEnd" -- "*.ps1"` —— 除注释外应无命中。
-- [ ] **`agy-plan-readonly.ps1` 仍未入仓（2026-11-29 之间更进一步）**：本轮只做**现场修复**（同一编码坑，它 matcher 是 `*`，
+  `git grep -n "Console\]::In.ReadToEnd" -- assets skills packages bin test-all.ps1` —— 除注释外应无命中
+  （`tasks/orchestrator/_*` 是历史快照与探针，允许命中，别把它们算进来）。
+- [ ] **`agy-plan-readonly.ps1` 仍未入仓（2026-11-29 更近一步）**：本轮只做**现场修复**（同一编码坑，它 matcher 是 `*`，
   一坏 agy 整端不可用），没有建单源、没有巡检、没有 CI。入仓时**必须把这次的内存补丁一起带进去**（字节级预解码 +
   `TrimStart(U+FEFF)`），否则入仓即回归。入仓仍需：单源定义 + `HOOK_SINGLE_SOURCE_MAP` + 59/59 测试台进 CI +
   `compatibility.json` 增补 plan 模式下的能力面（详见本文件「agy（Antigravity CLI）相关欠账」一节）。

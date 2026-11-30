@@ -30,7 +30,10 @@ function Emit-Deny([string]$reason) {
 # 2026-11-29 修复（同一处坑，主引擎 2026-09-21 已修过，本适配器当时漏跟）：
 # 原先用 [Console]::In.ReadToEnd()，其解码跟随 Console.InputEncoding（中文 Windows 上是 936），
 # 而 agy 发的是 UTF-8。载荷里只要有中文（`lastUserInput` / `toolSummary` 在中文会话里必然有），
-# 解码就抛 DecoderFallbackException → 落进 unparseable 分支 → **每条命令都被 fail-closed 拒**。
+# 解码就把 UTF-8 中文按 936 双字节码表重新切分（部分 ASCII 结构如 \ 被当作尾字节吃掉），
+# 解出的文本不是合法 JSON → ConvertFrom-Json 失败 → 落进 unparseable 分支 → **每条命令都被拒**。
+# 注意**不**走 stdin read error 分支：.NET 的 console reader 用替换回退、不抛异常 ——
+# 这也与证据里记录的原文（unparseable hook input）一致。
 # 实测 agy 1.5.20 全拒即此因：抓到的真实载荷是合法 camelCase protojson、无 BOM（815 B），
 # 而同一载荷换成纯 ASCII 就 allow。
 # 改为先取原始字节，再按 UTF-8 / 系统 ANSI / UTF-16LE 依次尝试解析（与 dangerous-commands.ps1 同法）。

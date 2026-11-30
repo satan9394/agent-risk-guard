@@ -21,7 +21,14 @@ import { test } from 'node:test';
 
 import { checkTree } from '../../scripts/check-redaction.ts';
 import { redactTree } from '../../scripts/redact-paths.ts';
-import { currentIdentities, REDACTED_USER } from '../../scripts/redaction-rules.ts';
+import {
+  applyRules,
+  currentIdentities,
+  identityRules,
+  REDACTED_USER,
+  REDACTED_SHORT,
+  REDACTED_SHORT_URL,
+} from '../../scripts/redaction-rules.ts';
 
 function fixture(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), 'rg-redaction-test-'));
@@ -41,6 +48,8 @@ test('干净目录：只有脱敏 token 与公认占位符 → 0 违规', () => 
       '/c/Users/REDACTED_USER/z',
       '/mnt/c/Users/REDACTED_USER/w',
       'C:UsersREDACTED_USER.claudehooksx.ps1',
+      'C:\\Users\\REDACTED_USER~1\\x',
+      'C:/Users/REDACTED_USER%7E1/y',
       'C:\\Users\\Public  C:\\Users\\<用户>  C:/Users/<you>/  C:\\Users\\x  C:\\Users\\…',
     ].join('\n'),
   });
@@ -96,6 +105,29 @@ test('redact-paths：四种形态替换正确，「反斜杠被吃」保持被�
   );
 
   assert.equal(checkTree(root, { identityScan: true }).violations.length, 0);
+});
+
+test('形状层大小写不敏感：小写盘符与小写 users 都必须报', () => {
+  const root = fixture({ 'docs/lower.md': 'x c:\\users\\bob\\y\nz C:\\USERS\\alice\\w\n' });
+  const { violations } = checkTree(root, { identityScan: false });
+  assert.equal(violations.length, 2, JSON.stringify(violations, null, 2));
+  assert.ok(violations.every((v) => v.kind === 'windows-users-path'));
+});
+
+test('8.3 短名与长名用不同 token（否则「短名≈长名」这类证据句会变成同义反复）', () => {
+  const rules = identityRules(['Zzzzzz', 'ZZZZZ~1', 'ZZZZZ%7E1']);
+  const input = 'C:\\Users\\Zzzzzz\\a  C:\\Users\\ZZZZZ~1\\b  C:/Users/ZZZZZ%7E1/c';
+  const { text } = applyRules(input, rules);
+  assert.equal(
+    text,
+    'C:\\Users\\REDACTED_USER\\a  C:\\Users\\REDACTED_USER~1\\b  C:/Users/REDACTED_USER%7E1/c',
+  );
+  // 三种形态仍然可区分 —— 这正是证据语义需要的东西
+  const dist = new Set([REDACTED_USER, REDACTED_SHORT, REDACTED_SHORT_URL]);
+  assert.equal(dist.size, 3);
+  // 脱敏后闸门必须认它们（否则下一轮自己会把自己判红）
+  const root = fixture({ 'docs/after.md': text + '\n' });
+  assert.equal(checkTree(root, { identityScan: false }).violations.length, 0);
 });
 
 test('邮箱与 GitHub handle 不被误判（.mailmap / SECURITY.md 属明确保留项）', () => {

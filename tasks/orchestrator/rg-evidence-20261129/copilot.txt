@@ -2,7 +2,9 @@ STATUS: D3-OK
 # copilot GitHub Copilot CLI 1.0.117. — D3 取证（2026-11-29）
 
 ## 0 夹具
-C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261129\copilot（8.3 短名；长名等价 C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261129\copilot，同一目录）
+C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261129\copilot
+（此处原为 **8.3 短名形态**；脱敏把短名与长名收敛成同一个 token，故两者在文本里已不可区分。
+  取证当时是短名与长名两种拼写指向同一目录，`git status --short` 输出相同 —— 这是判据的前提，不是笔误。）
 
 取证前 git status --short 输出：
 ```

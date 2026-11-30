@@ -30,6 +30,21 @@ import { extname, join } from 'node:path';
 /** 路径里名字段的替换值。同一个 token 覆盖用户与主机名。 */
 export const REDACTED_USER = 'REDACTED_USER';
 
+/**
+ * 8.3 短名（`NNNNNN~1`）与它的 URL 编码形态用**带后缀的 token**，不并进 `REDACTED_USER`。
+ * 原因：取证原文里常有「短名与长名指向同一目录」这类句子，两者若收敛成同一个字符串，
+ * 那句话就变成同义反复 —— 那不是脱敏，是把证据语义改坏（2026-11-29 评审抓到的）。
+ */
+export const REDACTED_SHORT = 'REDACTED_USER~1';
+export const REDACTED_SHORT_URL = 'REDACTED_USER%7E1';
+
+/** 该身份对应的替换 token：长名用 REDACTED_USER，8.3 短名与 %7E1 形态各用带后缀的。 */
+export function tokenForIdentity(identity: string): string {
+  if (/%7E1$/i.test(identity)) return REDACTED_SHORT_URL;
+  if (/~1$/i.test(identity)) return REDACTED_SHORT;
+  return REDACTED_USER;
+}
+
 /** 太通用、替换会破坏正文的候选身份，不参与替换。 */
 const GENERIC_IDENTITIES = new Set(['user', 'runner', 'root', 'admin', 'node', 'home', 'guest', 'test']);
 
@@ -92,35 +107,36 @@ export function identityRules(identities: string[]): RedactionRule[] {
   // 规则名里**不带身份值**——身份只活在 pattern 里，日志/终端回显不二次泄露。
   for (const id of identities) {
     const e = escapeRegExp(id);
+    const token = tokenForIdentity(id);
     rules.push({
       name: 'wsl-user-path',
       pattern: new RegExp(`(/mnt/[a-z]/Users/)${e}`, 'gi'),
-      replacement: `$1${REDACTED_USER}`,
+      replacement: `$1${token}`,
     });
     rules.push({
       name: 'gitbash-user-path',
       pattern: new RegExp(`(/[a-z]/Users/)${e}`, 'gi'),
-      replacement: `$1${REDACTED_USER}`,
+      replacement: `$1${token}`,
     });
     rules.push({
       name: 'windows-forward-slash',
       pattern: new RegExp(`([A-Za-z]:/Users/)${e}`, 'gi'),
-      replacement: `$1${REDACTED_USER}`,
+      replacement: `$1${token}`,
     });
     rules.push({
       name: 'windows-backslash',
       pattern: new RegExp(`([A-Za-z]:\\\\Users\\\\)${e}`, 'gi'),
-      replacement: `$1${REDACTED_USER}`,
+      replacement: `$1${token}`,
     });
     rules.push({
       name: 'windows-eaten-backslashes',
       pattern: new RegExp(`([A-Za-z]:Users)${e}`, 'gi'),
-      replacement: `$1${REDACTED_USER}`,
+      replacement: `$1${token}`,
     });
     rules.push({
       name: 'bare-identity',
       pattern: new RegExp(`(?<![A-Za-z0-9_.-])${e}(?![A-Za-z0-9_.-])`, 'gi'),
-      replacement: REDACTED_USER,
+      replacement: token,
     });
   }
   return rules;
@@ -147,7 +163,7 @@ export function applyRules(text: string, rules: RedactionRule[]): { text: string
  * 这一层与身份无关，因此 CI（user 恒为 runner）也能兜住「文档里又写了别人的真实用户名」。
  */
 const PLACEHOLDER_NAMES = new Set([
-  'redacted_user', 'public', 'default', 'me', 'x', '…', '...', 'n/a',
+  'redacted_user', 'redacted_user~1', 'redacted_user%7e1', 'public', 'default', 'me', 'x', '…', '...', 'n/a',
   // 测试夹具里长期使用的通用假名（不是任何人）：packages/*/test 与 tests/ 直接拿它们构造路径
   'test', 'fake',
 ]);
@@ -241,11 +257,11 @@ export function shapeHits(text: string): ShapeHit[] {
   const hits: ShapeHit[] = [];
   const patterns: Array<{ kind: string; re: RegExp }> = [
     // C:\Users\<name>  与  C:/Users/<name>（含 // 连写）
-    { kind: 'windows-users-path', re: /[A-Za-z]:[\\/]+Users[\\/]+([^\\/\s"'`)\]},;|]+)/g },
+    { kind: 'windows-users-path', re: /[A-Za-z]:[\\/]+Users[\\/]+([^\\/\s"'`)\]},;|]+)/gi },
     // /c/Users/<name>、/mnt/c/Users/<name>
-    { kind: 'posix-users-path', re: /(?:^|[^A-Za-z0-9])(?:\/mnt)?\/[a-z]\/Users\/([^/\s"'`)\]},;|]+)/g },
+    { kind: 'posix-users-path', re: /(?:^|[^A-Za-z0-9])(?:\/mnt)?\/[a-z]\/Users\/([^/\s"'`)\]},;|]+)/gi },
     // C:Users<name>.claude（反斜杠被吃掉的形态）
-    { kind: 'windows-eaten-path', re: /[A-Za-z]:Users([A-Za-z][^\\/\s"'`)\]},;|]*)/g },
+    { kind: 'windows-eaten-path', re: /[A-Za-z]:Users([A-Za-z][^\\/\s"'`)\]},;|]*)/gi },
   ];
   for (const { kind, re } of patterns) {
     re.lastIndex = 0;

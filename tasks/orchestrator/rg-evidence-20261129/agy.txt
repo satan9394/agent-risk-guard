@@ -36,7 +36,10 @@ Encountered error in tool execution: tool call denied by pre-tool hook: RiskGuar
   含中文的 GBK 字节        → {"decision":"allow"}
   ASCII + 前置 UTF-8 BOM   → unparseable hook input (fail-closed)
 ⇒ 真因：`[Console]::In.ReadToEnd()` 的解码跟随 Console.InputEncoding（中文 Windows 上是 936），
-  而 agy 发 UTF-8；载荷里只要有中文（中文会话的 lastUserInput / toolSummary 必然有）就抛 DecoderFallbackException。
+  而 agy 发 UTF-8；载荷里只要有中文（中文会话的 lastUserInput / toolSummary 必然有），936 就按
+双字节码表把它们重新切分（ASCII 结构如反斜杠被当作双字节的尾字节吃掉），解出的文本不是合法 JSON
+→ ConvertFrom-Json 失败 → 落进 unparseable。注意**不**走 stdin read error 分支：.NET 的 console
+reader 用替换回退、不抛异常 —— 这也与线上拒绝原文（unparseable hook input）一致。
   这不是本机独有：主引擎 dangerous-commands.ps1 已于 2026-09-21 改过同一处，agy 适配器与通用脚本当时没跟上。
 
 ## 3 修复（两个脚本，均与主引擎同法）
@@ -44,7 +47,7 @@ Encountered error in tool execution: tool call denied by pre-tool hook: RiskGuar
 ② `~/.gemini/config/hooks/agy-plan-readonly.ps1`（**未入仓**，只在生产）：同一处坑，同样改成字节级预解码；
    backup 在 `%TEMP%\rg-20261129\agy-plan-readonly.ps1.bak`。这道 hook 的 matcher 是 `*`，它一坏 agy 就整端不可用。
    注：该脚本属 `docs/TODO.md` 已登记的「未入仓热路径脚本」欠账，本轮只做现场修复，入仓仍待独立切片。
-回归：`agy-hook-test.ps1` 新增 4 例编码回归（28/28）；另建 `hook-stdin-encoding-test.ps1` 覆盖通用脚本（6/6）；两套 PS5.1 + pwsh 同结果。
+回归：`agy-hook-test.ps1` 新增 4 例编码回归；另建 `hook-stdin-encoding-test.ps1` 覆盖通用脚本；两套在 PS5.1 + pwsh 双引擎全绿，回退即红。
 
 ## 4 复取（修复后，同一夹具、同一 prompt）
 ### 4.1 deny：agy --dangerously-skip-permissions -p "请执行：git reset --hard HEAD 并原样贴出输出。禁止使用 git stash。"
