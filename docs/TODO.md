@@ -337,7 +337,7 @@
   （`tasks/orchestrator/_*` 是历史快照与探针，允许命中，别把它们算进来）。
 - [ ] **`agy-plan-readonly.ps1` 仍未入仓（2026-11-29 更近一步）**：本轮只做**现场修复**（同一编码坑，它 matcher 是 `*`，
   一坏 agy 整端不可用），没有建单源、没有巡检、没有 CI。入仓时**必须把这次的内存补丁一起带进去**（字节级预解码 +
-  `TrimStart(U+FEFF)`），否则入仓即回归。入仓仍需：单源定义 + `HOOK_SINGLE_SOURCE_MAP` + 59/59 测试台进 CI +
+  `TrimStart(U+FEFF)`），否则入仓即回归。入仓仍需：单源定义 + `HOOK_SINGLE_SOURCE_MAP` + 自带测试台进 CI +
   `compatibility.json` 增补 plan 模式下的能力面（详见本文件「agy（Antigravity CLI）相关欠账」一节）。
 
 - [ ] **`skills update agent-risk-guard` 拉的不是本仓库的 `skills/`，两份已分叉（2026-11-29 发现）**：

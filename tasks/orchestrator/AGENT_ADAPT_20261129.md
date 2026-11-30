@@ -174,7 +174,7 @@ pwsh -File tasks\orchestrator\rg-wiring-check-sealed-test.ps1 -> 64 pass / 0 fai
 
 1. **WorkBuddy 5.9.3 的 D3**：无 CLI，需一次人工桌面会话（证据仍属 5.6.2）。
 2. **Devin 升 D3**：`--permission-mode dangerous` 仍绕过 hook（版本未变，机理未变）。
-3. **agy-plan-readonly.ps1 仍未入仓**：本轮只做现场修复；入仓（单源 + 巡检 + CI + 59/59 测试台）仍是独立切片。
+3. **agy-plan-readonly.ps1 仍未入仓**：本轮只做现场修复；入仓（单源 + 巡检 + CI + 自带测试台）仍是独立切片。
 4. **Orca 启用后是否整段替换 PreToolUse**：需在隔离 HOME 或先备份的前提下实测。
 5. **OpenCode Desktop 窗口内会话**原文仍未直接取证（只证到随包 CLI 与 CLI 共用同一配置）。
 6. 全局残留 `@opencode/cli-windows-x64@2.2.5` 与 2.4.3 并存，判版本有歧义（属用户环境）。
