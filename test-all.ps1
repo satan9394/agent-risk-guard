@@ -58,6 +58,21 @@ Run-Test "acs cli evaluate (v0.2.0)" @("$ROOT\tests\acs\cli-acs-evaluate.test.ts
 Run-Test "acs schema conformance v0.1.0 (official JSON Schema, ajv)" @("$ROOT\tests\acs-schema-conformance\schema-conformance.test.ts", "$ROOT\tests\acs-schema-conformance\snapshot-integrity.test.ts")
 Run-Test "compatibility v2 (migration + boundaries)" @("$ROOT\tests\compatibility\compatibility-v2.test.ts")
 Run-Test "conformance framework (C1-C10)" @("$ROOT\tests\conformance\conformance.test.ts")
+Run-Test "privacy (redaction gate + redactor)" @("$ROOT\tests\product\redaction-gate.test.ts")
+
+# ============ 仓库脱敏闸门（公开仓库：docs/ 与 tasks/ 不得留本机身份路径）============
+# 身份层只在本地生效（CI runner 的 user 恒为 runner，看不出身份泄露），CI 跑的是形状层。
+# 口径见 docs/redaction.md。
+Write-Output "=== privacy/redaction gate (repo-wide) ==="
+$redOut = node "$ROOT\scripts\check-redaction.ts" 2>&1
+$redOut | Select-Object -Last 3
+if ($LASTEXITCODE -ne 0) {
+    Write-Output "FAILED privacy/redaction gate"
+    $script:fails++
+} else {
+    Write-Output "PASS privacy/redaction gate"
+}
+Write-Output ""
 
 # ============ hook 判定回归（D3：真实 spawn；ps1 五套 + sh 四套）============
 # 套件来源 = **仓库内** `skills/agent-risk-guard/tests/`，与 CI 用的是同一份、同一位置。
@@ -69,7 +84,7 @@ Run-Test "conformance framework (C1-C10)" @("$ROOT\tests\conformance\conformance
 #   （都 exit 0，计数不同不是回归）。tests/ 下的 ps1 已全部补 UTF-8 BOM，两引擎计数现在一致，
 #   CI 也已相应从「只断言退出码」升级为「退出码 + 条数一致」。
 $hookTests = Join-Path $ROOT 'skills\agent-risk-guard\tests'
-$ps1Suites = @('hook-rules-test', 'hook-bypass-regression', 'hook-fp-regression', 'hook-audit-reregress', 'hook-redact-test', 'agy-hook-test')
+$ps1Suites = @('hook-rules-test', 'hook-bypass-regression', 'hook-fp-regression', 'hook-audit-reregress', 'hook-redact-test', 'agy-hook-test', 'hook-stdin-encoding-test')
 $shSuites = @('sh-hook-test.sh', 'sh-audit-edge.sh', 'sh-audit-bypass.sh', 'sh-failclosed-test.sh')
 
 foreach ($eng in @('powershell', 'pwsh')) {
@@ -78,7 +93,7 @@ foreach ($eng in @('powershell', 'pwsh')) {
         Write-Output ""
         continue
     }
-    Write-Output "=== ps1 hook suites ($eng, 5 suites) ==="
+    Write-Output "=== ps1 hook suites ($eng, $($ps1Suites.Count) suites) ==="
     foreach ($s in $ps1Suites) {
         $suitePath = Join-Path $hookTests "$s.ps1"
         $out = & $eng -NoProfile -ExecutionPolicy Bypass -File $suitePath 2>&1

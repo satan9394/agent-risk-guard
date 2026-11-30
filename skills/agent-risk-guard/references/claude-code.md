@@ -32,7 +32,7 @@
 > 1. **matcher 必须覆盖 `PowerShell`**：Windows 上 shell 工具已不止 `Bash`，`git reset --hard` 这类调用会走
 >    `PowerShell` 工具；只写 `Bash` 时它根本不进 hook（`--debug=hooks` 里一条 PreToolUse 都没有）。
 > 2. **命令必须用正斜杠绝对路径**：hook 命令由 POSIX shell 派发，`C:\Users\...` 的反斜杠会被吃掉，
->    `-File` 收到 `C:UsersSatanchen...` → `exit 127`，判定被丢弃后命令照跑。
+>    `-File` 收到 `C:UsersREDACTED_USER...` → `exit 127`，判定被丢弃后命令照跑。
 > 3. **hook 输出不得含 `updatedInput: null`**：2.1.311 的 JSON 校验要求该字段「若出现必须是 record」，
 >    `null` 会让整条 deny 作废（debug 记 `Hook JSON output validation failed`）。省略即「不改写入参」。
 >

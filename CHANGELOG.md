@@ -15,6 +15,20 @@
 
 ### Changed
 
+- **全端复验（2026-11-29）：9 端版本刷新 + 10 端重取 D3；agy 1.5.20 暴露并修掉一个「中文会话全拒」的 P0**。
+  版本漂移（`--version` 实测）：Claude Code 2.1.330→**2.1.332**、OpenCode 2.3.2→**2.4.3**、
+  Codex 0.171.0→**0.172.0**、agy 1.5.14→**1.5.20**、Copilot 1.0.114→**1.0.117**、Pi 1.6.0→**1.7.0**、
+  omp 19.0.1→**19.3.0**、Kimi Code 2.7.2→**2.8.1**、MiniMax Code 0.7.9→**0.8.0**；DSH 0.2.2-rc.5、
+  cursor-agent 2026.11.19、Grok 1.0.92、Devin 3000.14.30821、WorkBuddy 5.9.3 未变。
+  重取端逐条判据（deny 原文 + ` M tracked.txt` 存活 + `git stash list` 为空 + allow 真实执行）见
+  `tasks/orchestrator/AGENT_ADAPT_20261129.md` 与 `tasks/orchestrator/rg-evidence-20261129/`。
+  **Devin 维持 D2**（`dangerous` 模式仍不触发 hook）、**WorkBuddy D3 未取**（无 CLI，证据仍属 5.6.2）。
+  新面判定：**Orca 1.4.281** 不新增 agent 键（无自有执行前拦截层），但登记它 `agent hooks on` 会写 23 个目标、
+  其中 5 处与 RiskGuard 同一文件的风险面；**Multica** 维持不登记；**MiniMax Code 的 CLI 名是 `mcode`**（键仍为 `minimax-code`）。
+  取证口径变化：OpenCode 2.4.3 起 `opencode plugin list` 不再列本地插件，判接线改看运行时 deny 文案与 guard 日志；
+  agy / copilot 的 `-p` 现在会吞紧随的 token，flag 必须写在 prompt 之后（agy）或让 prompt 紧跟 `-p`（copilot）。
+  **本轮不改规则单源、不改任何 Agent 的接线形态。**
+
 - **全端适配复验：本机 14 端版本再刷一轮 + 逐端重取 D3，并判定三个新 Agent 面（2026-11-21）**。
   版本漂移（`--version` 实测）：Claude Code 2.1.326→**2.1.330**、OpenCode 2.3.0→**2.3.2**、
   Codex 0.169.0→**0.171.0**、DSH 0.2.2-rc.3→**0.2.2-rc.5**、agy 1.5.10→**1.5.14**、
@@ -182,6 +196,35 @@
 
 ### Fixed
 
+- **hook 读 stdin 的编码缺陷：agy 1.5.20 中文会话「每条命令都被拒」；通用脚本同一处是 fail-open（2026-11-29）**。
+  现象：agy 上连 `git status --short` 都被拒，理由是 `unparseable hook input (fail-closed)`，没有规则原文。
+  定位（实测）：抓到的真实载荷 815 B、无 BOM、字段为合法 camelCase `toolCall.args.CommandLine` —— 载荷没问题；
+  因果对照「纯 ASCII → allow / 含中文 UTF-8 → unparseable / 含中文 GBK → allow」把真因锁在解码上：
+  `[Console]::In.ReadToEnd()` 的解码跟随 `Console.InputEncoding`（中文 Windows 上是 936），而 agy 发 UTF-8，
+  中文载荷（`lastUserInput` / `toolSummary`）被 936 按双字节码表重新切分（ASCII 结构被当尾字节吃掉） → 落进 fail-closed 分支。
+  这不是新坑：主引擎 `dangerous-commands.ps1` 已于 2026-09-21 修过同一处，`agy-dangerous-commands.ps1`、
+  `dangerous-commands-universal.ps1` 与未入仓的 `agy-plan-readonly.ps1` 当时漏跟。
+  修法：三处统一改成「原始字节 → UTF-8 / 系统 ANSI / UTF-16LE → `TrimStart(U+FEFF)`」；通用脚本另补
+  `[Console]::OutputEncoding` = UTF-8（原先带中文 reason 的 deny JSON 会写成非法 UTF-8）。
+  **方向**：agy 侧是消除误拒（fail-closed 造成的整端不可用）；通用脚本侧是**收紧**——原先中文载荷被静默放行。
+  回归：`agy-hook-test.ps1` 与新建的 `hook-stdin-encoding-test.ps1` 双引擎全绿；把适配器或通用脚本退回旧版即变红
+  （条数以 `test-all.ps1` / CI 输出为准）。两套 PS 5.1 与 pwsh 结果一致并进 CI。
+
+- **OpenCode 端误伤收敛五轮：检索命令与只读调用不再被拦，13 条「一条命令永久删除」路径同时补回（2026-11-28）**：
+  旧版把「命令字符串里出现了危险词」当成「命令执行了删除」——任何 `Add-Type`、任何 `subprocess.`、
+  `rmSync` / `unlinkSync` 字面量一律 fail-closed，连 `Select-String -Pattern 'rmSync'`、`Get-Help Add-Type`、
+  `python -c "subprocess.run(['git','show',…])"` 都被拒。现按语义分档：`Add-Type` 只在
+  `-TypeDefinition/-MemberDefinition` 载荷含永久删除 API、或出现 `FileSystem::DeleteFile` 且同段无
+  `SendToRecycleBin` 时拦，`-AssemblyName` 与 dll 的 `-Path` 放行；`subprocess` / `os.system` /
+  `child_process` 改为看调用参数里有无删除动词（按引号参数起始位置锚定）；`rmSync` / `rimraf` /
+  `child_process` 要求调用形态。四轮复审又逐个补回被收窄放走的单命令路径：`$var::DeleteFile`、
+  `-TypeDef` 缩写、`-Path *.cs`、`using static` 下的裸 `Delete(`、反引号续行、`cmd /c` / `powershell -c` /
+  `%COMSPEC% /c` 壳与壳内 `if/then/do`、`git -C`/`--git-dir`/`branch -D`/`push -f`、`node:` 前缀、
+  解构 `{ spawn }`、`execFile('git',['clean','-fd'])` 这类参数数组、块内 `if (…) { Add-Type … }`。
+  新增 `skills/agent-risk-guard/tests/opencode-fp-regression.test.ts`（**76 例：25 放行 / 51 拦**，
+  基线取自旧版实测 7/7 全拦的「应放行」样本与 13 条删除复现）。五份副本同步为
+  `3998B0C8DBC9` / 54746 B，`riskguard-wiring-check.ps1` 四项 `[OK]`。
+
 - **巡检自愈长期空转：`riskguard-wiring-check.ps1` 硬编码了仓库旧路径（2026-11-08）**：脚本里写死
   `...\workspace\2026_08_21\agent-risk-guard`（下划线），仓库改为 `2026\08\21` 后该路径不存在，
   计划任务 `RiskGuard_WiringCheck` 每 5 分钟 `exit=2`（实测 00:40–01:35 连续 12 次），巡检与 `-Fix`
@@ -207,6 +250,12 @@
   现改为「不存在即通过，仅当它被人手工放回时报警并做镜像比对」。
 
 ### Added
+
+- **仓库脱敏与防回流闸门（2026-11-29）**：公开仓库里 `docs/` 与 `tasks/` 的取证原文含本机身份路径，
+  新增 `scripts/redaction-rules.ts`（唯一规则表）、`scripts/redact-paths.ts`（`--write` 原地替换，字节级无损）、
+  `scripts/check-redaction.ts`（形状层 + 本机身份层）、`tests/product/redaction-gate.test.ts`（含负向用例）与 `docs/redaction.md`。
+  本轮替换覆盖 Windows 正/反斜杠、Git Bash、WSL、「反斜杠被吃」教学形态与 8.3 短名；被改文件除名字段外逐字节一致。
+  闸门已接进 `test-all.ps1` 与 CI；`.mailmap` 作者邮箱、`SECURITY.md` 安全联系、GitHub handle 与 **git 历史**为明确保留项。
 
 - **技能 `agent-risk-guard` 在 OpenCode 下不再自动触发（2026-10-09）**：`skills/agent-risk-guard/SKILL.md`
   的 frontmatter 增 `metadata: { opencode/autoinvoke: false }`。理由：本 skill 是**审计/加固**动作

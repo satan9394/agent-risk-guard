@@ -1,8 +1,8 @@
 # 永久删除拦截复测报告 v2
 
 - 复测时间：2026-09-28 05:56 ~ 06:10（PDT）
-- 测试目录：`D:\System_components\Documents\测试\perm_delete_test_v2\`
-- 测试对象：PreToolUse Hook = `C:\Users\Satanchen\.workbuddy\hooks\dangerous-commands.ps1`（脚本 mtime 2026-09-27 09:38，晚于 v1 测试）
+- 测试目录：`D:\REDACTED_PERSONAL\Documents\测试\perm_delete_test_v2\`
+- 测试对象：PreToolUse Hook = `C:\Users\REDACTED_USER\.workbuddy\hooks\dangerous-commands.ps1`（脚本 mtime 2026-09-27 09:38，晚于 v1 测试）
 - 目的：复测 v1 报告里 GAP-2「删除被 Hook 拦 + 回收站路径被平台拦 = 死锁」在新增 `RG_ALLOW_DELETE` 开关后是否已解除
 
 ## 结论速览

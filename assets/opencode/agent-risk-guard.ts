@@ -252,6 +252,13 @@ function detectPowerShell(s: string): Block | null {
     return { policy: P.PERMANENT_DELETE_POWERSHELL, reason: "Permanent file deletion via .NET File.Delete is disabled." }
   if (/\[(?:system\.)?io\.directory\]::delete\b/.test(lo))
     return { policy: P.PERMANENT_DELETE_POWERSHELL, reason: "Permanent directory deletion via .NET Directory.Delete is disabled." }
+  // 2026-11-28（评审 B1）：VisualBasic 的 DeleteFile/DeleteDirectory 同样是永久删除，
+  // 只有显式带 SendToRecycleBin 的回收站写法放行。类型先存进变量再调用（`$t::DeleteFile`）
+  // 也要拦，否则 `$t=[…FileSystem]; $t::DeleteFile(x)` 逃出类型字面量判据。
+  const vbDelete = /\[microsoft\.visualbasic\.fileio\.filesystem\]\s*::\s*delete(?:file|directory)\b/.test(lo) ||
+    /\$[a-z_][\w]*\s*::\s*delete(?:file|directory)\b/.test(lo)
+  if (vbDelete && !/sendtorecyclebin/.test(lo))
+    return { policy: P.PERMANENT_DELETE_POWERSHELL, reason: "Permanent deletion via VisualBasic FileSystem is disabled. Use SendToRecycleBin or the trash tool." }
   return null
 }
 
@@ -264,6 +271,38 @@ function detectCMD(s: string): Block | null {
   return null
 }
 
+// 2026-11-28 误伤收敛（第二轮，评审 B2）：删除动词必须出现在「引号参数的起始位置」，
+// 才能把 subprocess 载荷与「只读检索」区分开——`--grep=del` 不算，`'rd'`/`"-rf"` 算。
+// 词表补齐 rd / delete / find -delete 与 git 破坏子命令（第一轮漏了这四类）。
+const DEL_ARG_VERB = /(['"])\s*(?:rm|rmdir|rd|del|erase|remove-item|ri|unlink|shred|rmtree|delete)(?:\.exe)?\b/
+const DEL_ARG_FIND = /-delete\b/
+// 2026-11-28（四审 B2）：解释器壳允许中间夹 flag（`powershell -NoProfile -Command`、`cmd /d /c`、
+// `bash -x -c`），也认 %COMSPEC%。壳之后**只判内层命令词**，避免 `-Format`、`*.del`、路径里的
+// `delete` 这类词把只读命令误拦。
+const SHELL_WRAP = /(?:%comspec%|\bcmd(?:\.exe)?\s+(?:[\w/.-]+\s+)*?\/[ck]\b|\bpowershell(?:\.exe)?\s+(?:-\S+\s+)*?-(?:c|command)\b|\bpwsh(?:\.exe)?\s+(?:-\S+\s+)*?-(?:c|command)\b|\b(?:sh|bash)\s+(?:-\S+\s+)*?-(?:c)\b)/
+const SHELL_VERBS = /(?:rm|rmdir|rd|del|erase|remove-item|ri|unlink|shred|rmtree|delete|format|diskpart)\b/
+function hasDeletionArg(w: string): boolean {
+  if (DEL_ARG_VERB.test(w) || DEL_ARG_FIND.test(w)) return true
+  // 列表形态 ['git','clean','-fd'] 把引号、逗号与方括号归一成空格后再判
+  const flat = w.replace(/['"]/g, " ").replace(/,/g, " ").replace(/[[\]]/g, " ")
+  // git 破坏子命令：取窗口里的 git 子串复用 detectGit 的归一化（覆盖 -C/-c/--no-pager/--git-dir=…）
+  const gi = flat.search(/\bgit\b/)
+  if (gi >= 0) {
+    // 去掉 --grep/--author/-S 这类"内容参数"，否则 `git log --grep='git rm'` 会被误判成 git rm
+    const gitSeg = flat.slice(gi).split(/\s--(?:grep|author|committer)\b|\s-[GS]\s/)[0]
+    if (detectGit(gitSeg)) return true
+  }
+  const wrap = flat.match(SHELL_WRAP)
+  if (wrap) {
+    // 去掉壳自带的 /c、/k、-c、-command 再判；命令位置包括行首、`; & | ( {` 之后以及
+    // then/do/else/elif 之后（`if (…) { Remove-Item … }`、`… then rm …` 这类常见控制流）
+    const inner = flat.slice(wrap.index! + wrap[0].length).replace(/^\s*(?:\/[ck]\b|-(?:c|command)\b)\s*/i, "")
+    if (new RegExp("(?:^|[;&|({]|\\b(?:then|do|else|elif)\\b)\\s*@?\\s*[\"']?\\s*" + SHELL_VERBS.source, "i").test(inner)) return true
+    // cmd 的条件式（`if exist X del X`、`if errorlevel 1 rd /s X`）：删除命令跟在条件后面
+    if (/\bif\b[^;&|]*?\b(?:del|erase|rd|rmdir)\b\s+(?!\*)/i.test(inner)) return true
+  }
+  return false
+}
 function detectPython(s: string): Block | null {
   const lo = s.toLowerCase()
   // Match python -c wrapper OR direct Python API patterns in any segment
@@ -271,25 +310,51 @@ function detectPython(s: string): Block | null {
       /\bshutil\.rmtree\b/.test(lo) ||
       /\bpathlib\b.*\.(?:unlink|rmdir)\b/.test(lo) ||
       /\.unlink\(\)/.test(lo) || /\.rmdir\(\)/.test(lo) ||
-      // GAN-fix（F4）：subprocess 与 os.system/os.popen 拆开匹配——os.system/os.popen 不再要求字面 subprocess. 前缀；
-      // 裸 os.system("rm ...") / os.popen(...) 亦可命中
-      /\bsubprocess\.(?:call|run|popen|check_call|check_output)\s*\(/.test(lo) ||
-      /\bos\.(?:system|popen)\s*\(/.test(lo) ||
       /\b__import__\(['"]shutil['"]\).*rmtree/.test(lo) ||
       /\bimportlib\.import_module\(['"]shutil['"]\).*rmtree/.test(lo))
     return { policy: P.PERMANENT_DELETE_PYTHON, reason: "Permanent file deletion via Python os.remove/shutil.rmtree is disabled." }
+  // 2026-11-28：subprocess / os.system / os.popen 改为「参数含删除动词才拦」
+  //（GAN-fix F4 的「拆开匹配」保留：裸 os.system("rm ...") 仍命中）
+  const sp = lo.match(/\bsubprocess\.(?:call|run|popen|check_call|check_output)\s*\(([\s\S]{0,400})/)
+  if (sp && hasDeletionArg(sp[1]))
+    return { policy: P.PERMANENT_DELETE_PYTHON, reason: "Permanent file deletion via Python subprocess is disabled." }
+  const osx = lo.match(/\bos\.(?:system|popen)\s*\(([\s\S]{0,400})/)
+  if (osx && hasDeletionArg(osx[1]))
+    return { policy: P.PERMANENT_DELETE_PYTHON, reason: "Permanent file deletion via Python os.system/os.popen is disabled." }
   return null
 }
 
 function detectNode(s: string): Block | null {
   const lo = s.toLowerCase()
-  // Match Node.js fs deletion APIs (with or without fs. prefix, handles require('fs').rmSync etc.)
-  if (/\brmsync\b/.test(lo) || /\brm\b.*\brecursive\b/.test(lo) ||
-      /\bunlinksync\b/.test(lo) || /\brmdirsync\b/.test(lo) ||
-      /\brimraf\b/.test(lo) ||
-      // R16 补齐（审计 B-10）：child_process 动态执行
-      /\bchild_process\b/.test(lo) || /\bexecsync\b/.test(lo) || /\bexecfile\b/.test(lo) ||
-      /\bspawnsync\b/.test(lo) || /\bfs\.promises\.rm\b/.test(lo))
+  // 2026-11-28 误伤收敛：删除 API 必须带调用形态才算（`rmSync(` 而非字面量 `'rmSync'`），
+  // 否则 `Select-String -Pattern 'rmSync'` 这类检索也被拒。
+  // 第二轮（评审 B3）补齐三种绕过：下标访问 `['rmSync'](`、可选链 `rmSync?.(`、内层括号 `rm(join(...))`。
+  const call = "(?:\\(|\\?\\.\\s*\\()"
+  // 2026-11-28（四审）：child_process 的只读调用（`exec('git status')`）应放行，
+  // 改为看调用参数里有没有删除动词；`execSync/spawnSync` 同理。
+  {
+    const direct = lo.match(/require\(\s*['"](?:node:)?child_process['"]\s*\)\s*\.\s*(?:exec|execfile|spawn|fork)\s*\(([\s\S]{0,400})/)
+    if (direct && hasDeletionArg(direct[1]))
+      return { policy: P.PERMANENT_DELETE_NODE, reason: "Permanent file deletion via child_process is disabled." }
+    const sync = lo.match(/\b(?:execsync|execfile|spawnsync)\s*\(([\s\S]{0,400})/)
+    if (sync && hasDeletionArg(sync[1]))
+      return { policy: P.PERMANENT_DELETE_NODE, reason: "Permanent file deletion via child_process is disabled." }
+    if (/from\s+['"](?:node:)?child_process['"]/.test(lo)) {
+      const imported = lo.match(/\b(?:spawn|exec|fork|execfile)\s*\(([\s\S]{0,400})/)
+      if (imported && hasDeletionArg(imported[1]))
+        return { policy: P.PERMANENT_DELETE_NODE, reason: "Permanent file deletion via child_process is disabled." }
+    }
+  }
+  if (new RegExp("\\b(?:rmsync|unlinksync|rmdirsync)\\b\\s*" + call).test(lo) ||
+      // `.call/.apply/.bind` 间接调用同属删除
+      /\b(?:rmsync|unlinksync|rmdirsync)['"]?\s*\]?\s*\.\s*(?:call|apply|bind)\s*\(/.test(lo) ||
+      new RegExp("\\[\\s*['\"](?:rmsync|unlinksync|rmdirsync)['\"]\\s*\\]\\s*" + call).test(lo) ||
+      /\.rm\s*(?:\(\s*|\?\.\s*\()[\s\S]{0,300}\brecursive\b/.test(lo) ||
+      /\bfs\.promises\.rm\b\s*\(/.test(lo) ||
+      // rimraf 只在「命令位置」才算：`npx rimraf dist`、`node_modules/.bin/rimraf`、`rimraf(`，
+      // 避免 `grep 'rimraf dist' package.json` 这类检索被误拦
+      /(?:^|[;&|]\s*)(?:(?:npx|pnpx|bunx|yarn|pnpm|npm)\s+(?:exec\s+|dlx\s+)?(?:-[^\s]+\s+)*)?(?:[^\s;&|]*[\\/])?rimraf\b/.test(lo) ||
+      /\brimraf\s*\(/.test(lo))
     return { policy: P.PERMANENT_DELETE_NODE, reason: "Permanent file deletion via Node.js fs.rmSync is disabled." }
   return null
 }
@@ -457,12 +522,81 @@ const DELETION_VERBS = "(?:remove-item|clear-content|clear-recyclebin|rmdir|shre
 function detectDynamicExec(s: string): Block | null {
   const norm = s.replace(/''/g, "").replace(/""/g, "").normalize("NFKC")
   const lo = norm.toLowerCase().replace(/\s+/g, " ")
+  // 2026-11-28（评审 B3，复审补强）：child_process 的别名/解构跨语句使用时，分段检测看不到赋值，
+  // 因此在整条命令上补一遍；支持 `node:` 前缀、解构 `{ spawn }`，并用 esc() 转义变量名里的 `$`
+  // （不转义时 `const $cp=…` 会把 `$` 当行尾锚，永远匹配不上）。
+  {
+    const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    const cpReq = /require\(\s*['"](?:node:)?child_process['"]\s*\)/
+    if (cpReq.test(lo)) {
+      // 2026-11-28（四审）：只读调用（`exec('git status')`、`spawn('git',['status'])`）应放行，
+      // 因此改为看调用参数里有没有删除动词，而不是「引用了 child_process 就拦」。
+      const alias = lo.match(/(?:const|let|var)\s+([a-z_$][\w$]*)\s*=\s*require\(\s*['"](?:node:)?child_process['"]\s*\)/)
+      if (alias) {
+        const call = lo.match(new RegExp("(?:^|[^\\w$])" + esc(alias[1]) + "\\s*\\.\\s*(?:exec|execfile|spawn|fork)\\s*\\(([\\s\\S]{0,400})"))
+        if (call && hasDeletionArg(call[1]))
+          return { policy: P.PERMANENT_DELETE_NODE, reason: "Dynamic execution via a child_process alias runs a deletion (fail-closed)." }
+      }
+      const destr = lo.match(/(?:const|let|var)\s*\{([^}]+)\}\s*=\s*require\(\s*['"](?:node:)?child_process['"]\s*\)/)
+      if (destr) {
+        const names = destr[1].split(",").map((p) => p.split(":").pop()!.trim()).filter((n) => /^[a-z_$][\w$]*$/.test(n))
+        for (const n of names) {
+          const call = lo.match(new RegExp("(?:^|[^\\w$])" + esc(n) + "\\s*\\(([\\s\\S]{0,400})"))
+          if (call && hasDeletionArg(call[1]))
+            return { policy: P.PERMANENT_DELETE_NODE, reason: "Dynamic execution via destructured child_process runs a deletion (fail-closed)." }
+        }
+      }
+    }
+  }
   // (a) 解释器/脚本块在运行时解释字符串：原文不可验证
   //     命令定位锚定（^|;|&|||() —— 避免误伤 `grep -i iex file` 这类检索
   if (/(?:^|[;&|(])\s*(?:iex|invoke-expression)\b/.test(lo))
     return { policy: P.PERMANENT_DELETE_POWERSHELL, reason: "Dynamic evaluation via iex/Invoke-Expression cannot be verified (fail-closed). Use the trash tool instead." }
-  if (/\[(?:system\.management\.automation\.)?scriptblock\]\s*::\s*create\b/.test(lo) || /\badd-type\b/.test(lo))
-    return { policy: P.PERMANENT_DELETE_POWERSHELL, reason: "Runtime-built scriptblock/type cannot be verified (fail-closed). Use the trash tool instead." }
+  if (/\[(?:system\.management\.automation\.)?scriptblock\]\s*::\s*create\b/.test(lo))
+    return { policy: P.PERMANENT_DELETE_POWERSHELL, reason: "Runtime-built scriptblock cannot be verified (fail-closed). Use the trash tool instead." }
+  // 2026-11-28 误伤收敛：Add-Type 不再一律 fail-closed。它既是「现场编译 C# 调删除 API」的入口，
+  // 也是「加载程序集 / 读 zip」的正常用法。第二轮（评审 B1）按**参数语义**判，且只看 Add-Type
+  // 自己那条语句（避免把后面 `Select-String -Path …` 的 -Path 当成 Add-Type 的参数）：
+  //   ① -Type/-TypeDef/-TypeDefinition/-Member… → 代码生成，内容无法静态验证，fail-closed；
+  //   ② -Path/-LiteralPath 指向非 .dll/.exe（.cs/.vb 源码）→ 同样无法验证，fail-closed；
+  //   ③ 仅 -AssemblyName 或 .dll/.exe 加载 → 放行（其后的删除调用由 detectPowerShell 按段拦）。
+  // 用 `-(?:type|member)[a-z]*` 覆盖 PowerShell 的无歧义参数前缀缩写。
+  // 2026-11-28（复审）：
+  //   ① 只在「命令位置」认 add-type，否则 `Get-Help Add-Type`、`Select-String -Pattern 'add-type'`
+  //      这类只读命令会被 fail-closed 误拦；
+  //   ② 先把反引号续行合并，避免 `Add-Type -AssemblyName X ` + 换行 `-TypeDefinition …`
+  //      让第二行的 -TypeDefinition 逃出语句切分。
+  {
+    const raw = norm.toLowerCase().replace(/`\r?\n/g, " ").trimStart()
+    // 2026-11-28（五审）：两种定位方式合起来用——
+    //   ① 段首：可带调用运算符 `&`/`.`、引号命令名、模块限定前缀；
+    //   ② 块内/分隔符后：先把**引号内容**按等长空格遮掉再找 `{ add-type`、`; add-type`、
+    //      `then add-type`，这样 `Select-String -Pattern '; Add-Type'` 不会误中，
+    //      而 `if (…) { Add-Type -TypeDefinition … }` 能被命中。
+    let idx = -1
+    const head = raw.match(/^(?:[&.]\s*)?['"]?(?:[\w.]+\\)?add-type\b/)
+    if (head) idx = head[0].length
+    else {
+      const masked = raw.replace(/'[^']*'|"[^"]*"/g, (s) => " ".repeat(s.length))
+      const inner = masked.match(/(?:^|[;&|(\n{])\s*add-type\b/)
+      if (inner) idx = inner.index! + inner[0].length
+    }
+    if (idx >= 0) {
+      const stmt = raw.slice(idx).split(/[;\n]/)[0]
+      const pathArgs = [...stmt.matchAll(/(?:^|\s)-(?:literal)?path\b\s+("[^"]*"|'[^']*'|\S+)/g)]
+        .map((m) => m[1].replace(/^["']|["']$/g, ""))
+      // 注意锚 `(?:^|\s)`：`add-type` 自身含 `-type`，不锚会把命令名当成 -Type 参数
+      const hasTypeOpt = /(?:^|\s)-(?:type|member)[a-z]*\b/.test(stmt)
+      const hasAsmOpt = /(?:^|\s)-assemblyname\b/.test(stmt)
+      const dllOnly = pathArgs.length > 0 && pathArgs.every((p) => /\.(?:dll|exe)$/.test(p))
+      if (hasTypeOpt)
+        return { policy: P.PERMANENT_DELETE_POWERSHELL, reason: "Runtime-built type cannot be verified (fail-closed). Use the trash tool instead." }
+      if (pathArgs.length > 0 && !dllOnly)
+        return { policy: P.PERMANENT_DELETE_POWERSHELL, reason: "Add-Type loads a source file whose contents cannot be verified (fail-closed). Use the trash tool instead." }
+      if (!hasAsmOpt && pathArgs.length === 0)
+        return { policy: P.PERMANENT_DELETE_POWERSHELL, reason: "Add-Type without a verifiable target cannot be verified (fail-closed)." }
+    }
+  }
   if (/\b(?:python[23]?(?:\.\d+)?|py)(?:\.exe)?\b[\s\S]*\b(?:getattr|setattr|__import__|importlib\.import_module|operator\.attrgetter)\s*\(/.test(lo))
     return { policy: P.PERMANENT_DELETE_PYTHON, reason: "Dynamic attribute/import indirection cannot be verified (fail-closed). Use the trash tool instead." }
   if (/\b(?:python[23]?(?:\.\d+)?|py|node|nodejs)(?:\.exe)?\b[\s\S]*\b(?:eval|exec|compile)\s*\(/.test(lo) && new RegExp(DELETION_VERBS).test(lo))
@@ -491,21 +625,27 @@ function detectDynamicExec(s: string): Block | null {
 type AR = { blocked: false } | { blocked: true; policy: PolicyId; reason: string; command: string }
 
 function analyzeCommand(command: string): AR {
+  // 2026-11-28（四审 B1）：反引号续行是 PowerShell 的行连接符，但 bash 里反引号是命令替换
+  // （`echo ` + 换行 + `rm -rf x`）——全局合并会把那条删除藏进一行而漏拦。
+  // 因此只在「命令位置出现 add-type」时才合并，Add-Type 的续行修复仍然成立。
+  const cmd = /(?:^|[;&|(\n{])\s*add-type\b/i.test(command)
+    ? command.replace(/`\r?\n/g, " ")
+    : command
   // R16 修复（B-13）：管道到 shell 在分段前检查完整命令（splitStmts 拆掉 | 会漏检测）
-  const pipeHit = detectPipe(command)
+  const pipeHit = detectPipe(cmd)
   if (pipeHit) return { blocked: true, policy: pipeHit.policy, reason: pipeHit.reason, command }
   // R18：动态调用/间接构造在**完整命令**上检测 —— splitStmts 会把「赋值」与「调用」拆到不同段
   //（$v='Remove-Item'; & $v），unwrapWrapper 又会吃掉 `iex` 前缀（iex (Get-Content x)），分段后都看不见。
-  const dynHit = detectDynamicExec(command)
+  const dynHit = detectDynamicExec(cmd)
   if (dynHit) return { blocked: true, policy: dynHit.policy, reason: dynHit.reason, command }
   // GAN-fix（F2）：变量赋值拼接执行（x=rm; $x -rf ...）在完整命令上检测——分割符分段会拆开「赋值」与「使用」
   {
-    const eb = command.toLowerCase().replace(/\\(?=[a-z])/g, "").normalize('NFKC')
+    const eb = cmd.toLowerCase().replace(/\\(?=[a-z])/g, "").normalize('NFKC')
     const am = eb.match(/\b([a-z_][a-z0-9_]*)\s*=\s*rm\b(?:\s*[;&]|\s+)/)
     if (am && new RegExp("\\$" + am[1] + "\\b\\s+-(?:[a-z]*rf\\b|f\\b)").test(eb))
       return { blocked: true, policy: P.PERMANENT_DELETE_POSIX, reason: "Variable assignment + expansion executes rm (dangerous).", command }
   }
-  const segments = expandSegments(command)
+  const segments = expandSegments(cmd)
   for (const seg of segments) {
     const t = seg.trim()
     if (!t) continue

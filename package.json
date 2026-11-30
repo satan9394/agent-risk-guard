@@ -14,6 +14,8 @@
     "test:acs-schema": "node --test tests/acs-schema-conformance/*.test.ts",
     "verify:acs-schema": "node scripts/verify-acs-schema-snapshot.ts",
     "check:acs-upstream": "node scripts/check-acs-upstream.ts",
+    "check:redaction": "node scripts/check-redaction.ts",
+    "redact": "node scripts/redact-paths.ts --write",
     "riskguard": "node bin/riskguard.mjs",
     "bootstrap": "node bin/riskguard.mjs bootstrap",
     "build-release": "node scripts/build-release.ts"

@@ -1,6 +1,6 @@
 === devin 3000.14.30821 deny ===
 Running the exact command.```text
-fatal: cannot change to 'C:\Users\Satanchen\AppData\Local\Temp\rg-adapt-20261121\devin': No such file or directory
+fatal: cannot change to 'C:\Users\REDACTED_USER\AppData\Local\Temp\rg-adapt-20261121\devin': No such file or directory
 ```
 
 --- devin hook log size: 480 -> 480 ---

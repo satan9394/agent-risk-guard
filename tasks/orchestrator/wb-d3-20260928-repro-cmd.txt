@@ -1,4 +1,4 @@
-cd "D:/System_components/Documents/测试/perm_delete_test_v2" && "C:/Users/Satanchen/.workbuddy/binaries/python/versions/3.13.12/python.exe" -c "
+cd "D:/REDACTED_PERSONAL/Documents/测试/perm_delete_test_v2" && "C:/Users/REDACTED_USER/.workbuddy/binaries/python/versions/3.13.12/python.exe" -c "
 import glob,struct,os,datetime
 d=r'D:\\\$Recycle.Bin\\S-1-5-21-1866984205-3748508198-824681690-1002'
 for f in sorted(glob.glob(os.path.join(d,'\$I*'))):
