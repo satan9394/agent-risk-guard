@@ -180,6 +180,7 @@ hook/插件文档（配置路径 + 事件形状 + 拒绝返回形状），通常
 | [docs/adapter-contract.md](docs/adapter-contract.md) | 适配器契约：Vendor Payload → RiskEvent → Decision |
 | [docs/acs-alignment.md](docs/acs-alignment.md) | OWASP ACS v0.1 对齐边界与 wire 模式 |
 | [docs/adding-an-agent.md](docs/adding-an-agent.md) | 新增一个 Agent 需要提供什么 |
+| [docs/agent-risk-card.md](docs/agent-risk-card.md) | **Agent Risk Card**：逐 Agent 的门禁硬度、失败语义、未知面与下一步 |
 | [docs/generated/agent-security-matrix.md](docs/generated/agent-security-matrix.md) | 自动生成的逐 Agent 真实执行边界矩阵 |
 | [docs/GAN-AUDIT-5AGENTS.md](docs/GAN-AUDIT-5AGENTS.md) | 独立判别器对抗审查（17 findings 全修复） |
 | [docs/release-notes/](docs/release-notes/) | **每个版本"出了什么问题 + 改了什么"**（中英双语） |

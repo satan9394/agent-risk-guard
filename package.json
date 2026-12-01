@@ -18,6 +18,8 @@
     "redact": "node scripts/redact-paths.ts --write",
     "riskguard": "node bin/riskguard.mjs",
     "bootstrap": "node bin/riskguard.mjs bootstrap",
+    "risk-card": "node scripts/generate-agent-risk-card.ts",
+    "check:risk-card": "node scripts/generate-agent-risk-card.ts --check",
     "build-release": "node scripts/build-release.ts"
   },
   "devDependencies": {
