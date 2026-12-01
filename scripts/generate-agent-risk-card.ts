@@ -236,7 +236,7 @@ function generateMarkdown(c: CompatibilitySchemaV2, cards: RiskCard[]): string {
   lines.push('## 维护');
   lines.push('');
   lines.push('- 改 `compatibility.json` 后运行生成器；`--check` 已可接入 CI，防止卡片与事实源漂移。');
-  lines.push('- 新增 Agent 时先补 `surfaces` / `hookFailureSemantics` / `verification`，卡片会自动出现；缺字段会落到 unknown，不会被猜成 supported。');
+  lines.push('- 新增 Agent 时先补 `surfaces` / `hookFailureSemantics` / `verification`，卡片会自动出现；`surfaces` 缺字段记 unknown，`verification` 缺按 D0 保守计分，不会被猜成 supported。');
   lines.push('');
   return lines.join('\n');
 }

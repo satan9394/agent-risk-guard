@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -12,10 +14,10 @@ const adapter = join(root, "assets", "hooks", "grok-riskguard-adapter.ps1");
 const engine = join(root, "assets", "hooks", "dangerous-commands.ps1");
 const windowsOnly = process.platform !== "win32";
 
-function run(payload: unknown) {
+function run(payload: unknown, enginePath = engine) {
   return spawnSync(
     "pwsh",
-    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", adapter, "-Engine", engine],
+    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", adapter, "-Engine", enginePath],
     {
       input: typeof payload === "string" ? payload : JSON.stringify(payload),
       encoding: "utf8",
@@ -41,4 +43,13 @@ test("grok adapter fails closed on empty input", { skip: windowsOnly }, () => {
   const r = run("");
   assert.equal(r.status, 2, `stderr=${r.stderr}`);
   assert.equal(JSON.parse(r.stdout).decision, "deny");
+});
+
+test("grok adapter fails closed when the engine exits non-zero with no decision", { skip: windowsOnly }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "rg-grok-"));
+  const broken = join(dir, "broken-engine.ps1");
+  writeFileSync(broken, "exit 1\n", "utf8");
+  const r = run({ toolName: "run_terminal_command", toolInput: { command: "git status --short" } }, broken);
+  assert.equal(r.status, 2, `stderr=${r.stderr}`);
+  assert.match(JSON.parse(r.stdout).reason, /exited 1 with no decision/);
 });

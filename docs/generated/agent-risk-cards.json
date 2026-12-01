@@ -332,13 +332,13 @@
       "display": "Grok CLI",
       "integration": "PreToolUse hook",
       "enforcement": "soft",
-      "failMode": "fail-open",
+      "failMode": "fail-closed",
       "verification": {
         "windows": "D3",
         "macos": "D1",
         "linux": "D1"
       },
-      "riskScore": 6,
+      "riskScore": 4,
       "grade": "C",
       "coveredSurfaces": [
         "shell"
@@ -351,14 +351,12 @@
       ],
       "unsupportedSurfaces": [],
       "residualRisks": [
-        "hook 崩溃、超时或输出无法解析时命令会继续执行（fail-open），不能当作唯一防线",
         "只覆盖部分工具或入口（soft），未覆盖的工具仍需 OS sandbox 或 Agent 自身权限",
         "filesystem、git、mcp、network 面无证据（unknown ≠ 不支持）",
         "用户可关闭该门禁；关闭后只剩 Agent 自身权限",
         "Agent 能否绕过该门禁未验证（agentCanBypass=unknown）"
       ],
       "nextActions": [
-        "在 hook 外再叠一层：Agent 自带 deny 规则、OS sandbox 或只读挂载",
         "确认未覆盖的工具面，必要时改用该 Agent 的更强入口或外部隔离",
         "为 filesystem、git、mcp、network 面补 capability 证据，或明确标为 not-applicable"
       ]

@@ -761,13 +761,14 @@ if (-not $copilotOk -and $Fix) {
 
 # ---- Grok Build（2026-11-13）----
 # 官方用户级 hook：~/.grok/hooks/*.json；PreToolUse 无 matcher = 匹配全部工具。
-# deny 用 stdout {"decision":"deny","reason":...} + exit 2；崩溃/超时按 vendor 合同 fail-open。
+# deny 用 stdout {"decision":"deny","reason":...} + exit 2；hook 条目设 "failClosed": true，
+# 崩溃/超时/spawn 失败由 Grok 侧拒绝（vendor 默认是 fail-open，必须显式打开）。
 $grokHooks = Join-Path $userHome '.grok\hooks\riskguard.json'
 $grokAdapterPath = Join-Path $userHome '.grok\hooks\grok-riskguard-adapter.ps1'
 $grokRaw = if (Test-Path $grokHooks) { Get-Content $grokHooks -Raw -Encoding UTF8 } else { '' }
 $grokExpectedPosix = $grokAdapterPath.Replace('\', '/')
-$grokOk = ($grokRaw -match 'PreToolUse') -and $grokRaw.Contains($grokExpectedPosix)
-Write-Check 'grok hooks/riskguard.json PreToolUse' $grokOk $grokHooks
+$grokOk = ($grokRaw -match 'PreToolUse') -and $grokRaw.Contains($grokExpectedPosix) -and ($grokRaw -match '"failClosed"\s*:\s*true')
+Write-Check 'grok hooks/riskguard.json PreToolUse + failClosed' $grokOk $grokHooks
 if (-not $grokOk -and $Fix) {
   try {
     if (Test-Path $grokHooks) { Backup-File $grokHooks }
@@ -780,6 +781,7 @@ if (-not $grokOk -and $Fix) {
                 type = 'command'
                 command = "pwsh -NoProfile -ExecutionPolicy Bypass -File $grokExpectedPosix"
                 timeout = 20
+                failClosed = $true
               }
             )
           }
@@ -790,7 +792,7 @@ if (-not $grokOk -and $Fix) {
     if (-not (Test-Path $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
     [System.IO.File]::WriteAllText($grokHooks, (($obj | ConvertTo-Json -Depth 8) + "`r`n"), [System.Text.UTF8Encoding]::new($false))
     Write-Host "  [Fix] grok hooks/riskguard.json 已写入（备份到 ~/.risk-guard-backup/）" -ForegroundColor Cyan
-    $issues = @($issues | Where-Object { $_ -ne 'grok hooks/riskguard.json PreToolUse' })
+    $issues = @($issues | Where-Object { $_ -ne 'grok hooks/riskguard.json PreToolUse + failClosed' })
   } catch { Write-Host ("  [Fix] grok 接线失败: " + $_.Exception.Message) -ForegroundColor Yellow }
 }
 

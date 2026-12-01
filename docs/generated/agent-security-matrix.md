@@ -26,7 +26,7 @@
 | copilot | hard | fail-closed | user,machine | supported | unknown | fail-closed | L0,L2 | — |
 | agy | hard | fail-closed | user | supported | unknown | fail-closed | L0,L2 | — |
 | workbuddy | soft | fail-closed | user | supported | unknown | fail-closed | L2 | undefined:undefined@undefined |
-| grok | soft | fail-open | user | supported | unknown | fail-open | L0 | — |
+| grok | soft | fail-closed | user | supported | unknown | fail-closed | L0 | — |
 | pi | hard | fail-closed | user | supported | unknown | fail-closed | L0,L1,L2 | — |
 | omp | hard | fail-closed | user | supported | unknown | fail-closed | L0,L1,L2 | — |
 | kimi-code | hard | fail-open | user | supported | unknown | fail-open | L0,L2 | hook:supported@Kimi Code CLI（桌面端 1.1.0 曾不执行 config.toml 的 [[hooks]]，见 issue #4254） |
