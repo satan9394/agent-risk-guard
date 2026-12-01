@@ -56,6 +56,9 @@ jobs:
       - name: Verify generated agent security matrix is up to date
         run: node scripts/generate-agent-security-matrix.ts --check
 
+      - name: Verify generated agent risk cards are up to date
+        run: node scripts/generate-agent-risk-card.ts --check
+
       - name: Verify release artifact checksums
         run: |
           ART="$(ls -d dist/agent-risk-guard-v* 2>/dev/null | head -1)"
