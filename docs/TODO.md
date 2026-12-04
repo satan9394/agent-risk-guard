@@ -85,7 +85,11 @@
 
 > 事故复盘：`tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。下面每条都带出处，未修的先登记。
 
-- [ ] **`powershell -EncodedCommand` / `-enc` / `-e` 无任何判据**：base64 交给它就不经过 `iex`，ps1 与 sh 双端实测 allow。
+- [ ] **sh 引擎缺「读被解释器执行的脚本」这一层**（2026-12-04 故意收口）：ps1 侧已实现并通过语料，
+      sh 侧的路径处理（引号、反斜杠、`/mnt/x` 映射）在评审里反复出现假放行，故**不装半成品**：
+      sh 目前只判命令行里出现的不可逆删除 API。Windows 侧全部已接线 Agent 走 ps1 引擎，已覆盖；
+      WSL/Git Bash 下的 Agent 暂缺这层，补齐时要按 ps1 的同一组语料（引号 / 前缀 / `cd` 相对路径 / 对照组）验证。
+- [ ] **`powershell -EncodedCommand` / `-enc` 无任何判据**：base64 交给它就不经过 `iex`，ps1 与 sh 双端实测 allow。
 - [ ] **API 名拼接/别名**：`getattr(ctypes.windll.shell32, 'SHFileOperation' + 'W')`、经 comtypes 的 GUID 取用，
       不产生字面调用形态，脚本内容扫描抓不到（归入「动态构造无法静态验证」的已知残余）。
 - [ ] **解释器从 stdin 读脚本体**：`python - <<EOF` / `bash -s` 里含 API 时能拦（命令文本有 API 名），
