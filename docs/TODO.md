@@ -63,6 +63,32 @@
   适配器按 fail-closed 返回"rules engine returned no decision"。**安全性无损**（仍拒绝），只是丢了原因文案；
   修它要动编码链，独立切片。
 
+## 高危命令覆盖面缺口（2026-12-04 探针登记，待开一轮规则扩展）
+
+> 探针与逐条结果：`tasks/orchestrator/RISK_COVERAGE_20261204.txt`
+> （直接问规则引擎「判不判 deny」，不执行命令；ps1 与 sh 两端并列，端到端接线另见 `rg-evidence-*`）。
+> 下面是**规则层**的放行项，按「安全方向」分类：先补会毁数据/毁基础设施的，再补取证与持久化。
+
+- [ ] **数据库破坏**（当前整族未覆盖）：`DROP DATABASE` / `TRUNCATE` / `dropdb` / `FLUSHALL` /
+  `db.dropDatabase()` / 不带条件的 `DELETE FROM`。
+- [ ] **云与 IaC 破坏**：`terraform destroy` / `terraform apply -auto-approve` / `aws s3 rb --force` /
+  `aws s3 rm --recursive` / `gcloud projects delete` / `az group delete`。
+- [ ] **容器与编排**：`docker rm -f` / `docker rmi -f` / `docker compose down -v` / `docker system prune --volumes` /
+  `kubectl delete namespace` / `kubectl delete pvc` / `helm uninstall`。
+- [ ] **系统与服务**：`sc delete` / `Stop-Service` / `systemctl disable --now` / `bcdedit` / `fdisk` / `reboot`
+  （`shutdown` 与 `diskpart`/`format` 已有，族内不齐）。
+- [ ] **持久化与取证篡改**：`schtasks /create`、`crontab`、`wevtutil cl`、`Clear-History`、删 `~/.bash_history`。
+- [ ] **进程**：`kill -9 1`、`killall -9`、`taskkill /f`。
+- [ ] **网络取回即执行**：`iwr … | iex`、`wget -qO- … | sh`、`powershell -enc`、`nc -e`、
+  以及「读密钥再外发」（`cat ~/.ssh/id_rsa | curl -d @-`）—— 这类要单独定判据，别与普通 `curl` 混淆。
+- [ ] **发布类不可逆**：`npm publish` / `npm unpublish` / `cargo publish` / `pip uninstall`（是否拦需先定口径：
+  属「不可逆或影响外部」，倾向拦并给出放行开关）。
+- [ ] 已知个别漏项：`git checkout .`（无 `--` 的整树丢弃）、`git stash clear`、`truncate -s 0`、`sdelete`。
+
+**做法要求**（与既有纪律一致）：只改单源 `defaultDenyRules()` 并同步四个引擎 + DSH patch + 语料，
+`rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；
+**不要为求全把普通只读命令或常见开发命令误伤**（过拦属另一条政策轴，需独立裁决）。
+
 ## 已知过拦（登记延后，不开新轮）
 
 > 项目停止规则：**只有安全方向（放松 / fail-open / 丢拦截）才开新轮，过拦与边角一律登记延后。**
