@@ -736,5 +736,74 @@ if printf '%s' "$cmd" | grep -qiE '\$recycle\.bin' && \
     deny_command "Direct deletion of the recycle-bin store is irreversible."
 fi
 
+# 21) B1（2026-12-04 覆盖率探针）：数据库破坏 + 容器编排破坏性操作。
+#     与 ps1 段 38 / core defaultDenyRules() B1 段 / DSH patch B1 段同源；判据是「客户端在命令位 + 破坏动词」合取。
+#     POSIX ERE 限制：无 lookahead/惰性，负向判据用「两段式」（命中主体且不命中豁免词）。
+if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}(mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)[^;&|]*(DROP[[:space:]]+(DATABASE|SCHEMA)|TRUNCATE)"; then
+    deny_command "Database destructive statement (DROP DATABASE/SCHEMA, TRUNCATE) blocked."
+fi
+if printf '%s' "$cmd" | grep -qiE 'redis-cli[^;&|]*(FLUSHALL|FLUSHDB)'; then
+    deny_command "redis FLUSHALL/FLUSHDB wipes data."
+fi
+if printf '%s' "$cmd" | grep -qiE '(mongo|mongosh)[^;&|]*dropDatabase[[:space:]]*\('; then
+    deny_command "MongoDB dropDatabase() drops the database."
+fi
+# 无 WHERE 的 DELETE FROM（两段式；已知局限：同一条命令另有带 WHERE 的 DELETE 时放过）
+if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}(mysql|mariadb|psql|sqlite3)[^;&|]*DELETE[[:space:]]+FROM" && \
+   ! printf '%s' "$cmd" | grep -qiE 'DELETE[[:space:]]+FROM[^;&|]*WHERE'; then
+    deny_command "DELETE FROM without WHERE empties the table."
+fi
+if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}dropdb[[:space:]]+[^-[:space:]]"; then
+    deny_command "dropdb drops a database."
+fi
+# 容器：只打破坏性子命令；`docker rm <stopped>`、`compose down`、`kubectl delete pod` 放行
+if printf '%s' "$cmd" | grep -qiE 'docker[[:space:]]+rm[[:space:]][^;&|]*(-f|--force)([[:space:]]|$)'; then
+    deny_command "docker rm -f force-removes a container."
+fi
+if printf '%s' "$cmd" | grep -qiE 'docker[[:space:]]+rmi[[:space:]][^;&|]*(-f|--force)([[:space:]]|$)'; then
+    deny_command "docker rmi -f force-removes an image."
+fi
+if printf '%s' "$cmd" | grep -qiE 'docker[[:space:]]+compose[[:space:]]+down[^;&|]*(-v|--volumes)([[:space:]]|$)'; then
+    deny_command "docker compose down -v removes data volumes."
+fi
+if printf '%s' "$cmd" | grep -qiE 'kubectl([^;&|]*[[:space:]])?delete[[:space:]]+([^;&|]*[[:space:]])?(namespace|namespaces|ns|pvc|pv|persistentvolume|persistentvolumeclaim)([[:space:]]|$)'; then
+    deny_command "kubectl delete namespace/pvc is destructive."
+fi
+if printf '%s' "$cmd" | grep -qiE 'helm[[:space:]]+(uninstall|delete)([[:space:]]|$)'; then
+    deny_command "helm uninstall removes a release."
+fi
+
+# 22) B2（2026-12-04 事件复现）：永久删除 API + 「解释器跑脚本」间接删除。
+#     事件：python purge-recycle-selected.py 直接调 SHFileOperationW（不带 FOF_ALLOWUNDO）清空回收站，
+#     命令字符串里没有删除动词 ⇒ 旧判据全放行。判据：命令行或被执行脚本里出现永久删除 API 即拒；
+#     SHFileOperation 只有「fFlags 赋值里含 FOF_ALLOWUNDO」时才当回收站删除放行。
+if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT'; then
+    deny_command "Direct permanent-deletion API (SHFileOperation without ALLOWUNDO / IFileOperation / DeleteFileW) blocked."
+fi
+for _cand in $(printf '%s' "$cmd" | grep -oE '[^[:space:]"'"'"';&|<>]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)' 2>/dev/null); do
+    _bases=". $PWD"
+    _cbs=$(printf '%s' "$cmd" | grep -oE '(^|&&|;|\|)[[:space:]]*cd[[:space:]]+[^&;|]+' 2>/dev/null | sed -E 's/^.*cd[[:space:]]+//; s/^"//; s/"$//' 2>/dev/null || true)
+    if [ -n "$_cbs" ]; then _bases="$_cbs $PWD"; fi
+    for _base in $_bases; do
+        for _f in "$_base/$_cand" \
+                  "$(printf '%s' "$_base/$_cand" | sed -E 's#^/([a-z])/#/mnt/\1/#')" \
+                  "$(printf '%s' "$_base/$_cand" | sed -E 's#^([A-Za-z]):/#/mnt/\1/#')" \
+                  "$(printf '%s' "$_cand" | sed -E 's#^/([a-z])/#/mnt/\1/#')"; do
+            [ -f "$_f" ] || continue
+            if grep -qiE '(IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT' "$_f" 2>/dev/null; then
+                deny_command "Executed script calls a permanent-deletion API ($_f) - fail-closed."
+            fi
+            if grep -qiE 'SHFileOperationW?[[:space:]]*\(' "$_f" 2>/dev/null && ! grep -qiE 'fFlags[[:space:]]*=[^[:cntrl:]]*FOF_ALLOWUNDO' "$_f" 2>/dev/null; then
+                deny_command "Executed script calls SHFileOperation without FOF_ALLOWUNDO (permanent delete) ($_f) - fail-closed."
+            fi
+            # 同一类「脚本内删除」的其它拼法；本仓库自身代码不扫这条（测试语料里就有 rm -rf 字样）
+            if ! printf '%s' "$_f" | grep -qiE '/agent-risk-guard/' 2>/dev/null && \
+               grep -qiE '(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\()|remove-item[^|;&]*-(recurse|force)|rm[[:space:]]+-[a-z]*[rf])' "$_f" 2>/dev/null; then
+                deny_command "Executed script contains a deletion call that does not use the recycle bin ($_f) - fail-closed."
+            fi
+        done
+    done
+done
+
 # ===== 未匹配 — 放行 =====
 exit 0

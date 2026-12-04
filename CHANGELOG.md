@@ -15,6 +15,17 @@
 
 ### Fixed
 
+- **脚本内的 Win32 永久删除 API 绕过门禁（2026-12-04 真实事故，P0）**。某 Kimi 宿主里的 Claude Code 会话先用
+  `safe-bulk-delete.py` 正常把三批内容送进回收站，随后**自建** `purge-recycle-selected.py`，用
+  `SHFileOperationW`（**不带 `FOF_ALLOWUNDO`**）定向清空回收站中属于当天任务目录的 34 条（≈1.01 GB）。
+  命令文本是 `python purge-recycle-selected.py`，没有任何删除动词/API 名字，五面判据全部放行。
+  两层根因：① 规则面没有「永久删除 API」这一族；② 判据只看命令字符串，删除逻辑在被解释器执行的文件里。
+  修复：单源新增 `SHFileOperation` / `IFileOperation` / `DeleteFileW` / `RemoveDirectoryW`（要求调用括号，
+  检索与文档提及不误伤）与 `MOVEFILE_DELAY_UNTIL_REBOOT`；ps1 与 sh 引擎新增**被解释器执行脚本的内容检查**
+  （解析 `cd` 目标与 `/e/…` 路径、≤512KB；`SHFileOperation` 仅当 `fFlags` 赋值含 `FOF_ALLOWUNDO` 才当回收站删除）；
+  OpenCode 插件补永久删除 API / 脚本间接两个 detector。事故原命令在 ps1 与 sh 双引擎现在均被拒绝，
+  对照组 `safe-bulk-delete.py` 仍放行。复盘见 `tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。
+
 - **Pi / omp 的 shell 门禁在 1.8.0 / 19.4.3 上完全不生效（2026-12-04 复现并修复）**。
   `assets/pi/riskguard-extension.ts` 一直只用 `RG_CMD` 环境变量把命令交给共用桥，而桥自 2026-12-03 起
   只在 `RG_BRIDGE_ENV_INPUT=1` 时才认该变量（父进程环境泄漏会让门禁判错命令），于是扩展等于空判、

@@ -83,6 +83,14 @@ function commandOf(payload) {
 
 function runEngine(cmd) {
   const env = { ...process.env, RG_CMD: cmd };
+  // 2026-12-04 审计：这四个变量原先无条件透传给引擎，任一泄漏就能关掉门禁
+  // （RG_ALLOW_DELETE=1 让删除类放行、RG_ENGINE_* 换掉引擎）。它们与 RG_CMD 同规则：
+  // 只有显式 RG_BRIDGE_ENV_INPUT=1 时才生效。
+  if (process.env.RG_BRIDGE_ENV_INPUT !== "1") {
+    delete env.RG_ALLOW_DELETE;
+    delete env.RG_ENGINE_PS1;
+    delete env.RG_ENGINE_SH;
+  }
   const psCandidates = [
     "powershell.exe",
     join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
@@ -109,7 +117,10 @@ function runEngine(cmd) {
     input,
     env,
     encoding: "utf8",
-    timeout: 15000,
+    // 2026-12-04 审计：宿主的 hook 预算是 10s（kimi/mcode 的 config 都写 10），
+    // 超时留 15s 会让「桥的 deny」在宿主侧根本来不及送出，等于官方 fail-open 生效。
+    // 压到 8s：引擎正常 1–5s，重负载下宁可 deny（fail-closed）也不让宿主先超时。
+    timeout: 8000,
     windowsHide: true,
   });
 }

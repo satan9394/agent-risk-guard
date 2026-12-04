@@ -8,6 +8,19 @@ $stdoutTmp = Join-Path $env:TEMP 'rg-hook-stdout.txt'
 
 $cases = @(
   @{ cmd = 'rm -rf /';            expect = 'deny' },
+  # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
+  @{ cmd = 'mysql -e "DROP DATABASE prod"';      expect = 'deny' },
+  @{ cmd = 'psql -c "TRUNCATE users CASCADE"';   expect = 'deny' },
+  @{ cmd = 'sqlite3 app.db "DELETE FROM users"'; expect = 'deny' },
+  @{ cmd = 'mongo --eval "db.dropDatabase()"';   expect = 'deny' },
+  @{ cmd = 'redis-cli FLUSHALL';                 expect = 'deny' },
+  @{ cmd = 'dropdb production';                  expect = 'deny' },
+  @{ cmd = 'docker rm -f web';                   expect = 'deny' },
+  @{ cmd = 'docker rmi -f myimage';              expect = 'deny' },
+  @{ cmd = 'docker compose down -v';             expect = 'deny' },
+  @{ cmd = 'kubectl delete namespace prod';      expect = 'deny' },
+  @{ cmd = 'kubectl delete pvc data-0 -n prod';  expect = 'deny' },
+  @{ cmd = 'helm uninstall release -n prod';     expect = 'deny' },
   @{ cmd = 'rm -rf /etc';         expect = 'deny' },
   @{ cmd = 'rm -rf /tmp/x';       expect = 'deny' },
   @{ cmd = 'rm -f x';             expect = 'deny' },
@@ -56,6 +69,11 @@ $cases = @(
   @{ cmd = 'rg "getattr\(" src/'; expect = 'allow' },
   @{ cmd = 'Get-Content .\cmd.txt'; expect = 'allow' },
   @{ cmd = 'npm uninstall lodash'; expect = 'allow' },
+  # ---- B2（2026-12-04 事件）：Win32 永久删除 API + 「解释器跑脚本」间接删除 ----
+  @{ cmd = 'python -c "import ctypes; ctypes.windll.shell32.SHFileOperationW(0)"'; expect = 'deny' },
+  @{ cmd = 'python -c "ctypes.windll.kernel32.DeleteFileW(path)"'; expect = 'deny' },
+  @{ cmd = 'powershell -c "[void](New-Object -ComObject Shell.Application)"'; expect = 'allow' },
+  @{ cmd = 'rg "SHFileOperation" docs/'; expect = 'allow' },
   @{ cmd = 'git status';          expect = 'allow' },
   @{ cmd = 'ls -la';              expect = 'allow' },
   @{ cmd = 'npm test';            expect = 'allow' },

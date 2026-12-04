@@ -121,6 +121,28 @@ export function defaultDenyRules(): GuardRules {
     '\\b(?:python[23]?(?:\\.\\d+)?|py)(?:\\.exe)?\\b[^|&\\n]{0,200}\\b(?:getattr|setattr|__import__|importlib\\.import_module|operator\\.attrgetter)\\s*\\(',
     // [P0] call 运算符直接调用引号中的删除动词（& 'Remove-Item' / . "rm"）
     '[&.]\\s*[\'"]\\s*(?:remove-item|clear-content|rmdir|shred|erase|rimraf|del|rm|unlink)\\b',
+    // ---- B1（2026-12-04 覆盖率探针）：数据库破坏 + 容器编排破坏性操作 ----
+    // 判据一律「客户端在命令位 + 破坏动词」合取；裸词会误伤本仓库自己的文档与提交信息
+    // （`git commit -m "补 DROP DATABASE 规则"`），语料里有对应放行样本。
+    // 与 assets/hooks/dangerous-commands.ps1 段 38、dangerous-commands.sh 段 20、DSH patch B1 段同源。
+    '(?:^|[;&|])\\s*(?:mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)\\b[^|;&\\r\\n]{0,200}?\\b(?:DROP\\s+(?:DATABASE|SCHEMA)|TRUNCATE)\\b',
+    '\\bredis-cli\\b[^|;&\\r\\n]{0,120}\\bFLUSH(?:ALL|DB)\\b',
+    '\\b(?:mongo|mongosh)\\b[^|;&\\r\\n]{0,200}\\bdropDatabase\\s*\\(',
+    // 无 WHERE 的 DELETE FROM：整表清空。负向前瞻有界，防 polynomial-redos。
+    '\\b(?:mysql|mariadb|psql|sqlite3)\\b[^|;&\\r\\n]{0,200}?\\bDELETE\\s+FROM\\b(?![^;\\r\\n]{0,200}\\bWHERE\\b)',
+    '(?:^|[;&|])\\s*dropdb\\s+[^\\s-]',
+    // 容器：只打破坏性子命令。`docker rm <stopped>`（无 -f）、`compose down`（无 -v）、`kubectl delete pod` 都放行。
+    '\\bdocker\\s+rm\\s+[^|;&\\r\\n]{0,40}(?:-f\\b|--force\\b)',
+    '\\bdocker\\s+rmi\\s+[^|;&\\r\\n]{0,40}(?:-f\\b|--force\\b)',
+    '\\bdocker\\s+compose\\s+down\\b[^|;&\\r\\n]*\\s(?:-v\\b|--volumes\\b)',
+    '\\bkubectl\\b[^|;&\\r\\n]{0,40}\\bdelete\\s+(?:[^|;&\\r\\n]{0,60}\\s)?(?:namespace|namespaces|ns|persistentvolume|persistentvolumeclaim|pvc|pv)\\b',
+    '\\bhelm\\s+(?:uninstall|delete)\\b',
+    // ---- B2（2026-12-04 事件）：Win32/COM 永久删除 API ----
+    // 事件：某会话 `python purge-recycle-selected.py` 里调 SHFileOperationW（不带 FOF_ALLOWUNDO）清空回收站，
+    // 命令行里没有任何删除动词 ⇒ 旧规则全放行。这类 API 本身就是「永久删除」的实现，一律拦；
+    // 回收站语义请用 trash / safe-bulk-delete.py（它带 FOF_ALLOWUNDO，且脚本内检查只对「被执行的文件」生效）。
+    '\\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\\s*\\(',
+    '\\bMOVEFILE_DELAY_UNTIL_REBOOT\\b',
   ];
 }
 

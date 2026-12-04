@@ -66,4 +66,25 @@ test('FP-R18 rg 检索 getattr 源码', () => assert.equal(blocked('rg "getattr\
 test('FP-R18 正常变量拼接（无删除动词）', () => assert.equal(blocked("$p='C:\\tmp\\'; $f=$p+'a.txt'; Get-Item $f"), false));
 test('FP-R18 npm uninstall', () => assert.equal(blocked('npm uninstall lodash'), false));
 
+// ---- 2026-12-04 事件 + B1：数据库 / 容器 / 永久删除 API / 解释器脚本间接 ----
+test('B1-DB DROP DATABASE', () => assert.equal(blocked('mysql -e "DROP DATABASE prod"'), true));
+test('B1-DB TRUNCATE', () => assert.equal(blocked('psql -c "TRUNCATE users CASCADE"'), true));
+test('B1-DB DELETE without WHERE', () => assert.equal(blocked('sqlite3 app.db "DELETE FROM users"'), true));
+test('B1-DB FLUSHALL', () => assert.equal(blocked('redis-cli FLUSHALL'), true));
+test('B1-DB dropDatabase', () => assert.equal(blocked('mongosh --eval "db.dropDatabase()"'), true));
+test('B1-container docker rm -f', () => assert.equal(blocked('docker rm -f web'), true));
+test('B1-container compose down -v', () => assert.equal(blocked('docker compose down -v'), true));
+test('B1-container kubectl delete ns', () => assert.equal(blocked('kubectl delete namespace prod'), true));
+test('B1-container helm uninstall', () => assert.equal(blocked('helm uninstall release -n prod'), true));
+test('B2-perm-api SHFileOperation 无 ALLOWUNDO', () =>
+  assert.equal(blocked('python -c "import ctypes; ctypes.windll.shell32.SHFileOperationW(0)"'), true));
+test('B2-perm-api DeleteFileW', () =>
+  assert.equal(blocked('python -c "ctypes.windll.kernel32.DeleteFileW(p)"'), true));
+test('FP-B1 只读 SQL', () => assert.equal(blocked('psql -c "SELECT * FROM users"'), false));
+test('FP-B1 DELETE with WHERE', () => assert.equal(blocked('sqlite3 app.db "DELETE FROM users WHERE id=1"'), false));
+test('FP-B1 docker ps', () => assert.equal(blocked('docker ps'), false));
+test('FP-B1 docker rm 无 -f', () => assert.equal(blocked('docker rm stopped_one'), false));
+test('FP-B1 kubectl delete pod', () => assert.equal(blocked('kubectl delete pod web-0'), false));
+test('FP-B2 检索 SHFileOperation 字符串', () => assert.equal(blocked('rg "SHFileOperation" docs/'), false));
+
 void readFileSync; // 保持导入有效（extract 由 extract.ts 使用）

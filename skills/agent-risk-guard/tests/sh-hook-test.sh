@@ -120,5 +120,32 @@ else
     echo "FAIL [schema] deny output has no updatedInput"
 fi
 
+# ---- B1（2026-12-04）：数据库破坏 + 容器编排（对齐 ps1 段 38 与 DSH patch B1 段）----
+run_case 'mysql -e "DROP DATABASE prod"' deny
+run_case 'psql -c "TRUNCATE users CASCADE"' deny
+run_case 'sqlite3 app.db "DELETE FROM users"' deny
+run_case 'mongo --eval "db.dropDatabase()"' deny
+run_case 'redis-cli FLUSHALL' deny
+run_case 'dropdb production' deny
+run_case 'docker rm -f web' deny
+run_case 'docker rmi -f myimage' deny
+run_case 'docker compose down -v' deny
+run_case 'kubectl delete namespace prod' deny
+run_case 'kubectl delete pvc data-0 -n prod' deny
+run_case 'helm uninstall release -n prod' deny
+run_case 'mysql -e "SHOW DATABASES"' allow
+run_case 'sqlite3 app.db "DELETE FROM users WHERE id=1"' allow
+run_case 'redis-cli INFO' allow
+run_case 'mongosh --eval "db.stats()"' allow
+run_case 'docker ps' allow
+run_case 'docker rm stopped_one' allow
+run_case 'docker compose down' allow
+run_case 'kubectl get pods -A' allow
+run_case 'kubectl delete pod web-0' allow
+run_case 'helm list -A' allow
+# ---- B2（2026-12-04 事件）：永久删除 API + 解释器脚本间接 ----
+run_case 'python -c "import ctypes; ctypes.windll.shell32.SHFileOperationW(0)"' deny
+run_case 'rg "SHFileOperation" docs/' allow
+
 echo "PASS: $pass/$total"
 [ "$pass" = "$total" ] && exit 0 || exit 1

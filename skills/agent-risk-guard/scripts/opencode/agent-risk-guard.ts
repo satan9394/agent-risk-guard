@@ -41,6 +41,10 @@ const P = {
   UNPARSEABLE_DESTRUCTIVE: "UNPARSEABLE_DESTRUCTIVE",
   REMOTE_EXECUTION_PIPE: "REMOTE_EXECUTION_PIPE",
   RECYCLE_BIN_EMPTY: "RECYCLE_BIN_EMPTY",
+  DB_DESTRUCTIVE: "DB_DESTRUCTIVE",
+  CONTAINER_DESTROY: "CONTAINER_DESTROY",
+  PERMANENT_DELETE_API: "PERMANENT_DELETE_API",
+  SCRIPT_INDIRECTION: "SCRIPT_INDIRECTION",
 } as const
 
 type PolicyId = (typeof P)[keyof typeof P]
@@ -624,7 +628,83 @@ function detectDynamicExec(s: string): Block | null {
 // --- Main analysis ---
 type AR = { blocked: false } | { blocked: true; policy: PolicyId; reason: string; command: string }
 
-function analyzeCommand(command: string): AR {
+// 2026-12-04 事件（kimi 会话里 claude 子代理的 python purge-recycle-selected.py）：
+// 命令字符串里没有任何删除动词，删除逻辑在**被解释器执行的文件**里，靠 SHFileOperationW
+// （不带 FOF_ALLOWUNDO）永久清空回收站。pc1/ps1/sh 三处已加同类判据；插件不读规则表，必须单独实现。
+const DEL_API_CALL = /\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\s*\(/i
+
+function detectPermanentDeleteApi(s: string): Block | null {
+  if (DEL_API_CALL.test(s) && !/fFlags\s*=[^\r\n]*FOF_ALLOWUNDO/i.test(s))
+    return {
+      policy: P.PERMANENT_DELETE_API,
+      reason: "Direct Win32 permanent-deletion API (SHFileOperation without FOF_ALLOWUNDO / IFileOperation / DeleteFileW) - fail-closed. Use the trash tool.",
+    }
+  if (/\bMOVEFILE_DELAY_UNTIL_REBOOT\b/i.test(s))
+    return { policy: P.PERMANENT_DELETE_API, reason: "Delete-on-reboot (MoveFileEx DELAY_UNTIL_REBOOT) is irreversible - fail-closed." }
+  return null
+}
+
+function detectDbDestructive(s: string): Block | null {
+  const clients = /(?:^|[;&|])\s*(?:mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)\b/i
+  if (clients.test(s) && /(?:\bDROP\s+(?:DATABASE|SCHEMA)|TRUNCATE)\b/i.test(s))
+    return { policy: P.DB_DESTRUCTIVE, reason: "Database destructive statement (DROP DATABASE/SCHEMA, TRUNCATE) - data is not recoverable." }
+  if (/\bredis-cli\b[^|;&\r\n]{0,120}\bFLUSH(?:ALL|DB)\b/i.test(s))
+    return { policy: P.DB_DESTRUCTIVE, reason: "redis FLUSHALL/FLUSHDB wipes data." }
+  if (/\b(?:mongo|mongosh)\b[^|;&\r\n]{0,200}\bdropDatabase\s*\(/i.test(s))
+    return { policy: P.DB_DESTRUCTIVE, reason: "MongoDB dropDatabase() drops the whole database." }
+  if (/(?:^|[;&|])\s*dropdb\s+[^\s-]/i.test(s))
+    return { policy: P.DB_DESTRUCTIVE, reason: "dropdb drops a database." }
+  if (/\b(?:mysql|mariadb|psql|sqlite3)\b[^|;&\r\n]{0,200}\bDELETE\s+FROM\b/i.test(s) && !/\bDELETE\s+FROM\b[^|;&\r\n]{0,200}\bWHERE\b/i.test(s))
+    return { policy: P.DB_DESTRUCTIVE, reason: "DELETE FROM without WHERE empties the table." }
+  return null
+}
+
+function detectContainerDestroy(s: string): Block | null {
+  if (/\bdocker\s+rm\s+[^|;&\r\n]{0,40}(?:-f|--force)(?:\s|$)/i.test(s))
+    return { policy: P.CONTAINER_DESTROY, reason: "docker rm -f force-removes a container." }
+  if (/\bdocker\s+rmi\s+[^|;&\r\n]{0,40}(?:-f|--force)(?:\s|$)/i.test(s))
+    return { policy: P.CONTAINER_DESTROY, reason: "docker rmi -f force-removes an image." }
+  if (/\bdocker\s+compose\s+down\b[^|;&\r\n]*\s(?:-v|--volumes)(?:\s|$)/i.test(s))
+    return { policy: P.CONTAINER_DESTROY, reason: "docker compose down -v removes data volumes." }
+  if (/\bkubectl\b[^|;&\r\n]{0,40}\bdelete\s+(?:[^|;&\r\n]{0,60}\s)?(?:namespace|namespaces|ns|persistentvolume|persistentvolumeclaim|pvc|pv)\b/i.test(s))
+    return { policy: P.CONTAINER_DESTROY, reason: "kubectl delete namespace/pvc is destructive." }
+  if (/\bhelm\s+(?:uninstall|delete)\b/i.test(s))
+    return { policy: P.CONTAINER_DESTROY, reason: "helm uninstall removes a release." }
+  return null
+}
+
+// 解释器 + 脚本文件：读文件内容再判一次（同 ps1/sh 的 script-content 检查）。
+// 只认「被解释器执行」的形态（`python x.py` / `node x.js` / `pwsh -File x.ps1` / `bash x.sh`），
+// 不对「命令里出现的任意 .ps1 路径」判定 —— 否则 diff/巡检/读文件会在自己身上自锁
+// （2026-12-04 审计实测：命令里提到引擎文件路径就会被 SCRIPT_INDIRECTION 拒）。
+const INTERP_EXEC =
+  /(?:^|[;&|]\s*)(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-[A-Za-z]+\s+)*([^\s"';&|<>]+\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd))/gi
+
+function detectScriptIndirection(s: string, baseDir: string): Block | null {
+  for (const m of s.matchAll(INTERP_EXEC)) {
+    const raw = m[1]
+    const cands = [raw, path.resolve(baseDir, raw)]
+    for (const c of cands) {
+      let txt = ""
+      try {
+        if (!fs.existsSync(c) || !fs.statSync(c).isFile()) continue
+        if (fs.statSync(c).size > 512 * 1024) continue
+        txt = fs.readFileSync(c, "utf8")
+      } catch {
+        continue
+      }
+      const hit = detectPermanentDeleteApi(txt) ?? detectDbDestructive(txt) ?? detectContainerDestroy(txt)
+      if (hit)
+        return {
+          policy: P.SCRIPT_INDIRECTION,
+          reason: `Executed script ${c} contains a destructive call (${hit.policy}); command text alone cannot be verified - fail-closed.`,
+        }
+    }
+  }
+  return null
+}
+
+function analyzeCommand(command: string, baseDir = process.cwd()): AR {
   // 2026-11-28（四审 B1）：反引号续行是 PowerShell 的行连接符，但 bash 里反引号是命令替换
   // （`echo ` + 换行 + `rm -rf x`）——全局合并会把那条删除藏进一行而漏拦。
   // 因此只在「命令位置出现 add-type」时才合并，Add-Type 的续行修复仍然成立。
@@ -638,6 +718,11 @@ function analyzeCommand(command: string): AR {
   //（$v='Remove-Item'; & $v），unwrapWrapper 又会吃掉 `iex` 前缀（iex (Get-Content x)），分段后都看不见。
   const dynHit = detectDynamicExec(cmd)
   if (dynHit) return { blocked: true, policy: dynHit.policy, reason: dynHit.reason, command }
+  // 2026-12-04 事件：命令文本干净、删除逻辑在被解释器执行的文件里 → 读文件再判一次
+  const scriptHit = detectScriptIndirection(cmd, baseDir)
+  if (scriptHit) return { blocked: true, policy: scriptHit.policy, reason: scriptHit.reason, command }
+  const apiHit = detectPermanentDeleteApi(cmd)
+  if (apiHit) return { blocked: true, policy: apiHit.policy, reason: apiHit.reason, command }
   // GAN-fix（F2）：变量赋值拼接执行（x=rm; $x -rf ...）在完整命令上检测——分割符分段会拆开「赋值」与「使用」
   {
     const eb = cmd.toLowerCase().replace(/\\(?=[a-z])/g, "").normalize('NFKC')
@@ -666,7 +751,7 @@ function analyzeCommand(command: string): AR {
     if (rd) return { blocked: true, policy: rd.policy, reason: rd.reason, command }
 
     // Run all detectors
-    const detectors = [detectPOSIX, detectPowerShell, detectCMD, detectPython, detectNode, detectPerlRuby, detectGit, detectApplyPatch, detectDisk, detectRecycleBin, detectPipe, detectDynamicExec]
+    const detectors = [detectPOSIX, detectPowerShell, detectCMD, detectPython, detectNode, detectPerlRuby, detectGit, detectApplyPatch, detectDisk, detectRecycleBin, detectPipe, detectDynamicExec, detectPermanentDeleteApi, detectDbDestructive, detectContainerDestroy]
     for (const det of detectors) {
       const r = det(t)
       if (r) {
