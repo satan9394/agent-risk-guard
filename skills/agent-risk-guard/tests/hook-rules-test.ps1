@@ -109,6 +109,15 @@ $cases = @(
   @{ cmd = ('env -i python ' + $fixturePurge);          expect = 'deny' },
   @{ cmd = ('sudo -u root python ' + $fixturePurge);    expect = 'deny' },
   @{ cmd = ('python -- ' + $fixturePurge);              expect = 'deny' },
+  # ---- B3（2026-12-04）：powershell -EncodedCommand 族（base64 载荷无法静态验证）----
+  @{ cmd = 'powershell -enc SQBFAFgA';            expect = 'deny' },
+  @{ cmd = 'pwsh -EncodedCommand SQBFAFgA';       expect = 'deny' },
+  @{ cmd = 'powershell.exe -e SQBFAFgA';          expect = 'deny' },
+  @{ cmd = 'sudo powershell -enc SQBFAFgA';       expect = 'deny' },
+  # 误伤防线：`-ExecutionPolicy` / `-Command` 明文 / 只是提到这段开关名都要放行
+  @{ cmd = 'powershell -ExecutionPolicy Bypass -File .\x.ps1'; expect = 'allow' },
+  @{ cmd = 'powershell -NoProfile -Command Get-Date';          expect = 'allow' },
+  @{ cmd = 'rg "-EncodedCommand" docs/';                       expect = 'allow' },
   @{ cmd = 'git status';          expect = 'allow' },
   @{ cmd = 'ls -la';              expect = 'allow' },
   @{ cmd = 'npm test';            expect = 'allow' },

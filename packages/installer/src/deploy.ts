@@ -143,6 +143,12 @@ export function defaultDenyRules(): GuardRules {
     // 回收站语义请用 trash / safe-bulk-delete.py（它带 FOF_ALLOWUNDO，且脚本内检查只对「被执行的文件」生效）。
     '\\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\\s*\\(',
     '\\bMOVEFILE_DELAY_UNTIL_REBOOT\\b',
+    // ---- B3（2026-12-04）：PowerShell -EncodedCommand 族（base64 载荷）----
+    // 与 B2 同一个绕过思路：命令文本干净，危险内容在载荷里。`powershell -enc <base64>` 不经过 iex、
+    // 也不需要任何危险字面量，五面旧判据全部放行。base64 无法静态验证 → fail-closed 拒绝。
+    // 逃生路径（文档化）：把脚本写成 .ps1 用 `-File` 跑 —— 那会走「被执行脚本」的内容检查；
+    // 或直接给明文命令。别名按 PowerShell 的无歧义前缀枚举，避免 `-e` 命中 `-ExecutionPolicy` 之类。
+    '\\b(?:powershell|pwsh)(?:\\.exe)?[^|;&\\r\\n]{0,120}?-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)(?=\\s|$)',
   ];
 }
 

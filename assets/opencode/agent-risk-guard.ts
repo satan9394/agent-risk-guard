@@ -708,6 +708,22 @@ function detectScriptIndirection(s: string, baseDir: string): Block | null {
   return null
 }
 
+// 2026-12-04（B3）：PowerShell `-EncodedCommand` 族 —— base64 载荷里可以是任何东西，
+// 命令文本干净且不经过 iex，所以 R18 的 iex 判据拦不住。无法静态验证 → fail-closed。
+// 与 core defaultDenyRules() B3 段 / ps1 段 40 / sh 段 23 / DSH patch B3 同源。
+// 别名按 PowerShell 的无歧义前缀枚举；`-e` 后要求空白/结尾，避免命中 `-ExecutionPolicy`。
+const ENCODED_CMD =
+  /(?:^|[^A-Za-z0-9_])(?:powershell|pwsh)(?:\.exe)?[^|;&\r\n]{0,120}-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)(?=\s|$)/i
+
+function detectEncodedCommand(s: string): Block | null {
+  if (ENCODED_CMD.test(s))
+    return {
+      policy: P.ENCODED_COMMAND_OBFUSCATION,
+      reason: "powershell -EncodedCommand carries a base64 payload that cannot be verified (fail-closed). Write the script to a .ps1 and run it with -File, or pass the plain command.",
+    }
+  return null
+}
+
 function analyzeCommand(command: string, baseDir = process.cwd()): AR {
   // 2026-11-28（四审 B1）：反引号续行是 PowerShell 的行连接符，但 bash 里反引号是命令替换
   // （`echo ` + 换行 + `rm -rf x`）——全局合并会把那条删除藏进一行而漏拦。
@@ -722,6 +738,10 @@ function analyzeCommand(command: string, baseDir = process.cwd()): AR {
   //（$v='Remove-Item'; & $v），unwrapWrapper 又会吃掉 `iex` 前缀（iex (Get-Content x)），分段后都看不见。
   const dynHit = detectDynamicExec(cmd)
   if (dynHit) return { blocked: true, policy: dynHit.policy, reason: dynHit.reason, command }
+  // B3（2026-12-04）：`powershell -enc <base64>` 在**完整命令**上判 —— 前面可能挂着 sudo/env 或别的分段，
+  // 只在段首看会漏（插件旧的 unwrapWrapper 只在语句以 powershell 开头时才认，且只认 -ec/-encodedcommand）。
+  const encHit = detectEncodedCommand(cmd)
+  if (encHit) return { blocked: true, policy: encHit.policy, reason: encHit.reason, command }
   // 2026-12-04 事件：命令文本干净、删除逻辑在被解释器执行的文件里 → 读文件再判一次
   const scriptHit = detectScriptIndirection(cmd, baseDir)
   if (scriptHit) return { blocked: true, policy: scriptHit.policy, reason: scriptHit.reason, command }

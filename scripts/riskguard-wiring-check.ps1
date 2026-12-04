@@ -308,10 +308,14 @@ function Test-YamlSyntax([string]$path) {
 
 # 用「单源全文 + 生产文件 '# N3 预算闸门' 标记以下的用户尾部」重组 patch。
 # 返回 $true = 已写入且 YAML 复验通过；$false = 无 N3 标记或复验仍失败（需人工处理，不谎称已修复）。
+# 2026-12-04：没有 N3 标记的 profile（acp / desktop / headless / web）暂时无法自动补齐 —— 试过按
+#   rules 列表边界插入，实际会因块式条目（`- {` / re / reason / } 分行）与末尾注释段判错位置，
+#   YAML 复验随即失败。宁可不写，也不留一个「报成功但没补上」的假修复；人工补齐的做法与缺口
+#   见 docs/TODO.md。计划任务遇到这里会 exit 1 并在输出里点名 profile，属已知假红。
 function Repair-DshPatchFromSource([string]$dest, [string]$source, [string]$curText) {
   $n3Idx = $curText.IndexOf('# N3 预算闸门')
   if ($n3Idx -lt 0) {
-    Write-Host "  [Fix] 未找到 '# N3 预算闸门' 标记，无法保留用户尾部，放弃重组（需人工处理）" -ForegroundColor Yellow
+    Write-Host ("  [Fix] {0} 无 '# N3 预算闸门' 标记 → 无法安全重组，需人工补齐缺失规则（见 docs/TODO.md）" -f (Split-Path (Split-Path $dest -Parent) -Leaf)) -ForegroundColor Yellow
     return $false
   }
   $srcText = [System.IO.File]::ReadAllText($source, [System.Text.Encoding]::UTF8)

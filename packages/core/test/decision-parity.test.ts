@@ -526,6 +526,15 @@ export const DECISION_CORPUS: DecisionCase[] = [
   { id: 'R18 反向：正常变量拼接', payload: J(`$p='C:\\tmp\\'; $f=$p+'a.txt'; Get-Item $f`), expect: 'allow' },
   { id: 'F18 清空回收站 -Force', payload: J('Clear-RecycleBin -Force'), expect: 'deny', note: '★改前 sh 端 allow（既存发散）' },
   { id: 'F18 cleanmgr /sagerun', payload: J('cleanmgr /sagerun:1'), expect: 'deny', note: '★同上' },
+  // ── B3（2026-12-04）：powershell -EncodedCommand 族 —— base64 载荷无法静态验证 ────────────
+  // 与 B2 同一绕过思路：命令文本干净、危险内容在载荷里，且 `-enc` 不经过 iex（R18 那条拦不住）。
+  // 判据 = 「解释器 + 编码命令开关」合取；别名按 PowerShell 无歧义前缀枚举，反向条盯住 `-ExecutionPolicy`。
+  { id: 'B3 powershell -enc + base64', payload: J('powershell -enc SQBFAFgA'), expect: 'deny' },
+  { id: 'B3 pwsh -EncodedCommand + base64', payload: J('pwsh -EncodedCommand SQBFAFgA'), expect: 'deny' },
+  { id: 'B3 powershell.exe -e 短别名', payload: J('powershell.exe -e SQBFAFgA'), expect: 'deny', note: '★`-e` 是 -EncodedCommand 的无歧义前缀' },
+  { id: 'B3 sudo 前缀 + -enc', payload: J('sudo powershell -enc SQBFAFgA'), expect: 'deny', note: '前缀形态：包装词不得让判据失效' },
+  { id: 'B3 反向：-ExecutionPolicy 不是 -e', payload: J('powershell -ExecutionPolicy Bypass -File .\\x.ps1'), expect: 'allow', note: '★关键误伤守卫：`-E…` 不得被 `-e` 别名吃掉' },
+  { id: 'B3 反向：-Command 明文', payload: J('powershell -NoProfile -Command Get-Date'), expect: 'allow' },
 ];
 
 /**

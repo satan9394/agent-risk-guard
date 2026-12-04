@@ -786,5 +786,12 @@ fi
 #   Windows 上所有已接线 Agent 走 ps1 引擎，那一层完整且有用例；WSL/Git Bash 侧只判 inline API。
 #   缺口登记在 docs/TODO.md。
 
+# 23) B3（2026-12-04）：PowerShell -EncodedCommand 族（base64 载荷）。
+#     与 B2 同思路：命令文本干净，危险内容在 base64 里；-enc 也不经过 iex。无法静态验证 → fail-closed。
+#     与 core defaultDenyRules() B3 段 / ps1 段 40 / DSH patch B3 / 插件 detectEncodedCommand 同源。
+if printf '%s' "$cmd" | grep -qiE '(^|[^[:alnum:]_])(powershell|pwsh)(\.exe)?[^|;&]{0,120}-(e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)([[:space:]]|$)'; then
+    deny_command "powershell -EncodedCommand payload cannot be verified statically - fail-closed."
+fi
+
 # ===== 未匹配 — 放行 =====
 exit 0

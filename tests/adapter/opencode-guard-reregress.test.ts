@@ -108,4 +108,16 @@ test('FP-SCRIPT 只是提到脚本路径（git diff）不判', () =>
 test('FP-SCRIPT 跑本仓测试文件不判', () =>
   assert.equal(blocked('node --test tests/adversarial/rule-self-test.test.ts'), false));
 
+// B3（2026-12-04）：powershell -EncodedCommand 族的 base64 载荷无法静态验证 → 一律拒。
+// 与 core defaultDenyRules() B3 段 / ps1 段 40 / sh 段 23 / DSH patch B3 同源。
+test('ENCODED powershell -enc', () => assert.equal(blocked('powershell -enc SQBFAFgA'), true));
+test('ENCODED pwsh -EncodedCommand', () => assert.equal(blocked('pwsh -EncodedCommand SQBFAFgA'), true));
+test('ENCODED powershell.exe -e', () => assert.equal(blocked('powershell.exe -e SQBFAFgA'), true));
+test('ENCODED sudo 前缀', () => assert.equal(blocked('sudo powershell -enc SQBFAFgA'), true));
+// 误伤防线：-ExecutionPolicy 不得被 -e 别名吃掉；明文 -Command 放行；检索开关名放行
+test('FP-ENCODED -ExecutionPolicy 放行', () =>
+  assert.equal(blocked('powershell -ExecutionPolicy Bypass -File ./x.ps1'), false));
+test('FP-ENCODED -Command 明文放行', () =>
+  assert.equal(blocked('powershell -NoProfile -Command Get-Date'), false));
+
 void readFileSync; // 保持导入有效（extract 由 extract.ts 使用）

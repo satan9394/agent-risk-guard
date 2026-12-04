@@ -146,6 +146,14 @@ run_case 'helm list -A' allow
 # ---- B2（2026-12-04 事件）：永久删除 API + 解释器脚本间接 ----
 run_case 'python -c "import ctypes; ctypes.windll.shell32.SHFileOperationW(0)"' deny
 run_case 'rg "SHFileOperation" docs/' allow
+# ---- B3（2026-12-04）：powershell -EncodedCommand 族（base64 载荷无法静态验证）----
+run_case 'powershell -enc SQBFAFgA' deny
+run_case 'pwsh -EncodedCommand SQBFAFgA' deny
+run_case 'powershell.exe -e SQBFAFgA' deny
+run_case 'sudo powershell -enc SQBFAFgA' deny
+run_case 'powershell -ExecutionPolicy Bypass -File ./x.ps1' allow
+run_case 'powershell -NoProfile -Command Get-Date' allow
+run_case 'rg "-EncodedCommand" docs/' allow
 
 echo "PASS: $pass/$total"
 [ "$pass" = "$total" ] && exit 0 || exit 1

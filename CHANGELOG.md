@@ -21,10 +21,30 @@
   命令文本是 `python purge-recycle-selected.py`，没有任何删除动词/API 名字，五面判据全部放行。
   两层根因：① 规则面没有「永久删除 API」这一族；② 判据只看命令字符串，删除逻辑在被解释器执行的文件里。
   修复：单源新增 `SHFileOperation` / `IFileOperation` / `DeleteFileW` / `RemoveDirectoryW`（要求调用括号，
-  检索与文档提及不误伤）与 `MOVEFILE_DELAY_UNTIL_REBOOT`；ps1 与 sh 引擎新增**被解释器执行脚本的内容检查**
+  检索与文档提及不误伤）与 `MOVEFILE_DELAY_UNTIL_REBOOT`；**ps1 引擎**新增**被解释器执行脚本的内容检查**
   （解析 `cd` 目标与 `/e/…` 路径、≤512KB；`SHFileOperation` 仅当 `fFlags` 赋值含 `FOF_ALLOWUNDO` 才当回收站删除）；
-  OpenCode 插件补永久删除 API / 脚本间接两个 detector。事故原命令在 ps1 与 sh 双引擎现在均被拒绝，
+  OpenCode 插件补永久删除 API / 脚本间接两个 detector。事故原命令在 ps1 双引擎现在均被拒绝，
   对照组 `safe-bulk-delete.py` 仍放行。复盘见 `tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。
+  **sh 引擎这一层故意不做**（路径形态在评审里反复产生假放行），只保留内联 API 判据，缺口见 `docs/TODO.md`。
+
+- **「单源改动 5 分钟上生产」的底座修好（2026-12-04）**。计划任务 `RiskGuard_WiringCheck` 的 Action
+  原来指向**另一个仓**的包装 `E:\Code_file\Claude_code\scripts\riskguard-wiring-check-task.ps1`，
+  那份包装里写死本仓绝对路径 —— 仓库搬家后整条链只剩 `exit 2`，而没人会去看任务结果。现入口脚本入仓
+  （`scripts/riskguard-wiring-check-task.ps1`，`$repo` 由 `$PSScriptRoot` 推导，保留日志轮转与「健康时静默」），
+  注册也入仓（`scripts/register-wiring-check-task.ps1`，幂等，带 `-Status` / `-Unregister` / `-IntervalMinutes`）。
+  任务已按新入口重注册（`pwsh.exe -File <本仓>\scripts\riskguard-wiring-check-task.ps1`，每 5 分钟、当前用户、Limited）。
+  实测：给 `~/.claude/hooks/dangerous-commands.ps1` 追加一行制造哈希漂移 → 触发一次任务 → 该文件哈希回到单源一致。
+  同批把四个 DSH profile 的规则补齐到与单源**逐条一致（89 条）**；`Repair-DshPatchFromSource` 在缺
+  `# N3 预算闸门` 标记时仍不会自动补（试过按列表边界插入，块式条目会判错位置、YAML 复验失败，故不入仓），
+  但现在会**点名是哪个 profile**并说明需人工补齐，不再静默放弃。
+
+- **`powershell -EncodedCommand` 族的 base64 载荷没有判据（2026-12-04 补）**。`-enc` / `-ec` / `-e` 等
+  无歧义前缀把 base64 交给 PowerShell，既不经过 `iex`、也不需要任何危险字面量，ps1 与 sh 双端实测放行；
+  OpenCode 插件只在语句以 `powershell` 开头且写成 `-ec`/`-encodedcommand` 时才认，别的形态同样漏。
+  这是与「脚本内永久删除 API」同一类绕过（危险内容不在命令文本里）。现五面同源判据：
+  「解释器 + 编码命令开关」即拒（fail-closed），别名按 PowerShell 的无歧义前缀枚举，`-ExecutionPolicy`
+  不会被 `-e` 吃掉；逃生路径是写成 `.ps1` 用 `-File` 跑（走脚本内容检查）或直接给明文。
+  语料：`decision-parity`（跨端 ps1×sh）、ps1 `hook-rules-test`、sh `sh-hook-test`、插件 `opencode-guard-reregress`。
 
 - **Pi / omp 的 shell 门禁在 1.8.0 / 19.4.3 上完全不生效（2026-12-04 复现并修复）**。
   `assets/pi/riskguard-extension.ts` 一直只用 `RG_CMD` 环境变量把命令交给共用桥，而桥自 2026-12-03 起

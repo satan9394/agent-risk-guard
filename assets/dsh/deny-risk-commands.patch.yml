@@ -142,3 +142,7 @@
           # ---- B2（2026-12-04 事件）：Win32/COM 永久删除 API ----
           - { re: '\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\s*\(', reason: '高危：直接调用 Win32 永久删除 API（SHFileOperation 无 ALLOWUNDO / IFileOperation / DeleteFileW），删除请走回收站（B2）' }
           - { re: '\bMOVEFILE_DELAY_UNTIL_REBOOT\b', reason: '高危：注册重启后删除（MoveFileEx DELAY_UNTIL_REBOOT），不可恢复（B2）' }
+          # ---- B3（2026-12-04）：PowerShell -EncodedCommand 族（base64 载荷无法静态验证）----
+          # 与 B2 同思路：命令文本干净、危险内容在载荷里。判据只认「解释器 + 编码命令开关」，
+          # 别名按 PowerShell 的无歧义前缀枚举，避免 -e 命中 -ExecutionPolicy 这类正常参数。
+          - { re: '\b(?:powershell|pwsh)(?:\.exe)?[^|;&\r\n]{0,120}?-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)(?=\s|$)', reason: '高危：powershell -EncodedCommand 的 base64 载荷无法静态验证，按 fail-closed 拒绝；请改写成 .ps1 用 -File 执行（会走脚本内容检查）（B3）' }

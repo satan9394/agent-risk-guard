@@ -866,6 +866,15 @@ foreach ($rgS in $rgScripts) {
     }
 }
 
+# 40) B3（2026-12-04）：PowerShell `-EncodedCommand` 族（base64 载荷）。
+#     与 B2 同一绕过思路，只是把危险内容放进 base64：命令文本里没有任何危险字面量，
+#     `-enc` 也不经过 iex（所以 R18 那条 `iex` 判据拦不住）。base64 无法静态验证 → fail-closed。
+#     逃生路径：写成 .ps1 用 `-File` 执行——那已经会走上面「被执行脚本」的内容检查；或直接给明文。
+#     别名按 PowerShell 的无歧义前缀枚举；`-e` 后面要求空白，避免命中 `-ExecutionPolicy` 之类。
+if ($cmd -match '(?i)\b(?:powershell|pwsh)(?:\.exe)?\b[^|;&\r\n]{0,120}?\s-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)(?=\s|$)') {
+    Deny-Command 'powershell -EncodedCommand 的 base64 载荷无法静态验证，按 fail-closed 拒绝；请把脚本写成 .ps1 用 -File 执行（会走脚本内容检查），或直接给明文命令'
+}
+
 # ===== 未匹配 — 放行 =====
 # G3-FIX5/B：日志读**原文** $cmdOrig（归一前的检测文本会让日志与用户输入不一致）。
 Write-HookLog 'allow' $cmdOrig
