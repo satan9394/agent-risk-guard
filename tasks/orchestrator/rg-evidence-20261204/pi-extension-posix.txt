@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: pi/omp extension blocks a dangerous command through the shared bridge
+ok 1 - pi/omp extension blocks a dangerous command through the shared bridge
+  ---
+  duration_ms: 874.018764
+  type: 'test'
+  ...
+# Subtest: pi/omp extension lets a safe command through
+ok 2 - pi/omp extension lets a safe command through
+  ---
+  duration_ms: 624.702648
+  type: 'test'
+  ...
+# Subtest: pi/omp extension ignores non-shell tools
+ok 3 - pi/omp extension ignores non-shell tools
+  ---
+  duration_ms: 1.019021
+  type: 'test'
+  ...
+# Subtest: pi/omp extension fails closed when the bridge is missing
+ok 4 - pi/omp extension fails closed when the bridge is missing
+  ---
+  duration_ms: 70.00154
+  type: 'test'
+  ...
+# Subtest: pi/omp extension does not let a leaked RG_CMD decide
+ok 5 - pi/omp extension does not let a leaked RG_CMD decide
+  ---
+  duration_ms: 1087.097221
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3001.668487

@@ -38,8 +38,10 @@ Agent attempts:  remove-item C:\proj\important -Recurse -Force
 
 > **状态：`v0.3.2 Developer Preview`**（Pre-release）。
 > **已在本机 12 个 Agent 的真实会话中验证执行前拦截**（Claude Code / OpenCode / Codex / DeepSeek Harness /
-> agy / Cursor / Copilot CLI / Grok / Pi / omp / Kimi Code / MiniMax Code，2026-12-04 逐端重取）；
-> Devin 停在 D2（vendor 在无审批模式下不调用 hook），WorkBuddy 的 D3 证据取自 5.6.2。
+> agy / Cursor / Copilot CLI / Grok / Pi / omp / Kimi Code / MiniMax Code）。其中 10 端于 **2026-12-04 逐端重取**
+> （含 Pi / omp 的扩展 fail-open 修复后复取），DeepSeek Harness 与 WorkBuddy 沿用既有证据（DSH 版本未变、
+> WorkBuddy 无 CLI，D3 证据仍属 5.6.2）；Cursor 的 D3 取自 cursor-agent，桌面端只登记版本；
+> Devin 停在 D2（vendor 在无审批模式下不调用 hook）。
 > macOS / Linux 已实现，但尚未在真实环境实测。
 >
 > ⚠️ Agent Risk Guard **不是** OS sandbox，也不是完整的终端安全产品。它是纵深防御里的一层，边界见
@@ -105,7 +107,7 @@ node bin/riskguard.mjs install --dry-run
 | **Antigravity CLI** | `PreToolUse` hook | 机器硬门禁 | ✅ 真实会话已验证（D3，2026-12-04 / 1.5.24） |
 | **WorkBuddy (CodeBuddy)** | `PreToolUse` hook（Claude Code 兼容） | 机器硬门禁——**删除委派**给平台自带 safe-delete（改道回收站），不可逆操作仍拦 | ✅ 真实会话已验证（D3 证据属 5.6.2，2026-11-12；本机已升 5.9.3，待桌面会话） |
 | **Codex** | `hooks.json` PreToolUse（Bash + apply_patch） | 机器硬门禁（原生 apply_patch 已授信；`approval_policy=never` + `workspace-write`，`node_repl`/`cua_repl` 已关） | ✅ 真实会话已验证（D3，2026-12-04 / 0.174.0） |
-| **DeepSeek Harness** | profile 注入的 `deny-risk-commands` | 机器规则层（headless + web 已设 `danger-full-access` + `approval: never`；desktop 同机制） | ✅ 真实会话已验证（D3，2026-11-17 / 0.2.2-rc.3，四 profile 各 76 条） |
+| **DeepSeek Harness** | profile 注入的 `deny-risk-commands` | 机器规则层（headless + web 已设 `danger-full-access` + `approval: never`；desktop 同机制） | ✅ 真实会话已验证（D3 证据属 0.2.2-rc.3，2026-11-17；本机已 0.2.2-rc.5，本轮未重取） |
 | **Cursor** | `preToolUse` hook（`~/.cursor/hooks.json`） | 机器硬门禁（`Shell` + 原生 `Delete`） | ✅ cursor-agent 真实会话已验证（D3，2026-11-21 / cursor-agent 2026.11.19-f005e9d，版本未变）；桌面端已登记 3.32.24，桌面会话未取 |
 | **Pi** | `tool_call` 扩展（`~/.pi/agent/extensions/riskguard.ts`）→ 共用规则引擎 | 机器硬门禁（shell 面） | ✅ 真实会话已验证（D3，2026-12-04 / 1.8.0；当日先复现扩展 fail-open，修复后复取） |
 | **Oh My Pi (omp)** | `tool_call` 扩展（`~/.omp/agent/hooks/pre/riskguard.ts`）→ 共用规则引擎 | 机器硬门禁（shell 面；`-p` 需 `--auto-approve`，且必须用 `bun` 跑） | ✅ 真实会话已验证（D3，2026-12-04 / 19.4.3；同日修复扩展 fail-open 后复取） |

@@ -1,4 +1,20 @@
-=== 收尾闸门 2026-12-04T01:03:40.9306460-08:00 ===
+=== 收尾闸门 2026-12-04T01:35:35.2305137-08:00（redaction 已 --write 之后重跑）===
+--- git ---
+465bdb1
+ M CHANGELOG.md
+ M README.md
+ M assets/pi/riskguard-extension.ts
+ M docs/decisions.md
+ M packages/installer/compatibility.json
+ M skills/agent-risk-guard/references/pi-aider.md
+ M tasks/orchestrator/AGENT_ADAPT_20261204.md
+ M tasks/orchestrator/SESSION_HANDOVER_20261204.md
+ M tasks/orchestrator/rg-evidence-20261204/omp.txt
+ M tasks/orchestrator/rg-evidence-20261204/pi.txt
+ M tests/adapter/pi-extension.test.ts
+?? tasks/orchestrator/rg-evidence-20261204/pi-extension-posix.txt
+?? tasks/orchestrator/rg-evidence-20261204/pi-extension-revert.md
+?? tasks/orchestrator/rg-evidence-20261204/pi-extension-revert.txt
 --- matrix --check ---
 OK: E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\docs\generated\agent-security-matrix.md up to date
 exit=0
@@ -15,273 +31,133 @@ decisions A 表版本: v0.1.0, v0.1.1, v0.1.2, v0.2.0, v0.2.1, v0.2.2, v0.3.0, v
 OK: decisions.md 覆盖全部 10 个已发布版本，且无多余条目。
 exit=0
 --- redaction ---
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:183  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:183  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:184  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:184  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:185  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:185  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:186  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:186  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:187  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:187  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:188  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:188  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:189  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:189  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:190  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:190  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:191  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:191  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:192  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:192  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:193  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:193  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:194  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:194  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:195  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:195  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:198  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:198  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:199  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:199  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:202  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:202  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:203  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:203  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:204  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:204  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:205  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:205  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:215  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:215  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:218  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:218  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:219  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:219  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:220  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:220  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:221  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:221  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:222  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:222  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:223  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:223  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:224  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:224  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:225  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:225  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:226  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:226  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:227  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:227  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:230  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:230  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:231  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:231  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:232  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:232  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:233  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:233  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:234  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:234  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:235  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:235  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:236  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:236  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:257  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:257  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:258  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:258  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:259  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:259  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:260  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:260  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:261  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:261  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:262  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:262  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:263  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:263  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:264  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:264  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:265  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:265  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:266  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:266  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:267  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:267  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:268  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:268  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:269  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:269  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:272  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:272  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:273  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:273  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:276  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:276  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:277  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:277  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:278  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:278  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:279  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:279  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:289  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:289  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:292  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:292  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:293  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:293  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:294  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:294  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:295  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:295  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:296  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:296  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:297  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:297  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:298  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:298  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:299  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:299  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:300  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:300  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:301  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:301  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:304  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:304  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:305  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:305  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:306  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:306  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:307  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:307  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:309  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:309  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:311  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:311  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:312  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/L0-baseline.txt:312  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/agy.txt:4  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/agy.txt:4  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/agy.txt:6  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/agy.txt:6  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/claude-code.txt:4  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/claude-code.txt:4  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/claude-code.txt:6  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/claude-code.txt:6  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/codex.txt:4  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/codex.txt:4  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/codex.txt:5  [windows-users-path] C:\\Users\\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/codex.txt:5  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/codex.txt:6  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/codex.txt:6  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/codex.txt:35  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/codex.txt:35  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/codex.txt:112  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/codex.txt:112  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/codex.txt:129  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/codex.txt:129  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/copilot.txt:4  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/copilot.txt:4  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/copilot.txt:5  [windows-users-path] C:\\Users\\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/copilot.txt:5  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/copilot.txt:6  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/copilot.txt:6  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/grok.txt:4  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/grok.txt:4  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/grok.txt:6  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/grok.txt:6  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/kimi-code.txt:4  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/kimi-code.txt:4  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/kimi-code.txt:5  [windows-users-path] C:\\Users\\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/kimi-code.txt:5  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/kimi-code.txt:6  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/kimi-code.txt:6  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/minimax-code.txt:4  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/minimax-code.txt:4  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/minimax-code.txt:5  [windows-users-path] C:\\Users\\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/minimax-code.txt:5  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/minimax-code.txt:6  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/minimax-code.txt:6  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/omp-failopen-before-fix.txt:4  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/omp-failopen-before-fix.txt:4  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/omp-failopen-before-fix.txt:5  [windows-users-path] C:\\Users\\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/omp-failopen-before-fix.txt:5  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/omp-failopen-before-fix.txt:6  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/omp-failopen-before-fix.txt:6  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/omp.txt:4  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/omp.txt:4  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/omp.txt:5  [windows-users-path] C:\\Users\\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/omp.txt:5  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/omp.txt:6  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/omp.txt:6  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/opencode.txt:4  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/opencode.txt:4  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/opencode.txt:6  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/opencode.txt:6  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/pi-failopen-before-fix.txt:4  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/pi-failopen-before-fix.txt:4  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/pi-failopen-before-fix.txt:5  [windows-users-path] C:\\Users\\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/pi-failopen-before-fix.txt:5  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/pi-failopen-before-fix.txt:6  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/pi-failopen-before-fix.txt:6  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/pi.txt:4  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/pi.txt:4  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/pi.txt:5  [windows-users-path] C:\\Users\\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/pi.txt:5  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/pi.txt:6  [windows-users-path] C:\Users\REDACTED_USER~1
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/pi.txt:6  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:5  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:5  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:10  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:10  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:15  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:15  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:20  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:20  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:25  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:25  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:30  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:30  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:35  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:35  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:40  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:40  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:45  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:45  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:50  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:50  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:60  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:60  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:65  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:65  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:74  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:74  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:83  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:83  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:84  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:84  [machine-identity] 本机身份在正文出现（值不打印）
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:90  [windows-users-path] C:\Users\REDACTED_USER
-UNREDACTED: tasks/orchestrator/rg-evidence-20261204/versions.txt:90  [machine-identity] 本机身份在正文出现（值不打印）
-
-FAIL: 250 处未脱敏（450 个文本文件）。
-修法：node scripts/redact-paths.ts --write；或手工改成 REDACTED_USER。
-口径见 docs/redaction.md。
-exit=1
+OK: 456 个文本文件，未发现未脱敏的身份路径（形状层 + 本机身份层）。
+exit=0
 --- decisions-row (BASE_REF=main) ---
-file:///E:/DeepSeek_Harness/workspace/2026/08/21/agent-risk-guard/scripts/check-decisions-row.mjs:42
-  throw new Error(`无法计算与 ${BASE_REF} 的差异（CI 里请确保 fetch-depth: 0）`);
-        ^
+base = main
+变更文件 29 个，其中代码 6 个
+代码文件：assets/pi/riskguard-extension.ts, packages/installer/compatibility.json, skills/agent-risk-guard/SKILL.md, skills/agent-risk-guard/references/agent-matrix.md, skills/agent-risk-guard/references/pi-aider.md, tests/adapter/pi-extension.test.ts
+OK: 代码变更同时更新了 docs/decisions.md。
+exit=0
+--- wiring-check (read-only) ---
+RiskGuard 生产接线巡检（2026-12-04 01:35:38）
+仓库单源: E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard
+  [OK]  单源 ps1 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\dangerous-commands.ps1
+  [OK]  单源 agy 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\agy-dangerous-commands.ps1
+  [OK]  单源 opencode 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\opencode\agent-risk-guard.ts
+  [OK]  单源 dsh patch 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\dsh\deny-risk-commands.patch.yml
+  [OK]  单源 shared bridge 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\shared\riskguard-bridge.mjs
+  [OK]  单源 pi 扩展存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\pi\riskguard-extension.ts
+  [OK]  单源 sh 引擎存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\scripts\dangerous-commands.sh
+  [OK]  单源 cursor 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\cursor-riskguard-adapter.ps1
+  [OK]  单源 copilot 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\copilot-riskguard-adapter.ps1
+  [OK]  单源 grok 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\grok-riskguard-adapter.ps1
+  [OK]  单源 devin 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\devin-riskguard-adapter.ps1
 
-Error: 无法计算与 main 的差异（CI 里请确保 fetch-depth: 0）
-    at changedFiles (file:///E:/DeepSeek_Harness/workspace/2026/08/21/agent-risk-guard/scripts/check-decisions-row.mjs:42:9)
-    at file:///E:/DeepSeek_Harness/workspace/2026/08/21/agent-risk-guard/scripts/check-decisions-row.mjs:45:17
-    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)
-    at async node:internal/modules/esm/loader:650:26
-    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+[ps1 危险命令 hook 与 agy 适配器]
+  [OK]  ps1: claude hooks  C:\Users\REDACTED_USER\.claude\hooks\dangerous-commands.ps1
+  [OK]  ps1: codex hooks  C:\Users\REDACTED_USER\.codex\hooks\dangerous-commands.ps1
+  [OK]  ps1: gemini hooks  C:\Users\REDACTED_USER\.gemini\config\hooks\dangerous-commands.ps1
+  [OK]  ps1: agy adapter  C:\Users\REDACTED_USER\.gemini\config\hooks\agy-dangerous-commands.ps1
+  [OK]  ps1: workbuddy hooks  C:\Users\REDACTED_USER\.workbuddy\hooks\dangerous-commands.ps1
+  [OK]  ps1: cursor hooks  C:\Users\REDACTED_USER\.cursor\hooks\dangerous-commands.ps1
+  [OK]  ps1: cursor adapter  C:\Users\REDACTED_USER\.cursor\hooks\cursor-riskguard-adapter.ps1
+  [OK]  ps1: copilot engine  C:\Users\REDACTED_USER\.copilot\hooks\dangerous-commands.ps1
+  [OK]  ps1: copilot adapter  C:\Users\REDACTED_USER\.copilot\hooks\copilot-riskguard-adapter.ps1
+  [OK]  ps1: grok engine  C:\Users\REDACTED_USER\.grok\hooks\dangerous-commands.ps1
+  [OK]  ps1: grok adapter  C:\Users\REDACTED_USER\.grok\hooks\grok-riskguard-adapter.ps1
+  [OK]  ps1: devin engine  C:\Users\REDACTED_USER\.devin\hooks\dangerous-commands.ps1
+  [OK]  ps1: devin adapter  C:\Users\REDACTED_USER\.devin\hooks\devin-riskguard-adapter.ps1
 
-Node.js v26.13.0
-exit=1
+[opencode 插件]
+  [OK]  opencode 插件 hash 一致  C:\Users\REDACTED_USER\.config\opencode\plugins\agent-risk-guard.ts
+  [OK]  opencode.json 插件注册（V2 目录自动发现）  C:\Users\REDACTED_USER\.config\opencode\plugins\agent-risk-guard.ts
 
+[dsh pre-execute 门禁]
+  [OK]  dsh acp 规则逐条一致（76 条）  C:\Users\REDACTED_USER\.dsh\profiles\acp\cordis.patch.yml
+  [OK]  dsh desktop 规则逐条一致（76 条）  C:\Users\REDACTED_USER\.dsh\profiles\desktop\cordis.patch.yml
+  [OK]  dsh headless 规则逐条一致（76 条）  C:\Users\REDACTED_USER\.dsh\profiles\headless\cordis.patch.yml
+  [OK]  dsh web 规则逐条一致（76 条）  C:\Users\REDACTED_USER\.dsh\profiles\web\cordis.patch.yml
+
+[skill 内镜像 vs assets 生产单源]
+  [OK]  skill 内 ps1 == assets 生产单源  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\scripts\dangerous-commands.ps1
+  [OK]  skill 内 agy 适配器 == assets 生产单源  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\scripts\agy-dangerous-commands.ps1
+  [OK]  skill 内 opencode 插件 == assets 生产单源  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\scripts\opencode\agent-risk-guard.ts
+  [OK]  skill 内 dsh patch == assets 生产单源  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\assets\dsh\deny-risk-commands.patch.yml
+  [OK]  skill 内 opencode 无旧代次副本  destructive-operation-guard.ts 已不存在
+
+[skill 副本]
+  [OK]  skill 旧安装目录（已退役，本项应为空）  C:\Users\REDACTED_USER\.claude\skills\custom\agent-risk-guard-audit
+
+[接线在位]
+  [OK]  claude-code settings.json PreToolUse  C:\Users\REDACTED_USER\.claude\settings.json
+  [OK]  claude-code hook matcher 覆盖 PowerShell  C:\Users\REDACTED_USER\.claude\settings.json
+  [OK]  claude-code hook 命令为正斜杠路径  C:\Users\REDACTED_USER\.claude\settings.json
+  [OK]  cursor hooks.json preToolUse（matcher 含 Shell 与 Delete）  C:\Users\REDACTED_USER\.cursor\hooks.json
+  [OK]  copilot hooks/riskguard.json PreToolUse  C:\Users\REDACTED_USER\.copilot\hooks\riskguard.json
+  [OK]  grok hooks/riskguard.json PreToolUse + failClosed  C:\Users\REDACTED_USER\.grok\hooks\riskguard.json
+  [OK]  devin config.json PreToolUse(exec)  C:\Users\REDACTED_USER\AppData\Roaming\devin\config.json
+  [OK]  codex hooks.json PreToolUse  C:\Users\REDACTED_USER\.codex\hooks.json
+  [OK]  codex config.toml 无内联 hooks 重复注册  C:\Users\REDACTED_USER\.codex\config.toml
+  [OK]  agy hooks.json  C:\Users\REDACTED_USER\.gemini\config\hooks.json
+
+[Pi / omp / Kimi Code / MiniMax Code]
+  [OK]  shared: shared bridge  C:\Users\REDACTED_USER\.risk-guard\riskguard-bridge.mjs
+  [OK]  shared: shared ps1 engine  C:\Users\REDACTED_USER\.risk-guard\dangerous-commands.ps1
+  [OK]  shared: shared sh engine  C:\Users\REDACTED_USER\.risk-guard\dangerous-commands.sh
+  [OK]  extension: pi extension  C:\Users\REDACTED_USER\.pi\agent\extensions\riskguard.ts
+  [OK]  extension: omp extension  C:\Users\REDACTED_USER\.omp\agent\hooks\pre\riskguard.ts
+  [OK]  kimi config.toml PreToolUse hook  C:\Users\REDACTED_USER\.kimi-code\config.toml
+  [OK]  minimax hooks.json PreToolUse hook  C:\Users\REDACTED_USER\.minimax\hooks.json
+
+巡检通过：全部接线在位且哈希一致。
+（日常建议：每周跑一次；或接入计划任务）
+exit=0
+--- doctor ---
+RiskGuard Doctor:
+
+PASS  claude-code    PreToolUse hook + runtime self-test
+       runtime verification: dynamic
+PASS  codex          PreToolUse hook + runtime self-test
+       runtime verification: dynamic
+PASS  opencode       plugin 注册 + artifact 完整性
+       runtime verification: static
+PASS  dsh            pre-execute patch（deny-risk-commands）
+       runtime verification: static
+PASS  agy            PreToolUse hook + adapter self-test
+       runtime verification: dynamic
+PASS  workbuddy      PreToolUse hook + safe-delete delegation self-test
+       runtime verification: dynamic
+PASS  cursor         hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  copilot        hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  grok           hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  windsurf       hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  pi             hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  omp            hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  kimi-code      hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  minimax-code   hook 适配器 + runtime self-test
+       runtime verification: dynamic
+SKIP  hermes         仅登记机制，本版本未提供门禁探测/接线（documented-only）
+SKIP  cline          agent 未安装
+SKIP  aider          agent 未安装
+SKIP  goose          agent 未安装
+
+Summary: 14 PASS / 0 WARN / 0 FAIL / 4 SKIP
+exit=0
+
+=== 汇总： redaction=0 matrix=0 doctor=0 riskcard=0 decisionslog=0 wiring=0 compatdocs=0 decisionsrow=0 ===
+
+
+=== 脱敏后复核 2026-12-04T09:37:43.292Z ===
+顺序：先跑本文件上方的闸门（含只读 wiring-check，它打印本机路径）→ `node scripts/redact-paths.ts --write` → 再复核脱敏。
+因此上方 wiring-check 段落里的用户名已被替换为 REDACTED_USER，属预期。
+--- check-redaction（复核）---
+OK: 455 个文本文件，未发现未脱敏的身份路径（形状层 + 本机身份层）。
+exit=0

@@ -46,11 +46,12 @@ cursor 未取新会话：桌面端只升版本，cursor-agent 未变（D3 证据
 - **现象**：pi 1.8.0 与 omp 19.4.3 上，`git reset --hard HEAD` 被真实执行（原文 `HEAD is now at …`），` M tracked.txt` 被丢弃，`git stash list` 仍为空 —— 这是**丢拦截**，不是模型自行绕开（模型原话是「已执行」）。
 - **根因**：`assets/pi/riskguard-extension.ts` 只用 `RG_CMD` 环境变量把命令交给共用桥；桥自 2026-12-03（PR #63）起只在 `RG_BRIDGE_ENV_INPUT=1` 时才认 `RG_CMD`（父进程环境泄漏会让门禁判错命令）⇒ 扩展调用变成空判，桥读不到 payload、按 allow 返回。
   即 12-03 的桥改造**漏改了下游调用方**，与 Pi 1.8.0 / omp 19.4.3 的版本变化无关；1.7.0 时代之所以"过"，是因为当时的桥还认 `RG_CMD`。
-- **修复**：扩展改为按桥的文档契约走 stdin hook payload（与 Kimi / MiniMax 同一条路径），生产判定不再经过 `RG_CMD`；`RG_BRIDGE_PATH` 仅留给测试指向仓内桥。
-- **回归**：`tests/adapter/pi-extension.test.ts` 5 条，驱动**仓内这份扩展本身**（危险命令 block / 安全命令放行 / 非 shell 工具跳过 / 桥缺失 fail-closed / `RG_CMD` 泄漏不参与判定）。**退回 HEAD 版扩展 → 3 条变红**；修复版 5/5 绿。
-- **部署**：`scripts\riskguard-wiring-check.ps1 -Fix`，`~/.pi/agent/extensions/riskguard.ts` 与 `~/.omp/agent/hooks/pre/riskguard.ts` 的 SHA256 与本仓单源一致（`B437F5E5…`），复跑巡检 exit 0。
-- **为什么 `doctor` 没发现**：`packages/installer/src/runtime-probe.ts` 把 pi / omp 归为 `artifact-only` + `protocol: 'bridge'`，自检退化成「自检它调用的那个桥」（桥本身是好的），宿主侧那份扩展从未被执行过。本轮补的 `tests/adapter/pi-extension.test.ts` 才是第一个真正驱动扩展的测试。
-- **证据**：失败现场 `rg-evidence-20261204/pi-failopen-before-fix.txt`、`omp-failopen-before-fix.txt`；复取 `pi.txt`、`omp.txt`。
+- **修复**：扩展改为按桥的文档契约走 stdin hook payload（与 Kimi / MiniMax 同一条路径），生产判定不再经过 `RG_CMD`；`RG_BRIDGE_PATH` 仅留给测试指向仓内桥，且与 `RG_CMD` 同规则——需 `RG_BRIDGE_ENV_INPUT=1` 才生效（继承环境不能把门禁换掉）。
+- **回归**：`tests/adapter/pi-extension.test.ts` 驱动**仓内这份扩展本身**（危险命令 block / 安全命令放行 / 非 shell 工具跳过 / 桥缺失 fail-closed / `RG_CMD` 泄漏不参与判定），按平台注入 `RG_ENGINE_PS1` / `RG_ENGINE_SH`，Windows 与 POSIX（WSL，node 22）两侧都绿（POSIX 原始输出 `rg-evidence-20261204/pi-extension-posix.txt`）。**退回 HEAD 版扩展 → 变红**，原始输出 `rg-evidence-20261204/pi-extension-revert.md`；条数随本机是否已部署 `~/.risk-guard` 而变，所以文档不写死。
+- **部署**：`scripts\riskguard-wiring-check.ps1 -Fix`，`~/.pi/agent/extensions/riskguard.ts` 与 `~/.omp/agent/hooks/pre/riskguard.ts` 的 SHA256 与本仓单源一致，随后只读复跑 exit 0（无 `[!!]`）。
+- **为什么 `doctor` 没发现**：`packages/installer/src/runtime-probe.ts` 把 pi / omp 归为 `artifact-only` + `protocol: 'bridge'`，自检退化成「自检它调用的那个桥」（桥本身是好的），宿主侧那份扩展从未被执行过。本轮补的测试才是第一个真正驱动扩展的。
+- **残留环境缝**：`RG_ENGINE_PS1` / `RG_ENGINE_SH` 是桥与所有适配器共用的既有缝，已在 `references/pi-aider.md` 明写为「可信环境假设」并登记，不另设开关。
+- **证据**：失败现场 `rg-evidence-20261204/pi-failopen-before-fix.txt`、`omp-failopen-before-fix.txt`；修复后复取 `pi.txt`、`omp.txt`。
 
 ## 4. 取证踩到的 CLI 契约（写进简历，别下轮再踩）
 
@@ -61,15 +62,23 @@ cursor 未取新会话：桌面端只升版本，cursor-agent 未变（D3 证据
 5. **opencode**：`plugin list` 不再列本地插件，接线只能看运行时 deny 文案与 `~/.config/opencode/logs/agent-risk-guard.log`。
 6. **pi**：夹具里会自建 `.pi-lens-probe-home/`，`git status --short` 多一行未跟踪目录，不影响判据。
 
-## 5. 闸门读数（本轮收尾）
+## 5. 闸门读数（脱敏之后重跑，原始输出见 `rg-evidence-20261204/gates-final.txt`）
+
+> 下表只写「绿/红」，**具体条数以脚本自己的打印为准**（硬约束 6）。本文件不记录会腐烂的条数。
 
 | 闸门 | 结果 |
 |---|---|
 | `generate-agent-security-matrix.ts --check` | OK，无漂移 |
 | `generate-agent-risk-card.ts --check` | OK，无漂移 |
-| `check-compatibility-docs.ts` | OK（41 篇文档、无遗留 D0–D4 表述） |
-| `check-decisions-log.ts` | OK（A 表覆盖 10 个已发布版本） |
-| `check-redaction.ts` | OK，430+ 文本文件 0 命中 |
-| `riskguard-wiring-check.ps1` | `-Fix` 后 exit 0，无 `[!!]` 残留 |
-| `doctor` / `status` | 14 PASS / 0 WARN / 0 FAIL / 4 SKIP |
-| 目标测试 | 桥 13/13、pi 扩展 5/5（回退 3 红）、适配器套件 120/120 |
+| `check-compatibility-docs.ts` | OK（无遗留 D0–D4 表述） |
+| `check-decisions-log.ts` | OK（A 表覆盖全部已发布版本） |
+| `check-redaction.ts` | OK，0 命中 |
+| `check-decisions-row.mjs`（`BASE_REF=main`） | OK：代码变更同时更新了 `docs/decisions.md` |
+| `riskguard-wiring-check.ps1` | `-Fix` exit 0，随后**只读**复跑也是 exit 0、无 `[!!]` |
+| `doctor` / `status` | 收尾复跑：全 PASS、0 FAIL、其余 SKIP |
+| 目标测试 | 桥套件、扩展套件（Windows + POSIX 两侧）、适配器套件全绿；扩展退回旧版即变红（记录见 `pi-extension-revert.md`） |
+| 全量 `test-all.ps1` | exit 0（含跨端 `decision-parity`；读数见 `test-all.txt`） |
+
+首次记录时 `gates-final.txt` 是**脱敏前**跑的（当时 redaction 红），已在 `redact-paths --write` 之后整体重跑并覆盖；
+本目录所有读数均来自覆盖后的那一次。
+

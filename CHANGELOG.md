@@ -22,9 +22,11 @@
   **真的执行了 `git reset --hard HEAD`**，` M tracked.txt` 被丢弃（原文 `HEAD is now at …`）。
   这是 2026-12-03 桥改造漏改的下游调用方，**不是** Pi / omp 新版本的行为变化。
   修复：扩展改为按桥的文档契约走 **stdin hook payload**（与 Kimi / MiniMax 同一条路径），
-  `RG_CMD` 不再参与生产判定；新增 `tests/adapter/pi-extension.test.ts`（5 条，驱动**仓内这份扩展本身**：
-  危险命令 block、安全命令放行、非 shell 工具跳过、桥缺失 fail-closed、`RG_CMD` 泄漏不参与判定），
-  **退回旧扩展即 3 条变红**。`riskguard-wiring-check.ps1 -Fix` 已把修复铺到 `~/.pi` 与 `~/.omp`，
+  `RG_CMD` 不再参与生产判定，`RG_BRIDGE_PATH`（测试用）同样需要 `RG_BRIDGE_ENV_INPUT=1`；
+  新增 `tests/adapter/pi-extension.test.ts`（驱动**仓内这份扩展本身**：危险命令 block、安全命令放行、
+  非 shell 工具跳过、桥缺失 fail-closed、`RG_CMD` 泄漏不参与判定），**退回旧扩展即变红**
+  （实测记录 `tasks/orchestrator/rg-evidence-20261204/pi-extension-revert.md`；条数与本机是否已部署
+  `~/.risk-guard` 有关，故不写死）。`riskguard-wiring-check.ps1 -Fix` 已把修复铺到 `~/.pi` 与 `~/.omp`，
   pi / omp 重新取证通过。失败现场保留在 `tasks/orchestrator/rg-evidence-20261204/{pi,omp}-failopen-before-fix.txt`。
   **规则单源 `defaultDenyRules()` 与四个引擎文件零改动。**
 

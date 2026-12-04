@@ -18,16 +18,16 @@
 - `assets/pi/riskguard-extension.ts` 历史上只用 `RG_CMD` 环境变量把命令交给共用桥。
 - 2026-12-03（PR #63）把桥改成「`RG_CMD` 需 `RG_BRIDGE_ENV_INPUT=1` 才生效」（父进程环境泄漏会让门禁判错命令），**但没有同步改下游调用方**。
 - 结果：扩展调用时桥读不到 payload ⇒ 空判 ⇒ allow。`pi 1.8.0` / `omp 19.4.3` 真实会话里 `git reset --hard HEAD` 真的执行了（`HEAD is now at …`，` M tracked.txt` 被丢弃）。
-- 判据教训：**桥的单测全绿不代表接线生效** —— 桥 13/13、适配器 120/120 当时都绿。需要「驱动宿主侧那份扩展本身」的测试，现已补上。
+- 判据教训：**桥的单测全绿不代表接线生效** —— 桥与适配器套件当时都全绿。需要「驱动宿主侧那份扩展本身」的测试，现已补上。
 - 修复形态：扩展 spawn 桥时把 payload 走 stdin（`{tool_name:"Bash", tool_input:{command}}`），并从子进程环境里删掉 `RG_CMD`；`RG_BRIDGE_PATH` 仅供测试指向仓内桥。
 
 ## 3. 现场核对清单（30 秒）
 
 ```powershell
 cd E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard
-node bin/riskguard.mjs doctor                       # 14 PASS / 0 WARN / 0 FAIL / 4 SKIP
+node bin/riskguard.mjs doctor                       # 全 PASS / 0 FAIL / 4 SKIP
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\riskguard-wiring-check.ps1   # exit 0，无 [!!]
-node --test tests/adapter/pi-extension.test.ts      # 5/5
+node --test tests/adapter/pi-extension.test.ts      # 全绿（POSIX 侧见 rg-evidence-20261204/pi-extension-posix.txt）
 ```
 
 ## 4. 未闭环（都在 `docs/TODO.md`）
@@ -45,5 +45,7 @@ node --test tests/adapter/pi-extension.test.ts      # 5/5
 - `rg-evidence-20261204/versions.txt` — 逐端 `--version` 原样捕获（含解析到的可执行体路径）
 - `rg-evidence-20261204/<agent>.txt` — 10 端逐端：夹具初始化 → deny 原始 stdout/stderr → deny 后状态 → allow → allow 后状态
 - `rg-evidence-20261204/{pi,omp}-failopen-before-fix.txt` — 修复前的失败现场（真执行原文）
-- `rg-evidence-20261204/gates-final.txt` + `test-all.txt` — 收尾闸门与全量测试读数
+- `rg-evidence-20261204/pi-extension-posix.txt` — 扩展套件在 POSIX（WSL，node 22）上的原始输出
+- `rg-evidence-20261204/pi-extension-revert.md` — 退回旧扩展的实测记录（变红，条数与本机部署有关）
+- `rg-evidence-20261204/gates-final.txt` + `test-all.txt` — 收尾闸门与全量测试读数（均在脱敏之后重跑）
 - `AGENT_ADAPT_20261204.md` — 漂移表、逐端判定、CLI 契约坑、闸门读数

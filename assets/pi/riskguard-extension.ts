@@ -12,13 +12,20 @@ import { join } from "node:path";
 // so an extension that drove it by env alone would allow everything. That is
 // exactly what happened on 2026-12-04: pi 1.8.0 and omp 19.4.3 executed
 // `git reset --hard` with no block (evidence: tasks/orchestrator/
-// rg-evidence-20261204/pi.txt and omp.txt). RG_BRIDGE_PATH exists so tests can
-// point the extension at this repository's bridge instead of the deployed one.
+// rg-evidence-20261204/pi.txt and omp.txt).
+//
+// RG_BRIDGE_PATH lets the tests point at this repository's bridge, but it obeys
+// the same rule as RG_CMD: an inherited environment must not be able to swap the
+// guard for something that always exits 0, so it only applies together with
+// RG_BRIDGE_ENV_INPUT=1. RG_ENGINE_PS1 / RG_ENGINE_SH inside the bridge are the
+// pre-existing seam shared by every adapter (registered in references/pi-aider.md).
 const BRIDGE_ENV = "RG_BRIDGE_PATH";
+const BRIDGE_ENV_ENABLE = "RG_BRIDGE_ENV_INPUT";
 const SHELL_TOOL = /bash|shell|terminal|command|exec/i;
 
 function bridgePath(): string {
-  return process.env[BRIDGE_ENV] || join(homedir(), ".risk-guard", "riskguard-bridge.mjs");
+  const override = process.env[BRIDGE_ENV_ENABLE] === "1" ? process.env[BRIDGE_ENV] : undefined;
+  return override || join(homedir(), ".risk-guard", "riskguard-bridge.mjs");
 }
 
 function check(command: string): string | null {
