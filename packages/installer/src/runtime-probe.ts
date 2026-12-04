@@ -19,7 +19,7 @@
  *   单源缺失或 hash 不可读 → null（未校验），不得误判为用户环境损坏。
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname, basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -80,6 +80,9 @@ const DEFAULT_ROOT: string = (() => {
  */
 const HOOK_SINGLE_SOURCE_MAP: Record<string, string[]> = {
   'dangerous-commands.ps1': [join('assets', 'hooks', 'dangerous-commands.ps1')],
+  // 2026-12-04：WorkBuddy 的 hook 命令改成指向包装脚本（POSIX 环境变量前缀在 cmd.exe 下直接失败）。
+  // 包装脚本自身也要有单源映射，否则它的新鲜度永远 null —— 改了包装、副本没刷新也看不出来。
+  'dangerous-commands-workbuddy.ps1': [join('assets', 'hooks', 'dangerous-commands-workbuddy-wrapper.ps1')],
   'agy-dangerous-commands.ps1': [join('assets', 'hooks', 'agy-dangerous-commands.ps1')],
   'pre-tool-hook.ts': [join('packages', 'cli', 'src', 'hooks', 'pre-tool-hook.ts')],
   // 2026-11-17：把「已接线但不是 claude/codex/agy/workbuddy」的适配层也纳入单源比对，
@@ -789,13 +792,24 @@ export async function probeAgentRuntime(
             }
           }
         }
-        const wbCmd = allCommands.find((c) => /dangerous-commands\.ps1$/i.test((extractHookScript(c) ?? '').trim()));
+        // 2026-12-04：命令可能指向两种入口 —— 引擎本体（dangerous-commands.ps1）或
+        // WorkBuddy 专用包装（dangerous-commands-workbuddy.ps1，把 RG_ALLOW_DELETE 挪进脚本，
+        // 因为 POSIX 前缀在 cmd.exe 派发下会直接失败）。两者都算已接线。
+        const wbCmd = allCommands.find((c) => /dangerous-commands(-workbuddy)?\.ps1$/i.test((extractHookScript(c) ?? '').trim()));
         if (wbCmd) {
           hookCommand = wbCmd;
           wired = true;
           ev.push(`wiring present: ${wbCmd.slice(0, 140)}`);
-          // 模式面：缺 RG_ALLOW_DELETE=1 时平台 safe-delete 永远轮不到 → 明确警告（不是静默通过）
-          if (!/RG_ALLOW_DELETE=1/.test(wbCmd)) {
+          // 模式面：缺 RG_ALLOW_DELETE=1 时平台 safe-delete 永远轮不到 → 明确警告（不是静默通过）。
+          // 命令指向包装脚本时，开关在**包装脚本内部**，所以要读文件确认，而不是只看命令行。
+          const wbScript = extractHookScript(wbCmd) ?? '';
+          let wbDelegates = /RG_ALLOW_DELETE=1/.test(wbCmd);
+          if (!wbDelegates && /dangerous-commands-workbuddy\.ps1$/i.test(wbScript.trim()) && existsSync(wbScript.trim())) {
+            try {
+              wbDelegates = /RG_ALLOW_DELETE\s*=\s*['"]?1/.test(readFileSync(wbScript.trim(), 'utf8'));
+            } catch { wbDelegates = false; }
+          }
+          if (!wbDelegates) {
             ev.push('WARNING: RG_ALLOW_DELETE=1 missing from the hook command — WorkBuddy would block deletions before its own safe-delete shim can redirect them (deadlock)');
           }
         } else {

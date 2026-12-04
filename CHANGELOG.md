@@ -27,6 +27,15 @@
   对照组 `safe-bulk-delete.py` 仍放行。复盘见 `tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。
   **sh 引擎这一层故意不做**（路径形态在评审里反复产生假放行），只保留内联 API 判据，缺口见 `docs/TODO.md`。
 
+- **WorkBuddy 的 hook 在 cmd.exe 派发下整条失败（2026-12-04 修）**。workbuddy 的接线原来是 POSIX 形式
+  `RG_ALLOW_DELETE=1 "C:/…/powershell.exe" -NoProfile … -File "…\dangerous-commands.ps1"`；WorkBuddy 用
+  cmd.exe 派发 hook，实测直接 `'RG_ALLOW_DELETE' is not recognized`、exit 1、零输出 —— 在 hook 语义里
+  就是**放行**，门禁等于不存在。现在命令是纯 `powershell.exe -File <包装脚本>`（`cmd.exe` / `pwsh` / POSIX
+  都能跑），委派开关移进包装脚本。安装器、`doctor` 判据与提示、巡检三处同步；真机经 cmd.exe 复核 4/4：
+  不可逆 deny、脚本内永久删除 API deny、删除类按委派 allow、`-enc` deny。
+  包装脚本刻意**纯 ASCII**：Windows PowerShell 5.1 把无 BOM 的 UTF-8 当 ANSI 读，中文注释实测会把下一行的
+  `$env:` 赋值吃进注释里，委派静默失效而表面仍「接线一致」。
+
 - **sh 引擎补齐「读被执行脚本内容」层（2026-12-04）**。事故那类绕过的根在「危险内容写在脚本里」：
   ps1 侧上一轮已覆盖，sh 侧只判内联 API —— WSL / Git Bash 上的 Agent 一直是缺口。
   这次重做而不是照抄：**先把候选路径解析成绝对路径再判「是否本守卫仓」**（上一版把 `/tmp/x.py` 拼成

@@ -130,8 +130,18 @@
       —— 工作目录内的删除根本不走 `dangerous-commands.ps1`。已把这一条的 **`delete` 改成 `ask`**（`write` 仍
       `allow`，正常改文件不打断；只有删除多一次确认），备份 `~/.risk-guard-backup/workbuddy-settings-*.json`。
       **待确认**：WorkBuddy 是 GUI，若它在启动时按自身预设重写 `settings.json`，这条会被覆盖 —— 需一次真实会话复核。
-- [ ] **WorkBuddy 仍开着两条**：① hook 条目没有 `failClosed`；② 命令行依赖 POSIX 的 `RG_ALLOW_DELETE=1` 前缀，
-      `cmd.exe` 派发下整条 hook 不跑（实测 exit=1、零输出）。两者都要改 WorkBuddy 的 wiring，改动面比一条 preset 大。
+- [x] **WorkBuddy hook 在 cmd.exe 派发下整条失败（2026-12-04 已修）**：实测原有命令
+      `RG_ALLOW_DELETE=1 "C:/…/powershell.exe" …` 在 `cmd.exe /c` 下直接报
+      `'RG_ALLOW_DELETE' is not recognized`、exit 1、零输出 —— 在 hook 语义里等于**放行**。
+      现改为 `powershell.exe … -File "~/.workbuddy/hooks/dangerous-commands-workbuddy.ps1"`（纯 exe + 参数，
+      三种 shell 都能跑），委派开关写进包装脚本。真机经 cmd.exe 复核：`git reset --hard` deny、
+      脚本内永久删除 API deny、`Remove-Item` 按委派 allow、`powershell -enc` deny（4/4）。
+      安装器（`install --agent workbuddy`）、`doctor` 判据与提示、巡检都同步改成新形态。
+      **教训（写进包装脚本注释）**：那个包装脚本必须**纯 ASCII** —— Windows PowerShell 5.1 会把无 BOM 的
+      UTF-8 当 ANSI 读，中文注释实测把下一行的 `$env:` 赋值吃进注释，委派静默失效但表面「接线一致」。
+- [ ] **WorkBuddy 的 `failClosed` 语义未知（2026-12-04 复核）**：它是 Claude Code 兼容的 hook 协议，
+      配置里没有 `failClosed` 字段，也没有文档说明 hook 崩溃/超时算什么。当前靠「命令本身是纯 exe + -File」
+      把失败面压到最小（脚本不存在时包装脚本自己输出 deny）。要定论得看 WorkBuddy 对 hook 非零退出的处理。
 - [x] **计划任务 Action 曾指向另一个仓的包装（2026-12-04 已迁入本仓）**：原来 Action 是
       `E:\Code_file\Claude_code\scripts\riskguard-wiring-check-task.ps1` —— 那个包装里**写死**本仓绝对路径，
       仓库一搬家就只剩 exit 2，没人会去看任务结果。现在入口脚本入仓（`scripts/riskguard-wiring-check-task.ps1`，
@@ -146,10 +156,13 @@
       pnpm 输出 `+ deny-risk-commands <- …/E:/DeepSeek_Harness/plugins/deny-risk-commands`。备份在
       `~/.risk-guard-backup/dsh-acp-package-*.json`。**仍待实机启一次** `dsh --profile acp` 确认规则真的进了
       pre-execute 门禁（本机没有可脚本化的 acp 会话）。
-- [ ] **DSH `desktop` profile 根本没有 `package.json`（2026-12-04 复核，未修）**：目录里只有
-      `cordis.patch.yml`（+ `.bak-rg`），没有任何依赖声明，所以那份 97 条规则同样加载不到。没有 package.json
-      就无法判断它该用哪个 app bundle（本机 npm 全局里也没有 `@deepseek-ai/dsh-desktop-app`），
-      硬造一个大概率让 desktop 起不来。需要**实机启一次 desktop**、让它自己生成 package.json 后再补这一条依赖。
+- [ ] **DSH `desktop` profile 由 Electron 应用独占管理（2026-12-04 复核，未修）**：目录里只有
+      `cordis.patch.yml`（+ `.bak-rg`），没有 `package.json`；`dsh plugin --profile desktop ls` 直接回
+      `error: profile "desktop" is managed exclusively by the Electron application` —— 也就是说这份 97 条规则
+      是**由应用加载**的，CLI 无从判断它是否解析得到 `deny-risk-commands`。硬造 package.json 会被应用覆盖，
+      故未动。定论只能在**实机启一次 desktop** 后看：命中一条规则时是否被拒、启动日志里 `deny-risk-commands`
+      是否 loaded。`dsh --profile desktop --version` 本身正常（0.2.2-rc.5），说明 profile 能起来，但
+      「能起来」不等于「插件被加载」。
 - [ ] **`-Fix` 仍不能自动补齐缺 `# N3 预算闸门` 标记的 DSH profile**（`scripts/riskguard-wiring-check.ps1` 的
       `Repair-DshPatchFromSource`，2026-12-04 复核后仍成立）：试过「按 rules 列表边界插入」的实现，
       会因块式条目（`- {` / re / reason / `/` 分行）与文件末尾注释段判错位置，YAML 复验随即失败 ——

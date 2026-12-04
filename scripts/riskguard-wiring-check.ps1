@@ -87,6 +87,7 @@ $srcCursorAdapter = Join-Path $repo 'assets\hooks\cursor-riskguard-adapter.ps1'
 $srcCopilotAdapter = Join-Path $repo 'assets\hooks\copilot-riskguard-adapter.ps1'
 $srcGrokAdapter = Join-Path $repo 'assets\hooks\grok-riskguard-adapter.ps1'
 $srcDevinAdapter = Join-Path $repo 'assets\hooks\devin-riskguard-adapter.ps1'
+$srcWorkbuddyWrapper = Join-Path $repo 'assets\hooks\dangerous-commands-workbuddy-wrapper.ps1'
 Write-Check '单源 ps1 存在' (Test-Path $srcPs1) $srcPs1
 Write-Check '单源 agy 适配器存在' (Test-Path $srcPs1Agy) $srcPs1Agy
 Write-Check '单源 opencode 存在' (Test-Path $srcOc) $srcOc
@@ -119,6 +120,10 @@ $ps1Targets = @(
   # 2026-09-21 新增：WorkBuddy（CodeBuddy Code 桌面版）的 hook 落点。此前完全不在巡检内，
   # 每次改单源都要靠人工记忆同步 —— 实测漏过两次（副本落后一版而巡检仍报 OK）。
   @{ dest = (Join-Path $userHome '.workbuddy\hooks\dangerous-commands.ps1');           src = $srcPs1;    label = 'workbuddy hooks' },
+  # 2026-12-04：WorkBuddy 的 hook 命令原来是 POSIX 前缀（`RG_ALLOW_DELETE=1 "<exe>" …`），
+  # cmd.exe 派发下直接失败（'RG_ALLOW_DELETE' is not recognized，exit 1 / 零输出＝放行）。
+  # 现在命令只指向这个包装脚本，开关写在脚本里 —— 三种 shell 都能跑，且开关不再依赖 shell 语法。
+  @{ dest = (Join-Path $userHome '.workbuddy\hooks\dangerous-commands-workbuddy.ps1');  src = $srcWorkbuddyWrapper; label = 'workbuddy wrapper' },
   # 2026-11-08 新增：Cursor（桌面 3.29.9 / cursor-agent 2026.11.05-86047df）。
   # 官方 hook 位置是 ~/.cursor/hooks.json + ~/.cursor/hooks/*；复用同一 ps1 规则引擎，
   # 只是事件名/返回格式由 hooks.json 适配（不新增任何规则）。
@@ -723,6 +728,64 @@ fs.writeFileSync(target, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
     } else {
       Write-Host "  [Fix] cursor hooks.json 恢复失败（node 退出码 $LASTEXITCODE）" -ForegroundColor Red
     }
+  }
+}
+
+# ---- WorkBuddy（2026-12-04）----
+# 问题：settings.json 的 hooks.PreToolUse 命令原来是 POSIX 前缀
+#   `RG_ALLOW_DELETE=1 "C:/…/powershell.exe" -NoProfile … -File "…\dangerous-commands.ps1"`，
+#   cmd.exe 派发时直接失败（实测 `'RG_ALLOW_DELETE' is not recognized`、exit 1、零输出＝放行）。
+# 现在命令必须只指向包装脚本（开关在脚本里），且**不得**再出现 `RG_ALLOW_DELETE=` 前缀。
+$wbSettings = Join-Path $userHome '.workbuddy\settings.json'
+$wbWrapper = Join-Path $userHome '.workbuddy\hooks\dangerous-commands-workbuddy.ps1'
+$wbCfgOk = $false; $wbEntryOk = $false
+if (Test-Path $wbSettings) {
+  try {
+    $wbCfg = Get-Content $wbSettings -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+    $wbCfgOk = $true
+    $wbEntries = @($wbCfg.hooks.PreToolUse | ForEach-Object { $_.hooks } | ForEach-Object { $_ } | Where-Object { $_ -and $_.command })
+    $wbEntry = $wbEntries | Where-Object { ([string]$_.command) -match 'dangerous-commands(-workbuddy)?\.ps1' } | Select-Object -First 1
+    if ($wbEntry) {
+      $wbCmd = [string]$wbEntry.command
+      $wbEntryOk = ($wbCmd -notmatch 'RG_ALLOW_DELETE=') -and ($wbCmd -match 'dangerous-commands-workbuddy\.ps1')
+    }
+  } catch { $wbCfgOk = $false }
+}
+Write-Check 'workbuddy hooks 命令走包装脚本（无 POSIX 环境变量前缀）' ($wbCfgOk -and $wbEntryOk) $wbSettings
+if ($wbCfgOk -and (-not $wbEntryOk) -and $Fix) {
+  Backup-File $wbSettings
+  $wbPs = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
+  $wbWrapperPosix = $wbWrapper.Replace('\', '/')
+  $wbHelper = Join-Path $env:TEMP 'riskguard-workbuddy-hooks.js'
+  @'
+const fs = require('fs');
+const target = process.argv[2];
+const wrapper = process.argv[3];
+const ps = process.argv[4];
+let cfg;
+try { cfg = JSON.parse(fs.readFileSync(target, 'utf8')); } catch (e) { process.exit(3); }
+if (!cfg || typeof cfg !== 'object') process.exit(3);
+if (!cfg.hooks || typeof cfg.hooks !== 'object') process.exit(3);
+if (!Array.isArray(cfg.hooks.PreToolUse)) process.exit(3);
+const command = ps + ' -NoProfile -ExecutionPolicy Bypass -File ' + (/[\s"]/.test(wrapper) ? '"' + wrapper + '"' : wrapper);
+let touched = 0;
+for (const entry of cfg.hooks.PreToolUse) {
+  if (!entry || !Array.isArray(entry.hooks)) continue;
+  for (const h of entry.hooks) {
+    if (h && typeof h.command === 'string' && /dangerous-commands(-workbuddy)?\.ps1/.test(h.command)) {
+      h.command = command; touched++;
+    }
+  }
+}
+if (touched === 0) process.exit(4);
+fs.writeFileSync(target, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+'@ | Set-Content -Path $wbHelper -Encoding UTF8
+  node $wbHelper $wbSettings $wbWrapperPosix $wbPs
+  if ($LASTEXITCODE -eq 0) {
+    Write-Host "  [Fix] workbuddy hooks 命令已改为指向包装脚本（备份到 ~/.risk-guard-backup/）" -ForegroundColor Cyan
+    $issues = @($issues | Where-Object { $_ -ne 'workbuddy hooks 命令走包装脚本（无 POSIX 环境变量前缀）' })
+  } else {
+    Write-Host "  [Fix] workbuddy hooks 改写失败（node 退出码 $LASTEXITCODE）" -ForegroundColor Red
   }
 }
 
