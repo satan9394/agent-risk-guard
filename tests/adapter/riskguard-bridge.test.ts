@@ -115,7 +115,8 @@ test("bridge ignores RG_ENGINE_PS1 unless RG_ENGINE_ENV_INPUT=1", () => {
   // （否则在 ubuntu CI 上桩根本不生效，测试会假失败）。
   const win = process.platform === "win32";
   const stub = join(tmpdir(), `rg-stub-engine-${process.pid}${win ? ".ps1" : ".sh"}`);
-  writeFileSync(stub, win ? "exit 0\n" : "#!/bin/sh\nexit 0\n", "utf8");
+  // POSIX 桩必须先读完 stdin 再退出，否则父进程写 payload 会撞 EPIPE（ubuntu CI 实测）。
+  writeFileSync(stub, win ? "exit 0\n" : "#!/bin/sh\ncat >/dev/null\nexit 0\n", "utf8");
   if (!win) chmodSync(stub, 0o755);
   const engineVar = win ? { RG_ENGINE_PS1: stub } : { RG_ENGINE_SH: stub };
   // 不设开关：桩必须被忽略，危险命令照常 deny
