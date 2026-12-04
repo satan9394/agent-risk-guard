@@ -80,18 +80,20 @@ test("bridge accepts the Pi/omp event shape (toolName/input)", () => {
 // --- 2026-12-03 P0 regression: undecidable engine states must deny ---------
 
 test("bridge fails closed when the rules engine exists but cannot run", () => {
-  // A non-PowerShell file makes `powershell -File <it>` exit non-zero with no
-  // JSON decision — the exact shape that used to be read as "allow".
-  const broken = join(root, "tests", "adapter", "riskguard-bridge.test.ts");
-  const r = run({ tool_name: "Bash", tool_input: { command: "git status --short" } }, { RG_ENGINE_PS1: broken });
+  // 平台分流：桥在 Windows 用 RG_ENGINE_PS1，在 POSIX 用 RG_ENGINE_SH。
+  // 只设 PS1 的写法在 ubuntu CI 上会退回**健康**的 sh 引擎，测出的是"放行"。
+  const broken = process.platform === 'win32'
+    ? join(root, 'tests', 'adapter', 'riskguard-bridge.test.ts')
+    : join(root, 'docs', 'README.md');
+  const env = process.platform === 'win32' ? { RG_ENGINE_PS1: broken } : { RG_ENGINE_SH: broken };
+  const r = run({ tool_name: 'Bash', tool_input: { command: 'git status --short' } }, env);
   assert.equal(r.status, 2, `engine crash should deny; stderr=${r.stderr}`);
 });
 
 test("bridge fails closed when the rules engine script is missing", () => {
-  const r = run(
-    { tool_name: "Bash", tool_input: { command: "git status --short" } },
-    { RG_ENGINE_PS1: join(root, "tasks", ".tmp", "bridge-test", "no-such-engine.ps1") },
-  );
+  const missing = join(root, 'tasks', '.tmp', 'bridge-test', 'no-such-engine');
+  const env = process.platform === 'win32' ? { RG_ENGINE_PS1: `${missing}.ps1` } : { RG_ENGINE_SH: `${missing}.sh` };
+  const r = run({ tool_name: 'Bash', tool_input: { command: 'git status --short' } }, env);
   assert.equal(r.status, 2, `stderr=${r.stderr}`);
 });
 
