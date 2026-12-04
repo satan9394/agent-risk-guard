@@ -31,7 +31,7 @@
   `git status --short` 放行。
 - **踩过的坑**：适配器不要把 payload 变量命名为 `$input`——PowerShell 的自动变量会让宿主先吞掉 stdin，
   每次调用都变成「空输入 → fail-closed deny」。改名 `$toolInputData` 后恢复。
-- 边界：vendor 对崩溃/超时/非法输出是 fail-open；只覆盖 shell（`run_terminal_command`），MCP/写工具未接。
+- 边界：Grok hook 条目设了 `"failClosed": true`，崩溃/超时/非法输出因此走 deny（2026-11-30 起收口，此前是宿主默认的放行）；只覆盖 shell（`run_terminal_command`），MCP/写工具未接。
 - 备注：`git stash push` 不在 reset/clean 规则里，模型可能用它绕过「丢弃改动」的意图（可恢复，但语义上要补语料）。
 
 ## 通用做法（三者一致）

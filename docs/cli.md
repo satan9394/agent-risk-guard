@@ -39,8 +39,11 @@ node bin/riskguard.mjs detect          # 人类可读
 node bin/riskguard.mjs detect --json   # 完整布尔表
 ```
 
-覆盖 Claude Code / Codex / OpenCode / DSH / Hermes / AGY / Cursor / Windsurf / Grok /
-Copilot CLI / Cline / Aider / Goose。
+覆盖 `packages/installer/src/discovery.ts` 里 `AGENT_REGISTRY` 的全部条目 —— 名单以 `node bin/riskguard.mjs detect --json`
+的键集合为准（不在此处复述，免得换一版就过期）。注意两点：① 这项**只回答「装没装」**（`detected` / `not detected`），
+不代表有门禁；只登记机制、没有门禁的端（注册表里 `documentedOnly`）已装同样显示 `detected`，
+要判断有没有门禁请用 `doctor`（那里会明确报 SKIP 并注明 documented-only）。② 人类可读输出里 `dsh` 会出现两行
+（注册表行 `DeepSeek Harness` + 追加的 `DSH` 行，判据更严），要数端请用 `--json`。
 
 ## 2. `status` — Runtime 状态与产品能力等级
 

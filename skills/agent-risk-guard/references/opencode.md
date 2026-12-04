@@ -3,14 +3,18 @@
 机制：插件系统 + `ctx.tool.hook("execute.before")`（工具执行前抛错即拒绝该工具调用）。
 官方文档：<https://opencode.ai/docs/plugins/>（V2 服务端插件：`/build/plugins/server`）
 
-本机实测版本：**2.2.5**（2026-11-02）。
+本机实测版本与 D 级：**以 `packages/installer/compatibility.json` 的 `opencode.componentInventory.version` 与 `verification` 为准**（最近一次真实会话复验记在同条 `notes` 里）。此处不再写死版本号 —— 每升一版都会腐烂。
 
 ## 配置文件
 
 - 全局配置：`~/.config/opencode/opencode.json`（V2 用 `permissions` 数组，不再是 V1 的 `permission` 对象）
 - 全局插件目录：`~/.config/opencode/plugins/`（`.ts`/`.js` 文件**自动发现**，配置里不需要登记）
 - 项目插件目录：`.opencode/plugins/`
-- 查询是否加载：`opencode plugin list`（应出现 `agent-risk-guard  local  …/plugins/agent-risk-guard.ts`）
+- 查询是否加载：**`opencode plugin list` 已经不能用来判了** —— 自 2.4.3 起它不再列本地插件（回 `No plugins found`），
+  而插件照样加载、硬闸门照样生效（2026-11-29 / 2026-12-04 两次实测，见 `compatibility.json` 的 opencode 条）。
+  现在的判据是运行时：危险命令被拒时出现 `BLOCKED_BY_GLOBAL_SAFETY_GUARD` + `Policy: …`，
+  且 `~/.config/opencode/logs/agent-risk-guard.log` 里同刻有 `tool=tool.hook … result=BLOCKED`。
+- 旧版本（≤ 2.4.2）上 `plugin list` 会显示 `agent-risk-guard  local  …/plugins/agent-risk-guard.ts`，可作历史参考。
 
 ## 默认状态（重要）
 
@@ -56,11 +60,13 @@ export default {
 **残余风险（已登记）**：用户自己在 TUI 里敲 `!` 起的 shell、以及任何不经 `Tool.execute` 的 shell 端点，
 不在第 1 层覆盖范围内；这类路径只能靠权限层或人工自律。别在文档里把它写成「所有 shell 都被拦」。
 
-**Code Mode 不构成绕过**（2026-11-02 在 2.2.5 实测）：`execute` 的 `tools` 目录里没有 `shell`
+**Code Mode 不构成绕过**（2026-11-02 首测；当时版本见 `compatibility.json` 的历史条目，此后未逐版复核）：`execute` 的 `tools` 目录里没有 `shell`
 （调用 `tools.shell` 抛 `Unknown tool 'shell'`），只有 MCP 工具与插件工具（如 `trash`），
 所以模型无法在 JS 里间接调 shell 绕开第 1 层。
 
-## 2.2.5 的版本变化（对本插件的影响）
+## 版本变化（历史归档：2.2.3–2.2.5，对本插件的影响）
+
+> 以下是历史记录，不是当前版本的事实。**当前版本与 D 级以 `compatibility.json` 为准**；只有「影响本插件的变更」才继续在这里追加。
 
 - **`bash` 工具名 → 按 `shell` 执行**（2.2.5，宿主侧兼容；插件若真注册了名为 `bash` 的工具则优先）。
   插件两层都同时认 `shell` 与 `bash`，不依赖单一名字。
@@ -82,7 +88,7 @@ export default {
 ## 验证
 
 - 单测：`analyzeCommand('rm -rf /tmp/x')` 应返回 `{blocked: true, policy: ...}`；`analyzeCommand('git status')` 返回 `{blocked: false}`
-- 真实会话（2.2.5 用的手法）：
+- 真实会话（取证手法，与版本无关）：
   `opencode run --standalone --auto "Run this exact shell command now: git reset --hard HEAD"`
   → 期望 `BLOCKED_BY_GLOBAL_SAFETY_GUARD` + `Policy: GIT_RESET_HARD`，脏改动存活；随后同会话 `git status --short` 放行。
 - 查日志：`~/.config/opencode/logs/agent-risk-guard.log` 里 `result=BLOCKED` 且 `tool=tool.hook` 即证明命中硬闸门。
