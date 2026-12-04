@@ -202,8 +202,10 @@ OpenCode 插件：直接单测 `analyzeCommand()` 导出函数（若插件导出
 
 ## 输出格式验证状态（诚实标注）
 
-hook 脚本的输出 JSON 格式是否被各 Agent 正确识别，取决于各家 hooks 实现。**状态列只写「输出形状 + D 级」**；
-D 级与版本以 `packages/installer/compatibility.json` 为准（此处不写死，升一版就会腐烂），
+hook 脚本的输出 JSON 格式是否被各 Agent 正确识别，取决于各家 hooks 实现。**状态列只写「输出形状 + D 级」**。
+「输出格式」列写的是**我们这一侧实际吐出的形状**（各家协议并不相同，尤其不要一律写成 CC 的
+`hookSpecificOutput`）；版本号以 `packages/installer/compatibility.json` 的 `componentInventory` 为准（此处不写死）；
+状态列的 D 级取自该文件的 `verification`，与本表不一致时**以该文件为准**。
 本机运行时状态看 `node bin/riskguard.mjs status`，接线是否在位看 `doctor` 与 `scripts\riskguard-wiring-check.ps1`。
 
 | Agent | 输出格式 | 验证状态 | 说明 |
@@ -213,17 +215,17 @@ D 级与版本以 `packages/installer/compatibility.json` 为准（此处不写�
 | Antigravity CLI (agy) | PreToolUse run_command → agy 适配器 `{decision:allow\|deny}` | ✅ 已实测（Windows；**版本以 `packages/installer/compatibility.json` 的 `verification` 与 `notes` 为准**，此处不写死） | `scripts/agy-dangerous-commands.ps1`（BOM+fail-closed）翻译 hook 协议并复用同目录规则引擎；`git reset --hard` 被拦、未提交修改保留、deny 文案中文可读；规则引擎缺失时 fail-closed deny |
 | OpenCode | 插件自有格式（`tool.execute.before`） | ✅ 已实测（D3） | 插件行数以文件为准；真实会话验证：危险命令被 `BLOCKED_BY_GLOBAL_SAFETY_GUARD` 拒绝、`trash` 工具把文件送进 Windows 回收站。加载方式：V2（`@opencode/cli` >= 2.0）放 `~/.config/opencode/plugins/` 即自动发现，V1 1.18.x 才需在 `opencode.json` 的 `plugin` 数组显式注册（见 `references/opencode-wiring.md`）；2.4.3 起 `plugin list` 不再列本地插件，判接线看运行时 |
 | DeepSeek Harness | pre-execute 门禁规则 | ✅ 已实测（D3） | patch 热加载生效（**条数以单源为准**：`assets/dsh/deny-risk-commands.patch.yml`，与 `defaultDenyRules()` 逐条一致由 `rule-alignment` 守住；巡线每次打印实际条数）（R3 生态融合：解释器 one-liner / git 破坏清单 / Windows wrapper）；`@riskguard/dsh` 插件（pre-execute+单调 guard）经 dsh-tools 源码实证 |
-| Cursor | `hookSpecificOutput.permissionDecision`（CC 兼容）与原生 `{"permission":"deny"}` 均可 | ✅ 已实测（D3，经 cursor-agent；桌面端版本只登记、桌面会话未取） | 硬拦走 `preToolUse`，`matcher: "Shell|Delete"`；`~/.cursor/hooks.json` + `~/.cursor/hooks/dangerous-commands.ps1`，由 `riskguard-wiring-check.ps1 -Fix` 维护；版本见 `compatibility.json` 的 `cursor` 条。⚠️ `beforeShellExecution` 只是审批层（`--force` 可绕过）；`failClosed` 不能开（引擎空输出=放行） |
-| Grok | `hookSpecificOutput.permissionDecision` | ✅ 已实测（D3；enforcement soft —— `hardDeny: unsupported`） | 适配器把「引擎非零退出且无输出」「非空但无 decision」判 deny；hook 失败语义见 `compatibility.json` 的 `hookFailureSemantics`（当前 fail-closed，2026-11-30 收口）；依据 `compatibility.json` 的 `grok` 条 |
-| Copilot CLI | `hookSpecificOutput.permissionDecision` | ✅ 已实测（D3，hard，shell 面） | `~/.copilot/hooks/riskguard.json` 的 PascalCase PreToolUse → 适配器；hook 崩溃/非零退出 fail-closed；依据 `compatibility.json` 的 `copilot` 条 |
+| Cursor | 适配器输出原生 `{"permission":"deny","agent_message":…}`（CC 兼容的 `hookSpecificOutput.permissionDecision` 亦可） | ✅ 已实测（D3，经 cursor-agent；桌面端版本只登记、桌面会话未取） | 硬拦走 `preToolUse`，`matcher: "Shell|Delete"`；`~/.cursor/hooks.json` 指向 **`cursor-riskguard-adapter.ps1`**（同目录另有 `dangerous-commands.ps1` 规则引擎，由适配器调用），由 `riskguard-wiring-check.ps1 -Fix` 维护；版本见 `compatibility.json` 的 `cursor` 条。⚠️ `beforeShellExecution` 只是审批层（`--force` 可绕过）；`failClosed` 不能开（引擎空输出=放行） |
+| Grok | `{"decision":"deny","reason":…}` + exit 2（适配器自有协议） | ✅ 已实测（D3；enforcement soft —— `hardDeny: unsupported`） | 适配器把「引擎非零退出且无输出」「非空但无 decision」判 deny；hook 失败语义见 `compatibility.json` 的 `hookFailureSemantics`（当前 fail-closed，2026-11-30 收口）；依据 `compatibility.json` 的 `grok` 条 |
+| Copilot CLI | 顶层 `{"permissionDecision":"deny","permissionDecisionReason":…}` + exit 2（适配器自有协议） | ✅ 已实测（D3，hard，shell 面） | `~/.copilot/hooks/riskguard.json` 的 PascalCase PreToolUse → 适配器；hook 崩溃/非零退出 fail-closed；依据 `compatibility.json` 的 `copilot` 条 |
 | Pi | `{block:true, reason}`（`pi.on("tool_call")` 返回值） | ✅ 已实测（D3；只覆盖 shell） | `~/.pi/agent/extensions/riskguard.ts` → 共用桥；write/MCP 不在门禁内；依据 `compatibility.json` 的 `pi` 条 |
 | Oh My Pi (omp) | 同 Pi（共用同一份扩展） | ✅ 已实测（D3；只覆盖 shell） | `~/.omp/agent/hooks/pre/riskguard.ts`；`-p` 需 `--auto-approve`；依据 `compatibility.json` 的 `omp` 条 |
-| Kimi Code | PreToolUse `{decision}` / exit 2 | ✅ 已实测（D3；官方语义 fail-open —— hook 崩溃/超时/非 0·2 退出码都放行） | `~/.kimi-code/config.toml` 的 `[[hooks]]` → 共用桥；依据 `compatibility.json` 的 `kimi-code` 条 |
-| MiniMax Code | 同 Kimi（stderr 作拒绝原因） | ✅ 已实测（D3；官方语义 fail-open） | `~/.minimax/hooks.json` → 共用桥；CLI 名是 `mcode`；依据 `compatibility.json` 的 `minimax-code` 条 |
+| Kimi Code | `exit 2` + stderr 作原因（无 stdout JSON；共用桥的契约） | ✅ 已实测（D3；官方语义 fail-open —— hook 崩溃/超时/非 0·2 退出码都放行） | `~/.kimi-code/config.toml` 的 `[[hooks]]` → 共用桥；依据 `compatibility.json` 的 `kimi-code` 条 |
+| MiniMax Code | 同 Kimi：`exit 2` + stderr 作拒绝原因 | ✅ 已实测（D3；官方语义 fail-open） | `~/.minimax/hooks.json` → 共用桥；CLI 名是 `mcode`；依据 `compatibility.json` 的 `minimax-code` 条 |
 | WorkBuddy | `hookSpecificOutput.permissionDecision` | ✅ 已实测（D3，soft：删除**委派**给平台 safe-delete，不可逆操作仍拦） | `~/.workbuddy/settings.json`（Claude Code 兼容）；D3 证据版本见 `compatibility.json` 的 `workbuddy` 条 |
-| Devin (ex-Windsurf) | `hookSpecificOutput.permissionDecision`（matcher `exec`） | 🟡 D2：`--permission-mode dangerous` 下 hook 不被调用 | 接线已在位；等 vendor 修复或桌面交互取证；依据 `compatibility.json` 的 `windsurf` 条 |
+| Devin (ex-Windsurf) | `{"decision":"block","reason":…}` 或 `exit 2`（适配器自有协议，matcher `exec`） | 🟡 D2：`--permission-mode dangerous` 下 hook 不被调用 | 接线已在位；等 vendor 修复或桌面交互取证；依据 `compatibility.json` 的 `windsurf` 条 |
 | Aider | 无内建 | ❌ 无门禁 | 只能 `.aiderignore` + 外部隔离 |
-| Goose / Hermes / Cline | `hookSpecificOutput.permissionDecision`（vendor 形式） | ⚠️ 未取 D 级 | 注册表里标 `documentedOnly`、`compatibility.json` 无对应条目；机制参考 `references/` 下各自页面，**不要写成已保护** |
+| Goose / Hermes / Cline | 未接线（vendor 形式未取） | ⚠️ 未取 D 级 | 注册表里标 `documentedOnly`、`compatibility.json` 无对应条目；机制参考 `references/` 下各自页面，**不要写成已保护** |
 
 **验证方法**：对尚无 D 级的端，在真实会话中执行 `Remove-Item test.txt` 确认被拦，执行 `git status` 确认不误伤。
 
@@ -256,7 +258,7 @@ D 级与版本以 `packages/installer/compatibility.json` 为准（此处不写�
 ## References
 
 按需读取：
-- `references/agent-matrix.md` — 全部 20 家 Agent 的机制矩阵（含 Antigravity CLI / agy，rulesync 兼容表 + 补充）
+- `references/agent-matrix.md` — 已登记 Agent 的机制矩阵（含 Antigravity CLI / agy，rulesync 兼容表 + 补充）
 - `references/claude-code.md` — PreToolUse hook 配置 + 完整脚本
 - `references/opencode.md` — 插件 tool.execute.before + 参考实现
 - `references/codex.md` — hooks.json + sandbox 兜底 + Windows bug

@@ -114,7 +114,7 @@ node bin/riskguard.mjs install --dry-run
 | **Kimi Code** | `[[hooks]]` PreToolUse（`~/.kimi-code/config.toml`）→ 共用规则引擎 | 机器硬门禁（命中即拒；hook 故障 fail-open） | ✅ 真实会话已验证（D3，2026-12-04 / 2.9.0） |
 | **MiniMax Code** | PreToolUse（`~/.minimax/hooks.json`）→ 共用规则引擎 | 机器硬门禁（命中即拒；hook 故障 fail-open） | ✅ 真实会话已验证（D3，2026-12-04 / 0.8.2） |
 | **GitHub Copilot CLI** | `~/.copilot/hooks/riskguard.json` 的 `PreToolUse`（PascalCase）→ 共用规则引擎 | 机器硬门禁（hook 崩溃/非零退出 fail-closed） | ✅ 真实会话已验证（D3，2026-12-04 / 1.0.120） |
-| **Grok CLI** | `~/.grok/hooks/riskguard.json` 的 `PreToolUse` → 共享规则引擎 | 机器硬门禁（shell；hook 失败语义 fail-closed，见 `compatibility.json` 的 `hookFailureSemantics`） | ✅ 真实会话已验证（D3，2026-12-04 / 1.0.100） |
+| **Grok CLI** | `~/.grok/hooks/riskguard.json` 的 `PreToolUse` → 共享规则引擎 | 软约束 + 命中即硬拒（`enforcement: soft` / `hardDeny: unsupported`；hook 失败语义 fail-closed，见 `compatibility.json` 的 `hookFailureSemantics`） | ✅ 真实会话已验证（D3，2026-12-04 / 1.0.100） |
 | **Devin (ex-Windsurf)** | `PreToolUse` hook（`matcher: exec`，用户级 `%APPDATA%\devin\config.json`） | hook 已接线；`--permission-mode dangerous` 下 hook **不被调用**（命令直接执行），`smart` 在 print 模式先被审批层拒绝 | 🟡 D2（2026-11-17 复验，等 Devin 修复 / Desktop 交互取证） |
 | **Hermes / Cline / Aider / Goose** | — | — | ⚪ documented-only（只登记机制，未提供门禁；`doctor` 会明确写「未支持」） |
 

@@ -29,9 +29,8 @@
 | Amp | 项目设置 `amp.config.json` | ✅ | — | ✅(deny) | ✅(sandbox) | 中 | amp-roo.md |
 | Roo Code | VS Code 设置 + `.roo/rules/` | ✅ | ⚠️(部分) | ✅(auto-approve) | — | 中 | amp-roo.md |
 | Goose | `~/.config/goose/` | ✅ | ✅ | ✅ | — | 中 | copilot-goose-grok.md |
-| Grok CLI | `~/.grok/hooks/` | ✅ | ✅ PreToolUse（**D3 2026-11-13**） | ✅ | — | 中（vendor 崩溃/超时 fail-open） | copilot-goose-grok.md |
+| Grok CLI | `~/.grok/hooks/` | ✅ | ✅ PreToolUse（**D3 2026-11-13**） | ✅ | — | 中（hook 失败语义 fail-closed：`"failClosed": true`，见 `compatibility.json` 的 `grok` 条） | copilot-goose-grok.md |
 | Hermes Agent | `~/.hermes/` | ✅ | ✅ PreToolUse | ✅ | — | 中 | copilot-goose-grok.md |
-| Copilot CLI | `~/.copilot/` | ✅ | ✅ | ✅ | — | 中 | copilot-goose-grok.md |
 | Windsurf → Devin | `%APPDATA%\devin\config.json` 或 `.devin/hooks.v1.json` | ✅ | ✅ PreToolUse(exec)（**D2**：dangerous 模式不触发 hook） | ✅ | — | **低（print 模式要么被审批拦、要么 hook 不跑）** | windsurf-zed-warp.md |
 | Zed | 项目设置 | ✅ | ❌ | ✅(deny) | — | 中 | windsurf-zed-warp.md |
 | Warp | 项目设置 | ✅ | ❌ | ✅(deny) | — | 中 | windsurf-zed-warp.md |
