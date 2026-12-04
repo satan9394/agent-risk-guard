@@ -84,6 +84,9 @@
 ## 2026-12-04 事故后的全端审计遗留（并发子代理逐端查得，按危险度）
 
 > 事故复盘：`tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。下面每条都带出处，未修的先登记。
+>
+> **仍在等真机取证的 3 项**（DSH `desktop`、Cursor 的显式 allow + `failClosed`、WorkBuddy 的 hook 失败语义）
+> 照 `tasks/orchestrator/HOST_EVIDENCE_20261204.md` 做，每项 2–5 分钟；结果按文末格式回填到本文。
 
 - [x] **sh 引擎缺「读被解释器执行的脚本」这一层（2026-12-04 补齐）**：判据与 ps1 段 39 同源
       （永久删除 API / `SHFileOperation` 无 `FOF_ALLOWUNDO` / `shutil.rmtree`·`os.remove`·`fs.rmSync`·
