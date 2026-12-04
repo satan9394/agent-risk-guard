@@ -1,10 +1,12 @@
-# Grok Build (xAI) PreToolUse adapter (2026-11-13)
+# Grok Build (xAI) PreToolUse adapter (2026-11-13, fail-closed 2026-11-30)
 #
 # Grok Build reads personal hooks from ~/.grok/hooks/*.json and speaks its own decision
 # protocol (docs.x.ai/build/features/hooks):
 #   deny  -> stdout {"decision":"deny","reason":"..."}  AND exit 2
 #   allow -> exit 0 (stdout ignored)
-#   crash / timeout / malformed output -> fail-OPEN, so this adapter must always answer.
+#   crash / timeout / malformed output -> fail-OPEN by vendor default; the hook entry sets
+#   "failClosed": true so a failed run denies instead. The adapter still answers on every
+#   path, and treats a non-zero engine exit with no decision as a denial.
 # Payload on stdin is camelCase: { hookEventName, sessionId, cwd, workspaceRoot, toolName, toolInput }
 # (snake_case is accepted too, so the same file also works for Claude-shaped payloads.)
 #
@@ -78,14 +80,24 @@ $hostExe = (Get-Process -Id $PID).Path
 $payload = @{ tool_name = 'Bash'; tool_input = @{ command = $cmd } } | ConvertTo-Json -Compress
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 $engineOut = $null
+$engineExit = 0
 try {
     $engineOut = ($payload | & $hostExe -NoProfile -ExecutionPolicy Bypass -File $Engine 2>$null | Out-String).Trim()
+    $engineExit = $LASTEXITCODE
 } catch {
     Deny 'rules engine failed (fail-closed)'
 }
 
 $decision = $null
 $reason = 'blocked by RiskGuard'
+if ([string]::IsNullOrWhiteSpace($engineOut)) {
+    # The engine prints JSON only when it denies; empty output means allow only when the
+    # engine exited 0. A crashed engine (non-zero, no output) must not look like allow.
+    if ($engineExit -ne 0) { Deny "rules engine exited $engineExit with no decision (fail-closed)" }
+    Write-GateLog 'allow' $cmd
+    '{}'
+    exit 0
+}
 try {
     $parsed = $engineOut | ConvertFrom-Json -ErrorAction Stop
     if ($parsed.hookSpecificOutput) {
@@ -95,16 +107,11 @@ try {
         }
     }
 } catch {
-    # The engine prints JSON only when it denies; any unparseable non-empty output is a denial.
-    if ([string]::IsNullOrWhiteSpace($engineOut)) {
-        Write-GateLog 'allow' $cmd
-        '{}'
-        exit 0
-    }
     Deny ('rules engine output not parseable (fail-closed): ' + $engineOut)
 }
 
 if ($decision -eq 'deny') { Deny $reason }
+if ([string]::IsNullOrWhiteSpace($decision)) { Deny 'rules engine returned no decision (fail-closed)' }
 Write-GateLog 'allow' $cmd
 '{}'
 exit 0

@@ -1,0 +1,73 @@
+RiskGuard 生产接线巡检（2026-12-03 22:22:41）
+仓库单源: E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard
+  [OK]  单源 ps1 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\dangerous-commands.ps1
+  [OK]  单源 agy 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\agy-dangerous-commands.ps1
+  [OK]  单源 opencode 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\opencode\agent-risk-guard.ts
+  [OK]  单源 dsh patch 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\dsh\deny-risk-commands.patch.yml
+  [OK]  单源 shared bridge 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\shared\riskguard-bridge.mjs
+  [OK]  单源 pi 扩展存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\pi\riskguard-extension.ts
+  [OK]  单源 sh 引擎存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\scripts\dangerous-commands.sh
+  [OK]  单源 cursor 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\cursor-riskguard-adapter.ps1
+  [OK]  单源 copilot 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\copilot-riskguard-adapter.ps1
+  [OK]  单源 grok 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\grok-riskguard-adapter.ps1
+  [OK]  单源 devin 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\devin-riskguard-adapter.ps1
+
+[ps1 危险命令 hook 与 agy 适配器]
+  [OK]  ps1: claude hooks  C:\Users\REDACTED_USER\.claude\hooks\dangerous-commands.ps1
+  [OK]  ps1: codex hooks  C:\Users\REDACTED_USER\.codex\hooks\dangerous-commands.ps1
+  [OK]  ps1: gemini hooks  C:\Users\REDACTED_USER\.gemini\config\hooks\dangerous-commands.ps1
+  [OK]  ps1: agy adapter  C:\Users\REDACTED_USER\.gemini\config\hooks\agy-dangerous-commands.ps1
+  [OK]  ps1: workbuddy hooks  C:\Users\REDACTED_USER\.workbuddy\hooks\dangerous-commands.ps1
+  [OK]  ps1: cursor hooks  C:\Users\REDACTED_USER\.cursor\hooks\dangerous-commands.ps1
+  [OK]  ps1: cursor adapter  C:\Users\REDACTED_USER\.cursor\hooks\cursor-riskguard-adapter.ps1
+  [OK]  ps1: copilot engine  C:\Users\REDACTED_USER\.copilot\hooks\dangerous-commands.ps1
+  [OK]  ps1: copilot adapter  C:\Users\REDACTED_USER\.copilot\hooks\copilot-riskguard-adapter.ps1
+  [OK]  ps1: grok engine  C:\Users\REDACTED_USER\.grok\hooks\dangerous-commands.ps1
+  [OK]  ps1: grok adapter  C:\Users\REDACTED_USER\.grok\hooks\grok-riskguard-adapter.ps1
+  [OK]  ps1: devin engine  C:\Users\REDACTED_USER\.devin\hooks\dangerous-commands.ps1
+  [OK]  ps1: devin adapter  C:\Users\REDACTED_USER\.devin\hooks\devin-riskguard-adapter.ps1
+
+[opencode 插件]
+  [OK]  opencode 插件 hash 一致  C:\Users\REDACTED_USER\.config\opencode\plugins\agent-risk-guard.ts
+  [OK]  opencode.json 插件注册（V2 目录自动发现）  C:\Users\REDACTED_USER\.config\opencode\plugins\agent-risk-guard.ts
+
+[dsh pre-execute 门禁]
+  [OK]  dsh acp 规则逐条一致（76 条）  C:\Users\REDACTED_USER\.dsh\profiles\acp\cordis.patch.yml
+  [OK]  dsh desktop 规则逐条一致（76 条）  C:\Users\REDACTED_USER\.dsh\profiles\desktop\cordis.patch.yml
+  [OK]  dsh headless 规则逐条一致（76 条）  C:\Users\REDACTED_USER\.dsh\profiles\headless\cordis.patch.yml
+  [OK]  dsh web 规则逐条一致（76 条）  C:\Users\REDACTED_USER\.dsh\profiles\web\cordis.patch.yml
+
+[skill 内镜像 vs assets 生产单源]
+  [OK]  skill 内 ps1 == assets 生产单源  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\scripts\dangerous-commands.ps1
+  [OK]  skill 内 agy 适配器 == assets 生产单源  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\scripts\agy-dangerous-commands.ps1
+  [OK]  skill 内 opencode 插件 == assets 生产单源  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\scripts\opencode\agent-risk-guard.ts
+  [OK]  skill 内 dsh patch == assets 生产单源  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\assets\dsh\deny-risk-commands.patch.yml
+  [OK]  skill 内 opencode 无旧代次副本  destructive-operation-guard.ts 已不存在
+
+[skill 副本]
+  [OK]  skill 旧安装目录（已退役，本项应为空）  C:\Users\REDACTED_USER\.claude\skills\custom\agent-risk-guard-audit
+
+[接线在位]
+  [OK]  claude-code settings.json PreToolUse  C:\Users\REDACTED_USER\.claude\settings.json
+  [OK]  claude-code hook matcher 覆盖 PowerShell  C:\Users\REDACTED_USER\.claude\settings.json
+  [OK]  claude-code hook 命令为正斜杠路径  C:\Users\REDACTED_USER\.claude\settings.json
+  [OK]  cursor hooks.json preToolUse（matcher 含 Shell 与 Delete）  C:\Users\REDACTED_USER\.cursor\hooks.json
+  [OK]  copilot hooks/riskguard.json PreToolUse  C:\Users\REDACTED_USER\.copilot\hooks\riskguard.json
+  [OK]  grok hooks/riskguard.json PreToolUse + failClosed  C:\Users\REDACTED_USER\.grok\hooks\riskguard.json
+  [OK]  devin config.json PreToolUse(exec)  C:\Users\REDACTED_USER\AppData\Roaming\devin\config.json
+  [OK]  codex hooks.json PreToolUse  C:\Users\REDACTED_USER\.codex\hooks.json
+  [OK]  codex config.toml 无内联 hooks 重复注册  C:\Users\REDACTED_USER\.codex\config.toml
+  [OK]  agy hooks.json  C:\Users\REDACTED_USER\.gemini\config\hooks.json
+
+[Pi / omp / Kimi Code / MiniMax Code]
+  [OK]  shared: shared bridge  C:\Users\REDACTED_USER\.risk-guard\riskguard-bridge.mjs
+  [OK]  shared: shared ps1 engine  C:\Users\REDACTED_USER\.risk-guard\dangerous-commands.ps1
+  [OK]  shared: shared sh engine  C:\Users\REDACTED_USER\.risk-guard\dangerous-commands.sh
+  [OK]  extension: pi extension  C:\Users\REDACTED_USER\.pi\agent\extensions\riskguard.ts
+  [OK]  extension: omp extension  C:\Users\REDACTED_USER\.omp\agent\hooks\pre\riskguard.ts
+  [OK]  kimi config.toml PreToolUse hook  C:\Users\REDACTED_USER\.kimi-code\config.toml
+  [OK]  minimax hooks.json PreToolUse hook  C:\Users\REDACTED_USER\.minimax\hooks.json
+
+巡检通过：全部接线在位且哈希一致。
+（日常建议：每周跑一次；或接入计划任务）
+exit=0

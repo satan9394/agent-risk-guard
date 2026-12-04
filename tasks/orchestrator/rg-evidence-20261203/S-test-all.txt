@@ -1,0 +1,438 @@
+=== core/policy-engine ===
+‚Ñ?tests 13
+‚Ñ?suites 0
+‚Ñ?pass 13
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 281.1049
+? core/policy-engine PASS
+
+=== core/normalize ===
+‚Ñ?tests 19
+‚Ñ?suites 0
+‚Ñ?pass 19
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 305.216
+? core/normalize PASS
+
+=== core/path-junction (M7 D3 real) ===
+‚Ñ?tests 1
+‚Ñ?suites 0
+‚Ñ?pass 1
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 380.4267
+? core/path-junction (M7 D3 real) PASS
+
+=== core/classify-fuzz (M7) ===
+‚Ñ?tests 3
+‚Ñ?suites 0
+‚Ñ?pass 3
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 323.5245
+? core/classify-fuzz (M7) PASS
+
+=== core/decision-parity (cross-end gate; slow ~250s) ===
+‚Ñ?tests 2
+‚Ñ?suites 0
+‚Ñ?pass 2
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 500955.6669
+? core/decision-parity (cross-end gate; slow ~250s) PASS
+
+=== core/redact-parity (cross-end redaction gate) ===
+‚Ñ?tests 3
+‚Ñ?suites 0
+‚Ñ?pass 3
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 59892.9803
+? core/redact-parity (cross-end redaction gate) PASS
+
+=== e2e/cli ===
+‚Ñ?tests 7
+‚Ñ?suites 0
+‚Ñ?pass 7
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 213.3852
+? e2e/cli PASS
+
+=== product (merge/manifest/compat/hook schema) ===
+‚Ñ?tests 19
+‚Ñ?suites 0
+‚Ñ?pass 19
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 818.3193
+? product (merge/manifest/compat/hook schema) PASS
+
+=== release-hardening (config-read/runtime-state/alias/merge) ===
+‚Ñ?tests 17
+‚Ñ?suites 0
+‚Ñ?pass 17
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 271.4529
+? release-hardening (config-read/runtime-state/alias/merge) PASS
+
+=== release-hardening lifecycle E2E ===
+‚Ñ?tests 7
+‚Ñ?suites 0
+‚Ñ?pass 7
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 8790.1935
+? release-hardening lifecycle E2E PASS
+
+=== release-hardening opencode V2 lifecycle E2E ===
+‚Ñ?tests 1
+‚Ñ?suites 0
+‚Ñ?pass 1
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 1627.8588
+? release-hardening opencode V2 lifecycle E2E PASS
+
+=== transaction fault-injection (v0.1.2) ===
+‚Ñ?tests 10
+‚Ñ?suites 0
+‚Ñ?pass 10
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 8782.7873
+? transaction fault-injection (v0.1.2) PASS
+
+=== distribution standalone (requires build-release) ===
+‚Ñ?tests 3
+‚Ñ?suites 0
+‚Ñ?pass 3
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 6478.0378
+? distribution standalone (requires build-release) PASS
+
+=== adapters M3 (claude/cursor/grok/windsurf/dsh) ===
+‚Ñ?tests 14
+‚Ñ?suites 0
+‚Ñ?pass 14
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 236.4975
+? adapters M3 (claude/cursor/grok/windsurf/dsh) PASS
+
+=== adapters M4 (opencode) ===
+‚Ñ?tests 4
+‚Ñ?suites 0
+‚Ñ?pass 4
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 223.0393
+? adapters M4 (opencode) PASS
+
+=== adapter audit re-regress (GAN R14) ===
+‚Ñ?tests 9
+‚Ñ?suites 0
+‚Ñ?pass 9
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 213.7843
+? adapter audit re-regress (GAN R14) PASS
+
+=== opencode guard re-regress (GAN R16) ===
+‚Ñ?tests 46
+‚Ñ?suites 0
+‚Ñ?pass 46
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 213.9362
+? opencode guard re-regress (GAN R16) PASS
+
+=== opencode guard V2 entrypoint (id + setup) ===
+‚Ñ?tests 7
+‚Ñ?suites 0
+‚Ñ?pass 7
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 215.7339
+? opencode guard V2 entrypoint (id + setup) PASS
+
+=== trash/windows (D3 real) ===
+‚Ñ?tests 2
+‚Ñ?suites 0
+‚Ñ?pass 2
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 2312.1313
+? trash/windows (D3 real) PASS
+
+=== adversarial corpus (D4) ===
+‚Ñ?tests 5
+‚Ñ?suites 0
+‚Ñ?pass 5
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 227.5139
+? adversarial corpus (D4) PASS
+
+=== rule alignment (single source) ===
+‚Ñ?tests 1
+‚Ñ?suites 0
+‚Ñ?pass 1
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 161.2189
+? rule alignment (single source) PASS
+
+=== dsh rule JS-compat (PCRE-free) ===
+‚Ñ?tests 4
+‚Ñ?suites 0
+‚Ñ?pass 4
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 196.3171
+? dsh rule JS-compat (PCRE-free) PASS
+
+=== installer M6 (discovery/deploy/backup/doctor) ===
+‚Ñ?tests 5
+‚Ñ?suites 0
+‚Ñ?pass 5
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 839.8901
+? installer M6 (discovery/deploy/backup/doctor) PASS
+
+=== installer opencode V1/V2 config mode ===
+‚Ñ?tests 9
+‚Ñ?suites 0
+‚Ñ?pass 9
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 194.4309
+? installer opencode V1/V2 config mode PASS
+
+=== installer discovery --home isolation ===
+‚Ñ?tests 4
+‚Ñ?suites 0
+‚Ñ?pass 4
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 152.1008
+? installer discovery --home isolation PASS
+
+=== installer doctor agent coverage (14 ∂À£¨2026-11-17) ===
+‚Ñ?tests 7
+‚Ñ?suites 0
+‚Ñ?pass 7
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 2876.8754
+? installer doctor agent coverage (14 ∂À£¨2026-11-17) PASS
+
+=== installer audit re-regress (GAN R22) ===
+‚Ñ?tests 5
+‚Ñ?suites 0
+‚Ñ?pass 5
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 156.4631
+? installer audit re-regress (GAN R22) PASS
+
+=== codex M5 (rules-compiler) ===
+‚Ñ?tests 3
+‚Ñ?suites 0
+‚Ñ?pass 3
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 161.6268
+? codex M5 (rules-compiler) PASS
+
+=== dsh plugin M2 (pre-execute + guard) ===
+‚Ñ?tests 6
+‚Ñ?suites 0
+‚Ñ?pass 6
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 247.4828
+? dsh plugin M2 (pre-execute + guard) PASS
+
+=== dsh guard hardening (P2-3) ===
+‚Ñ?tests 3
+‚Ñ?suites 0
+‚Ñ?pass 3
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 188.6093
+? dsh guard hardening (P2-3) PASS
+
+=== acs gateway v0.1 (inbound/outbound/gateway) ===
+‚Ñ?tests 32
+‚Ñ?suites 0
+‚Ñ?pass 32
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 281.4533
+? acs gateway v0.1 (inbound/outbound/gateway) PASS
+
+=== acs golden fixtures (v0.2.0) ===
+‚Ñ?tests 4
+‚Ñ?suites 0
+‚Ñ?pass 4
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 248.0242
+? acs golden fixtures (v0.2.0) PASS
+
+=== acs cli evaluate (v0.2.0) ===
+‚Ñ?tests 10
+‚Ñ?suites 0
+‚Ñ?pass 10
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 291.8883
+? acs cli evaluate (v0.2.0) PASS
+
+=== acs schema conformance v0.1.0 (official JSON Schema, ajv) ===
+‚Ñ?tests 31
+‚Ñ?suites 0
+‚Ñ?pass 31
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 674.5556
+? acs schema conformance v0.1.0 (official JSON Schema, ajv) PASS
+
+=== compatibility v2 (migration + boundaries) ===
+‚Ñ?tests 7
+‚Ñ?suites 0
+‚Ñ?pass 7
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 230.1966
+? compatibility v2 (migration + boundaries) PASS
+
+=== conformance framework (C1-C10) ===
+‚Ñ?tests 7
+‚Ñ?suites 0
+‚Ñ?pass 7
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 229.7191
+? conformance framework (C1-C10) PASS
+
+=== privacy (redaction gate + redactor) ===
+‚Ñ?tests 7
+‚Ñ?suites 0
+‚Ñ?pass 7
+‚Ñ?fail 0
+‚Ñ?cancelled 0
+‚Ñ?skipped 0
+‚Ñ?todo 0
+‚Ñ?duration_ms 835.0391
+? privacy (redaction gate + redactor) PASS
+
+=== privacy/redaction gate (repo-wide) ===
+OK: 430 ‰∏™ÊñáÊú¨Êñá‰ª∂ÔºåÊú™ÂèëÁé∞Êú™ËÑ±ÊïèÁöÑË∫´‰ªΩË∑ØÂæÑÔºàÂΩ¢Áä∂Â±?+ Êú¨Êú∫Ë∫´‰ªΩÂ±ÇÔºâ„Ä?
+PASS privacy/redaction gate
+
+=== ps1 hook suites (powershell, 7 suites) ===
+[powershell/hook-rules-test] 50/50
+[powershell/hook-bypass-regression] 20/20
+[powershell/hook-fp-regression] 12/12
+[powershell/hook-audit-reregress] PASS: 59/59
+[powershell/hook-redact-test] PASS: 119/119
+[powershell/agy-hook-test] PASS: 28/28
+[powershell/hook-stdin-encoding-test] PASS: 6/6
+
+=== ps1 hook suites (pwsh, 7 suites) ===
+[pwsh/hook-rules-test] 50/50
+[pwsh/hook-bypass-regression] 20/20
+[pwsh/hook-fp-regression] 12/12
+[pwsh/hook-audit-reregress] PASS: 59/59
+[pwsh/hook-redact-test] PASS: 119/119
+[pwsh/agy-hook-test] PASS: 28/28
+[pwsh/hook-stdin-encoding-test] PASS: 6/6
+
+=== sh hook suites (Linux/macOS, WSL; 4 suites) ===
+[sh-hook-test.sh] PASS [schema] deny output has no updatedInput PASS: 71/71
+[sh-audit-edge.sh]  === TOTAL: 40 PASS: 40 FAIL: 0 ===
+[sh-audit-bypass.sh] TOTAL: 208  PASS: 208  FAIL: 0 ALL PASS
+[sh-failclosed-test.sh]  ====== TOTAL: 34  PASS: 34  FAIL: 0 ======
+? hook sh PASS
+
+»´≤ø≤‚ ‘Õ®π˝ ?
+exit=0

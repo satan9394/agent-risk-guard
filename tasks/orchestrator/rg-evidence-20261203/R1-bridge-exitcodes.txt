@@ -1,0 +1,35 @@
+# R1 — 共用桥退出码契约（exit 0=allow / 2=deny / 1=bridge failure）
+
+bridge = E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\shared\riskguard-bridge.mjs
+engine = E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\dangerous-commands.ps1
+
+C1 已知危险命令（基线：应 2）
+  exit=2  stderr="⛔ HOOK 已拦截危险命令：git 不可逆操作（clean/reset/checkout/restore）丢弃更改，禁止"
+
+C2 已知安全命令（基线：应 0）
+  exit=0  stderr=""
+
+C3 payload 不是合法 JSON（AGENTS.md 硬约束 2 要求拒绝）
+  exit=1  stderr="RiskGuard: hook payload was not valid JSON; refusing to guess."
+
+C4 规则引擎不存在（引擎失败）
+  exit=0  stderr=""
+
+C5 未知工具名但带 command 字符串（执行器改名/新增）
+  exit=0  stderr=""
+
+C6 空 stdin（无 payload）
+  exit=0  stderr=""
+
+C7 RG_CMD 环境变量劫持：env 危险 + stdin 安全
+  exit=2  stderr="⛔ HOOK 已拦截危险命令：git 不可逆操作（clean/reset/checkout/restore）丢弃更改，禁止"
+
+C8 RG_CMD 环境变量劫持：env 安全 + stdin 危险
+  exit=0  stderr=""
+
+C9 工具名带 shell 语义但字段名不同（command_line）
+  exit=0  stderr=""
+
+C10 payload 是数组而非对象
+  exit=0  stderr=""
+

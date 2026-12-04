@@ -1,0 +1,12 @@
+# S1 草稿：适配器行为（相对 HEAD 的变化）
+
+## cursor：未知工具名但带 command（HEAD 上是 exit 0 放行）
+DENY  | cursor / tool=Run + command | exit=0 | out={"agent_message":"RiskGuard: rules engine returned no decision (fail-closed)","permission":"deny"} | err=
+DENY  | cursor / tool=Shell + command（基线应 deny） | exit=0 | out={"agent_message":"RiskGuard: rules engine returned no decision (fail-closed)","permission":"deny"} | err=
+ALLOW | cursor / tool=Read（无 command，应放行） | exit=0 | out= | err=
+
+## copilot / devin：引擎不可跑 + 无输出（HEAD 上放行）
+DENY  | copilot / broken engine | exit=2 | out={"permissionDecision":"deny","permissionDecisionReason":"RiskGuard: rules engine failed (fail-closed)"} | err=
+DENY  | devin / broken engine | exit=2 | out={"decision":"block","reason":"RiskGuard: rules engine failed (fail-closed)"} | err=
+ALLOW | copilot / healthy engine + safe cmd（基线应放行） | exit=0 | out={} | err=
+ALLOW | devin / healthy engine + safe cmd（基线应放行） | exit=0 | out={} | err=

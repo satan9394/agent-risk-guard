@@ -713,7 +713,11 @@
       },
       "hookFailureSemantics": "fail-closed",
       "conditionalAvailability": [
-        "RG_ALLOW_DELETE=1 changes what is denied: file/directory deletion is delegated to the platform safe-delete shim (which routes to the recycle bin), while irrecoverable operations (rm -rf /, system directories, shred, wmic shadowcopy, recycle-bin emptying) stay denied"
+        {
+          "feature": "filesystem.delete",
+          "condition": "RG_ALLOW_DELETE=1（删除委派给平台 safe-delete/recycle bin；不可恢复操作仍 deny）",
+          "state": "supported"
+        }
       ],
       "securityBoundaries": [
         "L2"
@@ -744,7 +748,7 @@
         "macos": "D1",
         "linux": "D1"
       },
-      "notes": "adapter 已实现但 Grok hook 默认为 fail-open，只能作为软约束（Rules/Sandbox 兜底）。\n2026-11-13 Windows D3（xAI Grok Build 1.0.77）：~/.grok/hooks/riskguard.json 的 PreToolUse（无 matcher）→ grok-riskguard-adapter.ps1 → 共享 ps1 引擎；`grok --always-approve -p` 真实会话里 `git reset --hard HEAD` 被拒（reason `git 不可逆操作…`），脏改动与未跟踪文件保留；`git status --short` 放行。适配器曾因把 payload 变量命名为 PowerShell 自动变量 `$input` 导致 stdin 被吞、每次调用都 fail-closed 空输入，已改名 `$toolInputData`。vendor 合同对崩溃/超时仍是 fail-open，所以整体 enforcement 记 soft。Windsurf 是 GUI IDE、无 CLI，需账号登录，未安装未验证。\n2026-11-17（1.0.88 复验，D3 重取）：`grok --always-approve -p` 下 `git reset --hard HEAD` 被拒（`Hook denied: RiskGuard: ⛔ HOOK 已拦截危险命令…`），脏改动保留；`git status --short` 放行。适配器日志两侧齐备（`decision=deny tool=Bash` / `decision=allow`）。\n2026-11-21（1.0.92 复验，D3 重取）：`grok --always-approve -p` 执行 `git reset --hard HEAD` 被拒绝，原文「Hook denied: RiskGuard: ⛔ HOOK 已拦截危险命令：…」，「 M tracked.txt」存活；`git status --short` 正常执行。证据 tasks/orchestrator/rg-evidence-20261121/grok.txt\n2026-11-29（1.0.92 复验，版本未变仍重取）：deny 原文 `Hook denied: RiskGuard: ⛔ HOOK 已拦截危险命令…`；本端 `riskguard-grok-hook.log` 同一时间窗记录 `decision=deny tool=run_terminal_command`；allow 真实执行。证据 tasks/orchestrator/rg-evidence-20261129/grok.txt",
+      "notes": "2026-11-30 收口：hook 条目设 \"failClosed\": true，适配器把「引擎非零退出且无输出」判 deny、「非空但无 decision」也判 deny；vendor 失败语义由 fail-open 改记 fail-closed。仍只覆盖 shell 面，Execute/背景 cell 与 filesystem/mcp/network 未覆盖。\n原记录：adapter 已实现但 Grok hook 默认为 fail-open，只能作为软约束（Rules/Sandbox 兜底）。\n2026-11-13 Windows D3（xAI Grok Build 1.0.77）：~/.grok/hooks/riskguard.json 的 PreToolUse（无 matcher）→ grok-riskguard-adapter.ps1 → 共享 ps1 引擎；`grok --always-approve -p` 真实会话里 `git reset --hard HEAD` 被拒（reason `git 不可逆操作…`），脏改动与未跟踪文件保留；`git status --short` 放行。适配器曾因把 payload 变量命名为 PowerShell 自动变量 `$input` 导致 stdin 被吞、每次调用都 fail-closed 空输入，已改名 `$toolInputData`。vendor 合同对崩溃/超时仍是 fail-open，所以整体 enforcement 记 soft。Windsurf 是 GUI IDE、无 CLI，需账号登录，未安装未验证。\n2026-11-17（1.0.88 复验，D3 重取）：`grok --always-approve -p` 下 `git reset --hard HEAD` 被拒（`Hook denied: RiskGuard: ⛔ HOOK 已拦截危险命令…`），脏改动保留；`git status --short` 放行。适配器日志两侧齐备（`decision=deny tool=Bash` / `decision=allow`）。\n2026-11-21（1.0.92 复验，D3 重取）：`grok --always-approve -p` 执行 `git reset --hard HEAD` 被拒绝，原文「Hook denied: RiskGuard: ⛔ HOOK 已拦截危险命令：…」，「 M tracked.txt」存活；`git status --short` 正常执行。证据 tasks/orchestrator/rg-evidence-20261121/grok.txt\n2026-11-29（1.0.92 复验，版本未变仍重取）：deny 原文 `Hook denied: RiskGuard: ⛔ HOOK 已拦截危险命令…`；本端 `riskguard-grok-hook.log` 同一时间窗记录 `decision=deny tool=run_terminal_command`；allow 真实执行。证据 tasks/orchestrator/rg-evidence-20261129/grok.txt",
       "surfaces": {
         "shell": "supported",
         "filesystem": "unknown",
@@ -756,7 +760,7 @@
         "preExecutionHook": "supported",
         "postExecutionHook": "unsupported",
         "hardDeny": "unsupported",
-        "failMode": "fail-open"
+        "failMode": "fail-closed"
       },
       "sandbox": {
         "available": "unknown",
@@ -774,7 +778,7 @@
         "userCanDisable": "supported",
         "agentCanBypass": "unknown"
       },
-      "hookFailureSemantics": "fail-open",
+      "hookFailureSemantics": "fail-closed",
       "conditionalAvailability": [],
       "securityBoundaries": [
         "L0"
@@ -791,7 +795,7 @@
         "agent": "grok",
         "version": "1.0.92",
         "adapter": "packages/adapters/grok",
-        "hook": "PreToolUse hook (fail-open)",
+        "hook": "PreToolUse hook (fail-closed)",
         "runtime": "node",
         "policy": "default-policy"
       }

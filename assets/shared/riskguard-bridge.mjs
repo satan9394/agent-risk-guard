@@ -4,8 +4,11 @@
 // skills/agent-risk-guard/scripts/dangerous-commands.sh (POSIX). This file
 // only translates payloads and exit codes; it never embeds a rule.
 //
-// Exit 0 = allow, 2 = deny (reason on stderr), 1 = bridge failure (agents that
-// are fail-open will allow; callers that can fail-closed must treat 1 as deny).
+// Exit 0 = allow, 2 = deny (reason on stderr). There is deliberately no third
+// "failure" code: every consumer of this bridge (Kimi, MiniMax, Pi, omp) either
+// treats non-zero as a block or treats *everything except* 2 as fail-open, so a
+// separate failure code would silently allow whatever it was meant to signal.
+// Undecidable states therefore map to deny — see "UNDECIDABLE => DENY" below.
 
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync } from "node:fs";
@@ -17,6 +20,21 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ENGINE_PS1 = process.env.RG_ENGINE_PS1 || join(HERE, "dangerous-commands.ps1");
 const ENGINE_SH = process.env.RG_ENGINE_SH || join(HERE, "dangerous-commands.sh");
 const LOG = join(tmpdir(), "riskguard-bridge.log");
+
+// Tools whose `command` field is NOT a shell command (they name an action).
+// Anything else that carries a string command is treated as an executor:
+// same judgement as the dsh plugin's `arguments.command` rule (2026-11-12),
+// so a renamed or newly added executor cannot slip past by changing its name.
+const NON_EXECUTOR_TOOLS = new Set([
+  "read", "readfile", "read_file", "write", "writefile", "write_file", "edit", "multiedit",
+  "edit_file", "multiedit_file", "notebookedit", "notebookread", "glob", "grep", "ls", "find",
+  "list", "view", "webfetch", "websearch", "fetch", "search", "todo", "todowrite", "think",
+  "plan", "ask", "task", "agent", "skill", "screenshot", "browser", "memory",
+  "str_replace_editor",
+]);
+
+// Field names that carry a command across the agent payload dialects we have seen.
+const COMMAND_FIELDS = ["command", "cmd", "script", "commandLine", "command_line"];
 
 function log(line) {
   try {
@@ -45,13 +63,21 @@ function readStdin(idleMs = 1500) {
   });
 }
 
+// UNDECIDABLE => DENY. Every "we could not decide" path goes through here.
+function deny(reason) {
+  log(`deny(undecidable) ${reason}`);
+  process.stderr.write(reason.endsWith("\n") ? reason : `${reason}\n`);
+  process.exit(2);
+}
+
 function commandOf(payload) {
-  if (!payload || typeof payload !== "object") return "";
-  const tool = String(payload.tool_name ?? payload.toolName ?? payload.tool ?? "");
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return "";
+  const tool = String(payload.tool_name ?? payload.toolName ?? payload.tool ?? "").trim();
   const input = payload.tool_input ?? payload.input ?? payload.arguments ?? {};
-  const cmd = input && typeof input === "object" ? input.command ?? input.cmd ?? input.script : "";
-  if (typeof cmd !== "string") return "";
-  if (tool && !/bash|shell|terminal|command|exec/i.test(tool)) return "";
+  if (!input || typeof input !== "object") return "";
+  const cmd = COMMAND_FIELDS.map((k) => input[k]).find((v) => typeof v === "string" && v.trim() !== "");
+  if (!cmd) return "";
+  if (tool && NON_EXECUTOR_TOOLS.has(tool.toLowerCase())) return "";
   return cmd;
 }
 
@@ -71,6 +97,10 @@ function runEngine(cmd) {
   if (process.platform === "win32" && !bin) {
     log("no powershell executable found");
     return { error: new Error("powershell not found"), status: null };
+  }
+  if (process.platform !== "win32" && !existsSync(ENGINE_SH)) {
+    log(`engine missing: ${ENGINE_SH}`);
+    return { error: new Error(`engine missing: ${ENGINE_SH}`), status: null };
   }
   // Both engines read the Claude-shaped payload from stdin; spawnSync closes
   // the pipe, so engines that wait for EOF can never hang here.
@@ -94,40 +124,54 @@ function decision(out, status) {
     if (d === "deny") {
       return { deny: true, reason: j?.hookSpecificOutput?.permissionDecisionReason ?? j?.permissionDecisionReason ?? "blocked by RiskGuard" };
     }
-  } catch {}
+  } catch {
+    // A non-empty, unparseable stdout is not an allow: it means the engine did
+    // not produce a judgement we can read.
+    return { deny: true, reason: "RiskGuard: rules engine output was not parseable; refusing to run unguarded" };
+  }
   return { deny: false };
 }
 
-const envCmd = process.env.RG_CMD;
+// RG_CMD exists for harnesses that drive the bridge directly (tests, probes).
+// It must never beat the real payload just because a parent process leaked it:
+// that turns a dirty environment into a wrong decision (2026-12-03 finding).
+const envCmdAllowed = process.env.RG_BRIDGE_ENV_INPUT === "1";
+const envCmd = envCmdAllowed ? process.env.RG_CMD : undefined;
 let payloadText = "";
 let payload = null;
-let cmd = typeof envCmd === "string" ? envCmd : "";
+let cmd = typeof envCmd === "string" && envCmd.trim() !== "" ? envCmd : "";
 
 if (!cmd) {
   payloadText = await readStdin();
-  try {
-    payload = payloadText.trim() ? JSON.parse(payloadText) : null;
-  } catch {
-    log(`payload parse failed len=${payloadText.length} text=${JSON.stringify(payloadText.slice(0, 2000))}`);
-    process.stderr.write("RiskGuard: hook payload was not valid JSON; refusing to guess.\n");
-    process.exit(1);
+  if (payloadText.trim()) {
+    try {
+      payload = JSON.parse(payloadText);
+    } catch {
+      deny("RiskGuard: hook payload was not valid JSON; refusing to run unguarded.");
+    }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      deny("RiskGuard: hook payload is not a JSON object; refusing to run unguarded.");
+    }
   }
   cmd = commandOf(payload);
 }
 
 if (!cmd) {
-  log(`no command tool=${payload?.tool_name ?? payload?.toolName ?? "?"}`);
+  const tool = payload?.tool_name ?? payload?.toolName ?? "?";
+  log(`allow(no-command) tool=${tool}`);
   process.exit(0);
 }
 
 const out = runEngine(cmd);
 if (out.error || out.status === null) {
-  log(`engine failed cmd=${JSON.stringify(cmd)} err=${out.error?.message ?? "no exit status"} stderr=${JSON.stringify((out.stderr ?? "").slice(0, 500))}`);
-  process.stderr.write(`RiskGuard: rules engine failed (${out.error?.message ?? "no exit status"}).\n`);
-  process.exit(1);
+  deny(`RiskGuard: rules engine failed (${out.error?.message ?? "no exit status"}); refusing to run unguarded.`);
+}
+if (out.status !== 0 && out.status !== 2) {
+  deny(`RiskGuard: rules engine exited ${out.status} without a decision; refusing to run unguarded.`);
 }
 const verdict = decision(out, out.status);
 if (verdict.deny) {
+  log(`deny(reason=${JSON.stringify(verdict.reason.slice(0, 200))})`);
   process.stderr.write(verdict.reason + "\n");
   process.exit(2);
 }

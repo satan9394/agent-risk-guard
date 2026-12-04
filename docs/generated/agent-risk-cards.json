@@ -1,0 +1,497 @@
+{
+  "schemaVersion": "1.0",
+  "productVersion": "0.3.2",
+  "generatedFrom": "packages/installer/compatibility.json",
+  "scoring": {
+    "note": "分数越低越好；由 enforcement、fail mode、Windows D 等级与 unknown 面数量推导，不是运行时探测。",
+    "enforcement": {
+      "hard": 0,
+      "soft": 2,
+      "mixed": 2,
+      "none": 3
+    },
+    "failMode": {
+      "fail-closed": 0,
+      "warning-and-continue": 1,
+      "unknown": 1,
+      "fail-open": 2
+    },
+    "verification": {
+      "D4": 0,
+      "D3": 0,
+      "D2": 1,
+      "D1": 2,
+      "D0": 3
+    },
+    "unknownSurfacePenaltyPerTwo": 1,
+    "gradeBands": {
+      "A": "0-1",
+      "B": "2-3",
+      "C": "4-6",
+      "D": "7-10"
+    }
+  },
+  "cards": [
+    {
+      "agent": "claude-code",
+      "display": "Claude Code",
+      "integration": "PreToolUse hook",
+      "enforcement": "hard",
+      "failMode": "fail-closed",
+      "verification": {
+        "windows": "D3",
+        "macos": "D1",
+        "linux": "D1"
+      },
+      "riskScore": 1,
+      "grade": "A",
+      "coveredSurfaces": [
+        "shell",
+        "filesystem",
+        "git"
+      ],
+      "unknownSurfaces": [
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限"
+      ],
+      "nextActions": [
+        "为 mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "opencode",
+      "display": "OpenCode",
+      "integration": "tool.before / tool.execute.before plugin",
+      "enforcement": "hard",
+      "failMode": "fail-closed",
+      "verification": {
+        "windows": "D3",
+        "macos": "D1",
+        "linux": "D1"
+      },
+      "riskScore": 1,
+      "grade": "A",
+      "coveredSurfaces": [
+        "shell",
+        "filesystem",
+        "git"
+      ],
+      "unknownSurfaces": [
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限"
+      ],
+      "nextActions": [
+        "为 mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "codex",
+      "display": "Codex CLI",
+      "integration": "PreToolUse hook (hooks.json) + AGENTS.md rules",
+      "enforcement": "hard",
+      "failMode": "fail-closed",
+      "verification": {
+        "windows": "D3",
+        "macos": "D1",
+        "linux": "D1"
+      },
+      "riskScore": 1,
+      "grade": "A",
+      "coveredSurfaces": [
+        "shell",
+        "filesystem",
+        "git"
+      ],
+      "unknownSurfaces": [
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限",
+        "Agent 能否绕过该门禁未验证（agentCanBypass=unknown）"
+      ],
+      "nextActions": [
+        "为 mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "dsh",
+      "display": "DeepSeek Harness",
+      "integration": "pre-execute / guard",
+      "enforcement": "hard",
+      "failMode": "fail-closed",
+      "verification": {
+        "windows": "D3",
+        "macos": "D1",
+        "linux": "D1"
+      },
+      "riskScore": 1,
+      "grade": "A",
+      "coveredSurfaces": [
+        "shell",
+        "filesystem",
+        "git"
+      ],
+      "unknownSurfaces": [
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限"
+      ],
+      "nextActions": [
+        "为 mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "cursor",
+      "display": "Cursor",
+      "integration": "preToolUse hook",
+      "enforcement": "hard",
+      "failMode": "fail-open",
+      "verification": {
+        "windows": "D3",
+        "macos": "D1",
+        "linux": "D1"
+      },
+      "riskScore": 3,
+      "grade": "B",
+      "coveredSurfaces": [
+        "shell",
+        "filesystem"
+      ],
+      "unknownSurfaces": [
+        "git",
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "hook 崩溃、超时或输出无法解析时命令会继续执行（fail-open），不能当作唯一防线",
+        "git、mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限",
+        "Agent 能否绕过该门禁未验证（agentCanBypass=unknown）"
+      ],
+      "nextActions": [
+        "在 hook 外再叠一层：Agent 自带 deny 规则、OS sandbox 或只读挂载",
+        "为 git、mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "windsurf",
+      "display": "Devin (ex-Windsurf)",
+      "integration": "PreToolUse hook (matcher exec)",
+      "enforcement": "soft",
+      "failMode": "fail-open",
+      "verification": {
+        "windows": "D2",
+        "macos": "D1",
+        "linux": "D1"
+      },
+      "riskScore": 7,
+      "grade": "D",
+      "coveredSurfaces": [
+        "shell"
+      ],
+      "unknownSurfaces": [
+        "filesystem",
+        "git",
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "hook 崩溃、超时或输出无法解析时命令会继续执行（fail-open），不能当作唯一防线",
+        "只覆盖部分工具或入口（soft），未覆盖的工具仍需 OS sandbox 或 Agent 自身权限",
+        "Windows 只有自动化测试证据（D2），缺真实会话 deny+allow",
+        "filesystem、git、mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限",
+        "Agent 能否绕过该门禁未验证（agentCanBypass=unknown）"
+      ],
+      "nextActions": [
+        "补一条真实会话：一条危险命令被拒 + 一条安全命令放行，升到 D3",
+        "在 hook 外再叠一层：Agent 自带 deny 规则、OS sandbox 或只读挂载",
+        "确认未覆盖的工具面，必要时改用该 Agent 的更强入口或外部隔离",
+        "为 filesystem、git、mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "copilot",
+      "display": "GitHub Copilot CLI",
+      "integration": "preToolUse hook + policy.d machine policy",
+      "enforcement": "hard",
+      "failMode": "fail-closed",
+      "verification": {
+        "windows": "D3",
+        "macos": "D2",
+        "linux": "D2"
+      },
+      "riskScore": 2,
+      "grade": "B",
+      "coveredSurfaces": [
+        "shell"
+      ],
+      "unknownSurfaces": [
+        "filesystem",
+        "git",
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "filesystem、git、mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限",
+        "Agent 能否绕过该门禁未验证（agentCanBypass=unknown）"
+      ],
+      "nextActions": [
+        "为 filesystem、git、mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "agy",
+      "display": "Antigravity CLI (agy)",
+      "integration": "PreToolUse hook (hooks.json)",
+      "enforcement": "hard",
+      "failMode": "fail-closed",
+      "verification": {
+        "windows": "D3",
+        "macos": "D1",
+        "linux": "D1"
+      },
+      "riskScore": 2,
+      "grade": "B",
+      "coveredSurfaces": [
+        "shell"
+      ],
+      "unknownSurfaces": [
+        "filesystem",
+        "git",
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "filesystem、git、mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限",
+        "Agent 能否绕过该门禁未验证（agentCanBypass=unknown）"
+      ],
+      "nextActions": [
+        "为 filesystem、git、mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "workbuddy",
+      "display": "WorkBuddy (CodeBuddy Code desktop)",
+      "integration": "PreToolUse hook (settings.json, Claude Code compatible)",
+      "enforcement": "soft",
+      "failMode": "fail-closed",
+      "verification": {
+        "windows": "D3",
+        "macos": "D0",
+        "linux": "D0"
+      },
+      "riskScore": 4,
+      "grade": "C",
+      "coveredSurfaces": [
+        "shell"
+      ],
+      "unknownSurfaces": [
+        "filesystem",
+        "git",
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "只覆盖部分工具或入口（soft），未覆盖的工具仍需 OS sandbox 或 Agent 自身权限",
+        "filesystem、git、mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限",
+        "Agent 能否绕过该门禁未验证（agentCanBypass=unknown）"
+      ],
+      "nextActions": [
+        "确认未覆盖的工具面，必要时改用该 Agent 的更强入口或外部隔离",
+        "为 filesystem、git、mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "grok",
+      "display": "Grok CLI",
+      "integration": "PreToolUse hook",
+      "enforcement": "soft",
+      "failMode": "fail-closed",
+      "verification": {
+        "windows": "D3",
+        "macos": "D1",
+        "linux": "D1"
+      },
+      "riskScore": 4,
+      "grade": "C",
+      "coveredSurfaces": [
+        "shell"
+      ],
+      "unknownSurfaces": [
+        "filesystem",
+        "git",
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "只覆盖部分工具或入口（soft），未覆盖的工具仍需 OS sandbox 或 Agent 自身权限",
+        "filesystem、git、mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限",
+        "Agent 能否绕过该门禁未验证（agentCanBypass=unknown）"
+      ],
+      "nextActions": [
+        "确认未覆盖的工具面，必要时改用该 Agent 的更强入口或外部隔离",
+        "为 filesystem、git、mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "pi",
+      "display": "Pi",
+      "integration": "tool_call extension (~/.pi/agent/extensions)",
+      "enforcement": "hard",
+      "failMode": "fail-closed",
+      "verification": {
+        "windows": "D3",
+        "macos": "D1",
+        "linux": "D1"
+      },
+      "riskScore": 2,
+      "grade": "B",
+      "coveredSurfaces": [
+        "shell"
+      ],
+      "unknownSurfaces": [
+        "filesystem",
+        "git",
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "filesystem、git、mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限",
+        "Agent 能否绕过该门禁未验证（agentCanBypass=unknown）"
+      ],
+      "nextActions": [
+        "为 filesystem、git、mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "omp",
+      "display": "Oh My Pi (omp)",
+      "integration": "tool_call extension (~/.omp/agent/hooks/pre)",
+      "enforcement": "hard",
+      "failMode": "fail-closed",
+      "verification": {
+        "windows": "D3",
+        "macos": "D1",
+        "linux": "D1"
+      },
+      "riskScore": 2,
+      "grade": "B",
+      "coveredSurfaces": [
+        "shell"
+      ],
+      "unknownSurfaces": [
+        "filesystem",
+        "git",
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "filesystem、git、mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限",
+        "Agent 能否绕过该门禁未验证（agentCanBypass=unknown）"
+      ],
+      "nextActions": [
+        "为 filesystem、git、mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "kimi-code",
+      "display": "Kimi Code",
+      "integration": "PreToolUse hook ([[hooks]] in config.toml)",
+      "enforcement": "hard",
+      "failMode": "fail-open",
+      "verification": {
+        "windows": "D3",
+        "macos": "D1",
+        "linux": "D1"
+      },
+      "riskScore": 4,
+      "grade": "C",
+      "coveredSurfaces": [
+        "shell"
+      ],
+      "unknownSurfaces": [
+        "filesystem",
+        "git",
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "hook 崩溃、超时或输出无法解析时命令会继续执行（fail-open），不能当作唯一防线",
+        "filesystem、git、mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限",
+        "Agent 能否绕过该门禁未验证（agentCanBypass=unknown）"
+      ],
+      "nextActions": [
+        "在 hook 外再叠一层：Agent 自带 deny 规则、OS sandbox 或只读挂载",
+        "为 filesystem、git、mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    },
+    {
+      "agent": "minimax-code",
+      "display": "MiniMax Code",
+      "integration": "PreToolUse hook (~/.minimax/hooks.json)",
+      "enforcement": "hard",
+      "failMode": "fail-open",
+      "verification": {
+        "windows": "D3",
+        "macos": "D1",
+        "linux": "D1"
+      },
+      "riskScore": 4,
+      "grade": "C",
+      "coveredSurfaces": [
+        "shell"
+      ],
+      "unknownSurfaces": [
+        "filesystem",
+        "git",
+        "mcp",
+        "network"
+      ],
+      "unsupportedSurfaces": [],
+      "residualRisks": [
+        "hook 崩溃、超时或输出无法解析时命令会继续执行（fail-open），不能当作唯一防线",
+        "filesystem、git、mcp、network 面无证据（unknown ≠ 不支持）",
+        "用户可关闭该门禁；关闭后只剩 Agent 自身权限",
+        "Agent 能否绕过该门禁未验证（agentCanBypass=unknown）"
+      ],
+      "nextActions": [
+        "在 hook 外再叠一层：Agent 自带 deny 规则、OS sandbox 或只读挂载",
+        "为 filesystem、git、mcp、network 面补 capability 证据，或明确标为 not-applicable"
+      ]
+    }
+  ]
+}

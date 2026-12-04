@@ -5,18 +5,23 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 // The bridge is the only new code path between an agent hook and the shared
-// rules engine. These tests pin its translation contract: deny -> exit 2,
-// allow -> exit 0, non-shell tools ignored, malformed payload -> exit 1
-// (callers that can fail closed treat 1 as deny).
+// rules engine. These tests pin its translation contract:
+//   deny -> exit 2 (reason on stderr), allow -> exit 0,
+//   *undecidable* (bad payload, engine crash, engine missing, timeout,
+//   unreadable engine output) -> exit 2 as well.
+// There is no separate "bridge failure" code on purpose: every consumer is
+// either fail-open on non-2 codes (Kimi / MiniMax) or blocks on non-zero
+// (Pi / omp), so a third code would mean "silently allow" for half of them.
+// 2026-12-03: this contract replaced the old "exit 1 on failure" wording.
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const bridge = join(root, "assets", "shared", "riskguard-bridge.mjs");
 const enginePs1 = join(root, "assets", "hooks", "dangerous-commands.ps1");
 const engineSh = join(root, "skills", "agent-risk-guard", "scripts", "dangerous-commands.sh");
 
-function run(payload: unknown) {
+function run(payload: unknown, extraEnv: Record<string, string> = {}) {
   return spawnSync(process.execPath, [bridge], {
     input: typeof payload === "string" ? payload : JSON.stringify(payload),
-    env: { ...process.env, RG_ENGINE_PS1: enginePs1, RG_ENGINE_SH: engineSh },
+    env: { ...process.env, RG_ENGINE_PS1: enginePs1, RG_ENGINE_SH: engineSh, ...extraEnv },
     encoding: "utf8",
     timeout: 30000,
     windowsHide: true,
@@ -57,10 +62,59 @@ test("bridge ignores tools that are not shell commands", () => {
 
 test("bridge fails closed on a malformed payload", () => {
   const r = run("{not-json");
-  assert.equal(r.status, 1);
+  assert.equal(r.status, 2, `stderr=${r.stderr}`);
+});
+
+test("bridge fails closed when the payload is not a JSON object", () => {
+  for (const raw of ["[]", "42", '"x"', "null"]) {
+    const r = run(raw);
+    assert.equal(r.status, 2, `payload=${raw} stderr=${r.stderr}`);
+  }
 });
 
 test("bridge accepts the Pi/omp event shape (toolName/input)", () => {
   const r = run({ toolName: "bash", input: { command: "git reset --hard HEAD" } });
   assert.equal(r.status, 2, `stderr=${r.stderr}`);
+});
+
+// --- 2026-12-03 P0 regression: undecidable engine states must deny ---------
+
+test("bridge fails closed when the rules engine exists but cannot run", () => {
+  // 平台分流：桥在 Windows 用 RG_ENGINE_PS1，在 POSIX 用 RG_ENGINE_SH。
+  // 只设 PS1 的写法在 ubuntu CI 上会退回**健康**的 sh 引擎，测出的是"放行"。
+  const broken = process.platform === 'win32'
+    ? join(root, 'tests', 'adapter', 'riskguard-bridge.test.ts')
+    : join(root, 'docs', 'README.md');
+  const env = process.platform === 'win32' ? { RG_ENGINE_PS1: broken } : { RG_ENGINE_SH: broken };
+  const r = run({ tool_name: 'Bash', tool_input: { command: 'git status --short' } }, env);
+  assert.equal(r.status, 2, `engine crash should deny; stderr=${r.stderr}`);
+});
+
+test("bridge fails closed when the rules engine script is missing", () => {
+  const missing = join(root, 'tasks', '.tmp', 'bridge-test', 'no-such-engine');
+  const env = process.platform === 'win32' ? { RG_ENGINE_PS1: `${missing}.ps1` } : { RG_ENGINE_SH: `${missing}.sh` };
+  const r = run({ tool_name: 'Bash', tool_input: { command: 'git status --short' } }, env);
+  assert.equal(r.status, 2, `stderr=${r.stderr}`);
+});
+
+test("bridge treats an unknown tool that carries a command as an executor", () => {
+  const r = run({ tool_name: "Run", tool_input: { command: "git reset --hard HEAD" } });
+  assert.equal(r.status, 2, `stderr=${r.stderr}`);
+});
+
+test("bridge reads command_line as well as command", () => {
+  const r = run({ tool_name: "Bash", tool_input: { command_line: "git reset --hard HEAD" } });
+  assert.equal(r.status, 2, `stderr=${r.stderr}`);
+});
+
+test("bridge ignores RG_CMD unless RG_BRIDGE_ENV_INPUT=1", () => {
+  const safe = run({ tool_name: "Bash", tool_input: { command: "git status --short" } }, { RG_CMD: "git reset --hard HEAD" });
+  assert.equal(safe.status, 0, `leaked RG_CMD must not decide; stderr=${safe.stderr}`);
+  const dangerous = run({ tool_name: "Bash", tool_input: { command: "git reset --hard HEAD" } }, { RG_CMD: "git status --short" });
+  assert.equal(dangerous.status, 2, `stdin must win; stderr=${dangerous.stderr}`);
+  const optedIn = run({ tool_name: "Bash", tool_input: { command: "git status --short" } }, {
+    RG_CMD: "git reset --hard HEAD",
+    RG_BRIDGE_ENV_INPUT: "1",
+  });
+  assert.equal(optedIn.status, 2, `opt-in must restore the old behaviour; stderr=${optedIn.stderr}`);
 });

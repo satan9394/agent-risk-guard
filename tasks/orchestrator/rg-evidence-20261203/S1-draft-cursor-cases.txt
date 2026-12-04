@@ -1,0 +1,12 @@
+# S1 草稿 — cursor 三项对照（powershell.exe 5.1，文件重定向 stdin）
+
+## 1 引擎 exit 1 且无输出（HEAD 上 = 放行；草稿 = deny）
+{"agent_message":"RiskGuard: rules engine exited 1 with no decision (fail-closed)","permission":"deny"}
+exit=0
+
+## 2 健康引擎 + 安全命令（应放行）
+exit=0
+
+## 3 健康引擎 + 未知工具 Run + 危险命令（HEAD 上 = exit 0 放行）
+{"agent_message":"RiskGuard: ⛔ HOOK 已拦截危险命令：git 不可逆操作（clean/reset/checkout/restore）丢弃更改，禁止","permission":"deny"}
+exit=0

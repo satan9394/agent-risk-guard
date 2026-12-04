@@ -1,0 +1,113 @@
+diff --git a/skills/agent-risk-guard/SKILL.md b/skills/agent-risk-guard/SKILL.md
+index 72aedaa..0adb8af 100644
+--- a/skills/agent-risk-guard/SKILL.md
++++ b/skills/agent-risk-guard/SKILL.md
+@@ -37,21 +37,27 @@ metadata:
+ 用 pwsh 扫描所有已知 Agent 配置目录，输出安装状态：
+ 
+ ```powershell
++# 与 packages/installer/src/discovery.ts 的 AGENT_REGISTRY 一一对应（2026-12-03 对齐）。
++# 改这里必须同步改注册表，反之亦然；仓库内权威读数是 `node bin/riskguard.mjs doctor`。
+ $agents = @{
+-    "claude" = @{ Name="Claude Code"; Dir="$env:USERPROFILE\.claude" }
+-    "codex" = @{ Name="Codex CLI"; Dir="$env:USERPROFILE\.codex" }
+-    "opencode" = @{ Name="OpenCode"; Dir="$env:USERPROFILE\.config\opencode" }
+-    "dsh" = @{ Name="DeepSeek Harness"; Dir="$env:USERPROFILE\.dsh" }
+-    "cursor" = @{ Name="Cursor"; Dir="$env:USERPROFILE\.cursor" }
+-    "goose" = @{ Name="Goose"; Dir="$env:USERPROFILE\.config\goose" }
+-    "grok" = @{ Name="Grok CLI"; Dir="$env:USERPROFILE\.grok" }
+-    "hermes" = @{ Name="Hermes Agent"; Dir="$env:USERPROFILE\.hermes" }
+-    "copilot" = @{ Name="Copilot CLI"; Dir="$env:USERPROFILE\.copilot" }
+-    "cline" = @{ Name="Cline"; Dir="VS Code 设置" }
+-    "qwen" = @{ Name="Qwen Code"; Dir="$env:USERPROFILE\.config\qwen-code" }
+-    "windsurf" = @{ Name="Windsurf"; Dir="$env:USERPROFILE\.windsurf" }
+-    "pi" = @{ Name="Pi"; Dir="$env:USERPROFILE\.pi" }
+-    "aider" = @{ Name="Aider"; Dir="$env:USERPROFILE\.aider.conf.yml" }
++    "claude-code"  = @{ Name="Claude Code";           Dir="$env:USERPROFILE\.claude" }
++    "codex"        = @{ Name="Codex CLI";             Dir="$env:USERPROFILE\.codex" }
++    "opencode"     = @{ Name="OpenCode";              Dir="$env:USERPROFILE\.config\opencode" }
++    "cursor"       = @{ Name="Cursor";                Dir="$env:USERPROFILE\.cursor" }
++    "windsurf"     = @{ Name="Devin (ex-Windsurf)";   Dir="$env:USERPROFILE\.devin" }
++    "grok"         = @{ Name="Grok CLI";              Dir="$env:USERPROFILE\.grok" }
++    "copilot"      = @{ Name="Copilot CLI";           Dir="$env:USERPROFILE\.copilot" }
++    "agy"          = @{ Name="Antigravity CLI (agy)"; Dir="$env:USERPROFILE\.gemini\config\hooks.json" }
++    "dsh"          = @{ Name="DeepSeek Harness";      Dir="$env:USERPROFILE\.dsh" }
++    "pi"           = @{ Name="Pi";                    Dir="$env:USERPROFILE\.pi" }
++    "omp"          = @{ Name="Oh My Pi (omp)";        Dir="$env:USERPROFILE\.omp" }
++    "kimi-code"    = @{ Name="Kimi Code";             Dir="$env:USERPROFILE\.kimi-code" }
++    "minimax-code" = @{ Name="MiniMax Code";          Dir="$env:USERPROFILE\.minimax" }
++    "workbuddy"    = @{ Name="WorkBuddy";             Dir="$env:USERPROFILE\.workbuddy\settings.json" }
++    "hermes"       = @{ Name="Hermes";                Dir="$env:USERPROFILE\.hermes" }
++    "aider"        = @{ Name="Aider";                 Dir="$env:USERPROFILE\.aider.conf.yml" }
++    "goose"        = @{ Name="Goose";                 Dir="$env:USERPROFILE\.config\goose" }
++    "cline"        = @{ Name="Cline（VS Code 扩展）";  Dir="$env:APPDATA\Code\User" }
+ }
+ # 检测逻辑：Test-Path 检查目录是否存在
+ ```
+@@ -73,9 +79,12 @@ $agents = @{
+ | P0 | Claude Code / Codex | `scripts/dangerous-commands.ps1` | 复制到 hooks/ + 合并 settings.json |
+ | P0 | OpenCode | `scripts/opencode/agent-risk-guard.ts` | 复制到 `plugins/`（V2 `@opencode/cli` >= 2.0 由该目录**自动发现**，无需改配置；V1 1.18.x 还需在 `opencode.json` 的 `plugin` 数组**显式注册** —— R17 实测：仅放 plugins/ 不生效。见 `references/opencode-wiring.md`） |
+ | P0 | DSH | `assets/dsh/deny-risk-commands.patch.yml` | 合并到 cordis.patch.yml |
+-| P1 | Cursor / Goose / Grok / Hermes / Copilot | `scripts/dangerous-commands-universal.ps1` | 复制到 hooks/ + 注册 hooks.json |
++| P1 | Cursor | `assets/hooks/cursor-riskguard-adapter.ps1` | 注册 `~/.cursor/hooks.json` 的 `preToolUse`（matcher `Shell\|Delete`），适配器调同一份规则引擎 |
++| P1 | Copilot CLI / Grok / Devin(ex-Windsurf) | `assets/hooks/{copilot,grok,devin}-riskguard-adapter.ps1` | 各自 hooks 配置注册 PreToolUse；**不要**再用 `dangerous-commands-universal.ps1`（旧代次，2026-11-29 才修掉 fail-open） |
++| P1 | agy | `scripts/agy-dangerous-commands.ps1` | `~/.gemini/config/hooks.json` 的 PreToolUse；适配器按优先级探测规则引擎 |
++| P1 | Kimi Code / MiniMax Code / Pi / omp | `assets/shared/riskguard-bridge.mjs` + 各端挂点 | 四处共用**一个**桥 + **同一份**规则引擎：Kimi 用 `~/.kimi-code/config.toml` 的 `[[hooks]]`、MiniMax 用 `~/.minimax/hooks.json`、Pi/omp 用 `assets/pi/riskguard-extension.ts`。桥只翻译载荷与退出码，不写规则 |
+ | P2 | Cline / Qwen | 无脚本，出配置指南 | 告知用户手动配置步骤 |
+-| P3 | Windsurf / Aider / Pi | 无脚本，出隔离建议 | 告知用户外部包装方案 |
++| P3 | Aider | 无内建 | 只给隔离建议（`.aiderignore` + 外部包装） |
+ 
+ ### Step 4：验证
+ 
+@@ -101,7 +110,7 @@ Write-Output 'probe git status'        # 应放行
+ $paths = @("$env:USERPROFILE\.claude", "$env:USERPROFILE\.codex", "$env:USERPROFILE\.config\opencode",
+            "$env:USERPROFILE\.aider*",
+            "$env:USERPROFILE\.copilot", "$env:USERPROFILE\.hermes", "$env:USERPROFILE\.config\goose",
+-           "$env:USERPROFILE\.pi", "$env:USERPROFILE\.windsurf", "$env:USERPROFILE\.codeium",
++           "$env:USERPROFILE\.pi", "$env:USERPROFILE\.omp", "$env:USERPROFILE\.devin", "$env:USERPROFILE\.codeium",
+            "$env:USERPROFILE\.dsh", "$env:APPDATA\Code\User", "$env:APPDATA\Claude")
+ foreach ($p in $paths) { if (Test-Path $p) { Write-Output ("已安装: " + $p) } }
+ ```
+@@ -167,14 +176,20 @@ OpenCode 插件：直接单测 `analyzeCommand()` 导出函数（若插件导出
+ | Codex | hooks + sandbox | `~/.codex/hooks.json` + `~/.codex/config.toml` |
+ | DeepSeek Harness | pre-execute 插件 | `~/.dsh/profiles/*/cordis.patch.yml` |
+ | Antigravity CLI (agy) | PreToolUse hook + run_command | `~/.gemini/config/hooks.json`/`hooks/` |
++| Cursor | preToolUse hook（适配器） | `~/.cursor/hooks.json` |
++| Devin (ex-Windsurf) | PreToolUse hook（matcher `exec`，适配器） | `~/.devin/hooks.v1.json` + `%APPDATA%\devin\config.json` |
++| Copilot CLI / Grok | preToolUse hook（各适配器） | `~/.copilot/hooks/riskguard.json` / `~/.grok/hooks/riskguard.json` |
++| Kimi Code | `[[hooks]]` PreToolUse → 共用桥 | `~/.kimi-code/config.toml` |
++| MiniMax Code | PreToolUse → 共用桥 | `~/.minimax/hooks.json` |
++| Pi / omp | tool_call 扩展 → 共用桥 | `~/.pi/agent/extensions/` / `~/.omp/agent/hooks/pre/` |
++| WorkBuddy | PreToolUse hook（Claude Code 兼容） | `~/.workbuddy/settings.json` |
+ | Cline | auto-approve 规则 + hooks | VS Code 设置 + `.clinerules` |
+ | Qwen Code | hooks + permissions | `~/.config/qwen-code/` 或项目 `.qwen/` |
+-| Cursor | rules + hooks | `.cursor/rules/` + 项目设置 |
+-| Windsurf | rules + ignore | `.windsurfrules` + `.codeiumignore` |
+-| Copilot CLI / Goose / Grok | hooks | `~/.copilot/` / `~/.config/goose/` / `~/.grok/` |
+-| pi | 无内建 → 容器化 | 容器/OpenShell 包装 |
+ | Aider | 无内建 → 最小攻击面 | `~/.aider.conf.yml` + `.aiderignore` |
+ 
++> 上面这张表**同一份事实**也在 `packages/installer/src/discovery.ts`（注册表）与
++> `docs/generated/agent-security-matrix.md`（生成物）里。三者不一致时，以注册表为准并同步。
++
+ ## 产出物
+ 
+ 每次审计输出一份报告（Markdown）：
+@@ -192,7 +207,7 @@ hook 脚本的输出 JSON 格式是否被各 Agent 正确识别，取决于各
+ | --- | --- | --- | --- |
+ | Claude Code | `hookSpecificOutput.permissionDecision` | ✅ 已实测 | hook 规则集：**条数以单源为准**（`assets/hooks/dangerous-commands.ps1`；`riskguard-wiring-check.ps1` 每次巡检会打印实际条数），ps1 六套用例全绿；⚠️ 本机 settings.json 未注册 PreToolUse（需接线） |
+ | Codex | `hookSpecificOutput.permissionDecision` | ✅ 已实测 | 同上；`hook-calls.log` 有真实 deny 记录（2026-08-23 rm -rf） |
+-| Antigravity CLI (agy) | PreToolUse run_command → agy 适配器 `{decision:allow\|deny}` | ✅ 已实测（Windows，agy **1.2.7**；此前 1.1.27） | `scripts/agy-dangerous-commands.ps1`（BOM+fail-closed）翻译 hook 协议并复用同目录规则引擎；真实会话两次：2026-09-06（1.1.27）与 **2026-09-21（1.2.7）** `git reset --hard` 均被拦、未提交修改保留、deny 文案中文可读；规则引擎缺失时 fail-closed deny |
++| Antigravity CLI (agy) | PreToolUse run_command → agy 适配器 `{decision:allow\|deny}` | ✅ 已实测（Windows；**版本以 `packages/installer/compatibility.json` 的 `verification` 与 `notes` 为准**，此处不写死） | `scripts/agy-dangerous-commands.ps1`（BOM+fail-closed）翻译 hook 协议并复用同目录规则引擎；`git reset --hard` 被拦、未提交修改保留、deny 文案中文可读；规则引擎缺失时 fail-closed deny |
+ | OpenCode | 插件自有格式（`tool.execute.before`） | ✅ 已实测（完整） | 520 行插件（R16 四轮修复后），真实会话验证：模型拒绝 rm/Remove-Item、调用 trash 工具进 Windows 回收站确认收到；⚠️ 需 `opencode.json` plugin 声明才加载（见 `references/opencode-wiring.md`） |
+ | DeepSeek Harness | pre-execute 门禁规则 | ✅ 已实测 | patch 热加载生效（**条数以单源为准**：`assets/dsh/deny-risk-commands.patch.yml`，与 `defaultDenyRules()` 逐条一致由 `rule-alignment` 守住；巡线每次打印实际条数）（R3 生态融合：解释器 one-liner / git 破坏清单 / Windows wrapper）；`@riskguard/dsh` 插件（pre-execute+单调 guard）经 dsh-tools 源码实证 |
+ | Cursor | `hookSpecificOutput.permissionDecision`（CC 兼容）与原生 `{"permission":"deny"}` 均可 | ✅ 已实测（2026-11-08，Cursor 3.29.9 / cursor-agent 2026.11.05-86047df） | 硬拦走 `preToolUse`，`matcher: "Shell"`；`~/.cursor/hooks.json` + `~/.cursor/hooks/dangerous-commands.ps1`，由 `riskguard-wiring-check.ps1 -Fix` 维护。⚠️ `beforeShellExecution` 只是审批层（`--force` 可绕过）；`failClosed` 不能开（引擎空输出=放行） |
+@@ -224,7 +239,7 @@ hook 脚本的输出 JSON 格式是否被各 Agent 正确识别，取决于各
+ 
+ - `scripts/dangerous-commands.ps1` — Claude Code / Codex 共用 PreToolUse hook 脚本（Windows 版，规则含 rm 全家桶/PowerShell 删除类/git 破坏整类（含 push -f/switch -C/worktree）/管道到 shell/子展开/docker/truncate/wmic 等 **规则集见单一事实源**（**条数不在此处硬编码** —— 巡线每次打印实际值；硬编码的数字已经飘过一次，见 2026-09-27 记录），GAN 修复覆盖大小写/fail-closed/落盘链/插词/包装变体，四轮 GAN 审查加固至 8/10，ps1 89 条验证用例 + sh 侧 122 条全绿）
+ - `scripts/agy-dangerous-commands.ps1` — Antigravity CLI (agy) PreToolUse hook 适配器（BOM + fail-closed + **UTF-8 输出**，4522B→含 BOM 4525B），把 agy 的 run_command 协议翻译成规则引擎能识别的格式；2026-09-06 真实会话验证。2026-09-20 补 `[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)`：Windows 下 `Write-Output` 按控制台代码页（chcp=936/GBK）写 stdout、而 agy 按 UTF-8 解析，导致中文 reason 乱码（**判定逻辑零改动**，只修文案）。2026-09-21 规则引擎改为**按优先级探测**（`RISKGUARD_AGY_ENGINE` → 同目录 `dangerous-commands.ps1` → `~/.codex/hooks/`），不再硬编码 codex 路径：此前「装了 agy 没装 codex」的机器上引擎必然缺失 → 适配器对任何命令都回 fail-closed deny（把 agy 整个锁死），且测试无法密闭
+-- `scripts/dangerous-commands-universal.ps1` — 跨 7 家 Agent 通用 hook（规则集与 dangerous-commands.ps1 完全同步，单一事实源，BOM 编码）
++- `scripts/dangerous-commands-universal.ps1` — **旧代次**：跨 7 家 Agent 的通用 hook。现网已改为各家适配器（cursor / copilot / grok / devin）与共用桥（kimi / mcode / pi / omp）；本文件留作历史参考，**不要照它部署**（2026-11-29 才修掉它的 fail-open）
+ - `scripts/opencode/agent-risk-guard.ts` — OpenCode 完整插件（**V1+V2 双入口**；行数以文件本身为准，不在文档里写死。V2 接 `ctx.tool.hook("execute.before")`（**唯一硬闸门**）/ `ctx.shell.hook("create.before")`（辅助层，shell 域是 `never` 失败通道，拦不住）/ `ctx.permission.hook("evaluate")`，V1 走 `server(ctx)`；含检测器 + wrapper 解包 + 受保护路径 + trash 工具 + 日志。与单源 `assets/opencode/agent-risk-guard.ts` 逐字节一致，文件名为 `agent-risk-guard.ts`——**旧名 `destructive-operation-guard.ts` 是 v0.1 快照，在 V2 上注册不上任何 hook，已删除**）
+ - `scripts/dangerous-commands.sh` — bash/WSL 版（Linux/macOS，规则集与 ps1 同步，python3 解析，50/50 WSL 实测）
+ 

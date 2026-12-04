@@ -1,0 +1,5 @@
+SAME  d370a6c5d44098f3 d370a6c5d44098f3 assets/hooks/dangerous-commands.ps1 | skills/agent-risk-guard/scripts/dangerous-commands.ps1
+SAME  ecdee29fbf07f023 ecdee29fbf07f023 assets/hooks/agy-dangerous-commands.ps1 | skills/agent-risk-guard/scripts/agy-dangerous-commands.ps1
+SAME  3998b0c8dbc9621d 3998b0c8dbc9621d assets/opencode/agent-risk-guard.ts | skills/agent-risk-guard/scripts/opencode/agent-risk-guard.ts
+SAME  a3f25a7dacf7ea22 a3f25a7dacf7ea22 assets/dsh/deny-risk-commands.patch.yml | skills/agent-risk-guard/assets/dsh/deny-risk-commands.patch.yml
+MISSING  skills/agent-risk-guard/scripts/riskguard-bridge.mjs

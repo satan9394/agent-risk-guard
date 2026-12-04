@@ -50,13 +50,22 @@ $tool = [string]$data.tool_name
 if ($tool -eq 'Delete') {
     Deny 'the native Delete tool cannot use the recycle bin; delete through a shell command that sends the file to the recycle bin'
 }
-if ($tool -notmatch '^(Shell|Bash)$') {
-    exit 0
+# 2026-12-03：判定不再依赖工具名白名单。原来的 `^(Shell|Bash)$` 会让 Cursor 一改工具名
+# 就 `exit 0`（静默失守）。改为「带 command 字符串即按执行器处理」，与 grok / devin 适配器
+# 和 dsh 插件的 `arguments.command` 判据一致；已知 shell 工具名但缺 command 仍 deny。
+$cmd = ''
+$inputObj = $data.tool_input
+if ($inputObj) {
+    foreach ($field in @('command', 'cmd', 'script', 'commandLine', 'command_line')) {
+        $value = $inputObj.$field
+        if ($value -is [string] -and -not [string]::IsNullOrWhiteSpace($value)) { $cmd = [string]$value; break }
+    }
 }
-
-$cmd = [string]$data.tool_input.command
 if ([string]::IsNullOrWhiteSpace($cmd)) {
-    Deny 'shell call has no command (fail-closed)'
+    if ($tool -match '^(?i)(shell|bash|powershell|pwsh|cmd|exec|terminal|command|sh|zsh)$') {
+        Deny 'shell call has no command (fail-closed)'
+    }
+    exit 0
 }
 
 if (-not $Engine) { $Engine = Join-Path $PSScriptRoot 'dangerous-commands.ps1' }
@@ -67,14 +76,23 @@ if (-not (Test-Path -LiteralPath $Engine)) {
 $psExe = Join-Path $PSHOME 'powershell.exe'
 $payload = @{ tool_name = 'Bash'; tool_input = @{ command = $cmd } } | ConvertTo-Json -Compress
 $engineOut = $null
+$engineExit = 0
 try {
     $engineOut = $payload | & $psExe -NoProfile -ExecutionPolicy Bypass -File $Engine 2>$null
+    $engineExit = $LASTEXITCODE
 } catch {
     Deny 'rules engine failed (fail-closed)'
 }
 
 $decision = $null
 $reason = 'blocked by RiskGuard'
+# 2026-12-03：空输出要在解析前判 —— `'' | ConvertFrom-Json` 不抛异常（空管道不调用 cmdlet），
+# 旧写法于是把"引擎 exit 1 且无输出"当成放行。引擎非 0 且无决策 = 崩溃，必须 deny。
+if ([string]::IsNullOrWhiteSpace([string]($engineOut | Out-String))) {
+    if ($engineExit -ne 0) { Deny "rules engine exited $engineExit with no decision (fail-closed)" }
+    Write-GateLog 'allow' $cmd
+    exit 0
+}
 try {
     $parsed = ($engineOut | Out-String) | ConvertFrom-Json -ErrorAction Stop
     if ($parsed.hookSpecificOutput) {

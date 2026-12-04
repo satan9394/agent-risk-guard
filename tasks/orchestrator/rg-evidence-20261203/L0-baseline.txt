@@ -1,0 +1,179 @@
+# L0 baseline — 2026-12-04T06:18:47Z UTC
+
+## git
+565969c8656dcd0db7d69929952bb7aa1dd1595a
+main
+?? tasks/orchestrator/rg-evidence-20261203/
+(status end)
+
+## node/pwsh
+v26.13.0
+7.7.0
+
+## gates
+$ node scripts/generate-agent-security-matrix.ts --check
+OK: E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\docs\generated\agent-security-matrix.md up to date
+exit=0
+
+$ node scripts/check-compatibility-docs.ts
+OK: compatibility.json defines D0=Unsupported | D1=Implementation exists | D2=Automated test verified | D3=Real agent execution verified | D4=Repeated / production verified
+OK: no legacy D0–D4 wording in 41 doc(s).
+exit=0
+
+$ node scripts/check-decisions-log.ts
+release-notes 版本: v0.1.0, v0.1.1, v0.1.2, v0.2.0, v0.2.1, v0.2.2, v0.3.0, v0.3.1, v0.3.2, v1.0.0
+decisions A 表版本: v0.1.0, v0.1.1, v0.1.2, v0.2.0, v0.2.1, v0.2.2, v0.3.0, v0.3.1, v0.3.2, v1.0.0
+OK: decisions.md 覆盖全部 10 个已发布版本，且无多余条目。
+exit=0
+
+$ node scripts/check-redaction.ts
+OK: 408 个文本文件，未发现未脱敏的身份路径（形状层 + 本机身份层）。
+exit=0
+
+$ node scripts/generate-agent-risk-card.ts --check
+OK: agent risk cards up to date
+exit=0
+
+
+## doctor
+RiskGuard Doctor:
+
+PASS  claude-code    PreToolUse hook + runtime self-test
+       runtime verification: dynamic
+PASS  codex          PreToolUse hook + runtime self-test
+       runtime verification: dynamic
+PASS  opencode       plugin 注册 + artifact 完整性
+       runtime verification: static
+PASS  dsh            pre-execute patch（deny-risk-commands）
+       runtime verification: static
+PASS  agy            PreToolUse hook + adapter self-test
+       runtime verification: dynamic
+PASS  workbuddy      PreToolUse hook + safe-delete delegation self-test
+       runtime verification: dynamic
+PASS  cursor         hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  copilot        hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  grok           hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  windsurf       hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  pi             hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  omp            hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  kimi-code      hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  minimax-code   hook 适配器 + runtime self-test
+       runtime verification: dynamic
+SKIP  hermes         仅登记机制，本版本未提供门禁探测/接线（documented-only）
+SKIP  cline          agent 未安装
+SKIP  aider          agent 未安装
+SKIP  goose          agent 未安装
+
+Summary: 14 PASS / 0 WARN / 0 FAIL / 4 SKIP
+exit=0
+
+## status
+Agent RiskGuard Status
+
+Runtime state  — 这台机器上 RiskGuard 当前实际状态（非产品能力等级）
+Capability     —  RiskGuard 对该 Agent 理论/实测支持等级（D0–D4）
+
+Claude Code
+Integration: PreToolUse hook
+Capability: D3 (hard blocking)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: dynamic (real interception runtime self-test)
+  self-test: self-test PASS (ps1: harmless=allow, dangerous=deny)
+
+Codex CLI
+Integration: PreToolUse hook (hooks.json) + AGENTS.md rules
+Capability: D3 (hard blocking)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: dynamic (real interception runtime self-test)
+  self-test: self-test PASS (ps1: harmless=allow, dangerous=deny)
+
+OpenCode
+Integration: tool.before / tool.execute.before plugin
+Capability: D3 (hard blocking)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: static (wiring + artifact + integrity)
+
+DeepSeek Harness
+Integration: pre-execute / guard
+Capability: D3 (hard blocking)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: static (wiring + artifact + integrity)
+
+Antigravity CLI (agy)
+Integration: PreToolUse hook (hooks.json)
+Capability: D3 (hard blocking)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: dynamic (real interception runtime self-test)
+  self-test: self-test PASS (agy via pwsh: harmless=allow, dangerous=deny)
+
+WorkBuddy (CodeBuddy Code desktop)
+Integration: PreToolUse hook (settings.json, Claude Code compatible)
+Capability: D3 (soft only)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: dynamic (real interception runtime self-test)
+  self-test: self-test PASS (workbuddy delegation mode via powershell.exe: harmless=allow, deletion=delegated, irreversible=deny)
+
+Cursor
+Integration: preToolUse hook
+Capability: D3 (hard blocking)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: dynamic (real interception runtime self-test)
+  self-test: self-test PASS (cursor via powershell.exe: harmless=allow, dangerous=deny)
+
+GitHub Copilot CLI
+Integration: preToolUse hook + policy.d machine policy
+Capability: D3 (hard blocking)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: dynamic (real interception runtime self-test)
+  self-test: self-test PASS (permissionDecision via pwsh.exe: harmless=allow, dangerous=deny)
+
+Grok CLI
+Integration: PreToolUse hook
+Capability: D3 (soft only)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: dynamic (real interception runtime self-test)
+  self-test: self-test PASS (grok via pwsh: harmless=allow, dangerous=deny)
+
+Devin (ex-Windsurf)
+Integration: PreToolUse hook (matcher exec)
+Capability: D2 (soft only)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: dynamic (real interception runtime self-test)
+  self-test: self-test PASS (devin via pwsh: harmless=allow, dangerous=deny)
+
+Pi
+Integration: tool_call extension (~/.pi/agent/extensions)
+Capability: D3 (hard blocking)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: dynamic (real interception runtime self-test)
+  self-test: self-test PASS (bridge via node.exe: harmless=allow, dangerous=deny)
+
+Oh My Pi (omp)
+Integration: tool_call extension (~/.omp/agent/hooks/pre)
+Capability: D3 (hard blocking)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: dynamic (real interception runtime self-test)
+  self-test: self-test PASS (bridge via node.exe: harmless=allow, dangerous=deny)
+
+Kimi Code
+Integration: PreToolUse hook ([[hooks]] in config.toml)
+Capability: D3 (hard blocking)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: dynamic (real interception runtime self-test)
+  self-test: self-test PASS (bridge via node.exe: harmless=allow, dangerous=deny)
+
+MiniMax Code
+Integration: PreToolUse hook (~/.minimax/hooks.json)
+Capability: D3 (hard blocking)
+Runtime: ACTIVE — full runtime self-test PASS
+Verification: dynamic (real interception runtime self-test)
+  self-test: self-test PASS (bridge via node.exe: harmless=allow, dangerous=deny)
+
+exit=0
