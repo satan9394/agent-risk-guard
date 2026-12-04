@@ -840,7 +840,7 @@ if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|
         # 绝对路径不再拼 base（早前一版把 `/tmp/x.py` 拼成 `$PWD/tmp/x.py`，于是全部 `[ -f ]` 落空 → 静默放行）。
         _paths=$(
             set +e
-            while IFS= read -r _raw; do
+            printf '%s\n' "$_cands" | while IFS= read -r _raw; do
                 [ -n "$_raw" ] || continue
                 _c=$(printf '%s' "$_raw" | sed -e 's/^"//' -e 's/"$//' -e "s/^${_sq}//" -e "s/${_sq}\$//" 2>/dev/null)
                 _c=$(printf '%s' "$_c" | sed -e 's|\\|/|g' 2>/dev/null)
@@ -855,20 +855,27 @@ if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|
                         printf '%s\n' "/mnt/$_d/${_c#??}"
                         ;;
                     *)
-                        while IFS= read -r _cb; do
+                        # bash 3.2（macOS 自带）不允许在 case 分支里嵌 heredoc（实测语法错误），
+                        # 故这里用「IFS=换行 + for」遍历 cd 目标：一行一个，路径里的空格不会丢。
+                        _cb_all="$PWD"
+                        if [ -n "$_cds" ]; then
+                            _cb_all="$PWD
+$_cds"
+                        fi
+                        _oldifs=$IFS
+                        IFS='
+'
+                        for _cb in $_cb_all; do
                             [ -n "$_cb" ] || continue
                             _cb=$(printf '%s' "$_cb" | sed -e 's/^"//' -e 's/"$//' -e "s/^${_sq}//" -e "s/${_sq}\$//" 2>/dev/null)
                             [ -n "$_cb" ] || continue
                             printf '%s\n' "$_cb/$_c"
                             printf '%s\n' "$_cb/$_c" | sed -E 's#^/([a-zA-Z])/#/mnt/\1/#'
-                        done <<EOF_CD
-${_cds:-$PWD}
-EOF_CD
+                        done
+                        IFS=$_oldifs
                         ;;
                 esac
-            done <<EOF_CANDS
-$_cands
-EOF_CANDS
+            done
         )
         while IFS= read -r _f; do
             [ -n "$_f" ] || continue
