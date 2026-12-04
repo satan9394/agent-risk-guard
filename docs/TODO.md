@@ -89,6 +89,33 @@
 `rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；
 **不要为求全把普通只读命令或常见开发命令误伤**（过拦属另一条政策轴，需独立裁决）。
 
+## 2026-12-04 事故后的全端审计遗留（并发子代理逐端查得，按危险度）
+
+> 事故复盘：`tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。下面每条都带出处，未修的先登记。
+
+- [ ] **`powershell -EncodedCommand` / `-enc` / `-e` 无任何判据**：base64 交给它就不经过 `iex`，ps1 与 sh 双端实测 allow。
+- [ ] **API 名拼接/别名**：`getattr(ctypes.windll.shell32, 'SHFileOperation' + 'W')`、经 comtypes 的 GUID 取用，
+      不产生字面调用形态，脚本内容扫描抓不到（归入「动态构造无法静态验证」的已知残余）。
+- [ ] **解释器从 stdin 读脚本体**：`python - <<EOF` / `bash -s` 里含 API 时能拦（命令文本有 API 名），
+      但「落地成文件再 `python -` 读」这条链没覆盖。
+- [ ] **OpenCode 插件仍缺 detector 的族**（插件不读规则表，每族要手写一个）：`docker run|exec` 内层删除、`reg delete`、
+      `bcdedit /delete`、`shutdown/reboot`、`takeown`、`icacls /grant`、`certutil`、`.NET 实例 Delete()`、`fs-extra remove`。
+      审计实测这些在插件端 ALLOW、ps1 端 deny —— 目前没有任何测试比对「引擎规则族 ↔ 插件 detector 族」，这是结构缺口。
+- [ ] **Cursor**：`matcher: "Shell|Delete"` 之外的工具有 `file_path` 也不进 hook；纯空白载荷（`"   "`）在适配器里落到
+      「空输入 → 放行」（引擎自己是 deny）；`failClosed: false` ⇒ hook 崩溃/超时放行。
+- [ ] **WorkBuddy**：`sandbox.orderedRules.file.rules` 里 `path: "."` 是 `write/delete: allow`（86 条 allow），
+      工作目录内删除根本不走 `dangerous-commands.ps1`；hook 条目也没有 `failClosed`，且命令行依赖 POSIX 的
+      `RG_ALLOW_DELETE=1` 前缀，`cmd.exe` 派发下整条 hook 不跑（exit=1、零输出）。
+- [ ] **计划任务 Action 指错仓**：`RiskGuard_WiringCheck` 的 Action 是
+      `E:\Code_file\Claude_code\scripts\riskguard-wiring-check-task.ps1`，不是本仓 `scripts/riskguard-wiring-check.ps1`。
+      这是「单源改动 5 分钟上生产」这条承诺的底座，必须先对齐。
+- [ ] **DSH `acp` / `desktop` 两个 profile 没有 `deny-risk-commands` 包**（`acp/package.json` 依赖为空、`desktop/` 只有 patch）：
+      规则写得很全但可能根本没加载，需实机启一次定论；`desktop` 同时是 `danger-full-access`。
+- [ ] **`-Fix` 修不动缺 `# N3 预算闸门` 标记的 DSH profile**（`scripts/riskguard-wiring-check.ps1` 的
+      `Repair-DshPatchFromSource`）：本轮四个 profile 的 12 条是手工补的，不修这条逻辑下次仍会每 5 分钟红一次。
+- [ ] **文档过期**：`docs/TODO.md` 里「Codex 双注册未合并」已不成立（现为单引擎）；`assets/dsh/deny-risk-commands.patch.yml`
+      第 7–9 行说「一条坏正则让整个 apply() 抛错」，而插件实际是逐条 try/catch。
+
 ## 已知过拦（登记延后，不开新轮）
 
 > 项目停止规则：**只有安全方向（放松 / fail-open / 丢拦截）才开新轮，过拦与边角一律登记延后。**
