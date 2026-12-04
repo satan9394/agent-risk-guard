@@ -45,6 +45,8 @@ const P = {
   CONTAINER_DESTROY: "CONTAINER_DESTROY",
   PERMANENT_DELETE_API: "PERMANENT_DELETE_API",
   SCRIPT_INDIRECTION: "SCRIPT_INDIRECTION",
+  SYSTEM_TAMPER: "SYSTEM_TAMPER",
+  CONTAINER_ESCAPE: "CONTAINER_ESCAPE",
 } as const
 
 type PolicyId = (typeof P)[keyof typeof P]
@@ -724,6 +726,27 @@ function detectEncodedCommand(s: string): Block | null {
   return null
 }
 
+// B4（2026-12-04 审计）：系统篡改族 + 容器特权。审计实测这些**在 ps1 端 deny、插件端 allow**，
+// 且当时没有任何测试能照出这种单端漂移。判据一律「客户端在命令位 + 危险子命令/开关」合取：
+// 裸 `reg` / 裸 `bcdedit`（枚举）/ 裸 `icacls <path>`（读 ACL）都放行，避免把日常排障锁死。
+// 与 core defaultDenyRules() B4 段 / ps1 段 41 / sh 段 24 / DSH patch B4 同源。
+const SYSTEM_TAMPER: Array<[RegExp, string]> = [
+  [/(?:^|[;&|])\s*reg(?:\.exe)?\s+delete\b/i, "Registry deletion (reg delete) is irreversible and is used to switch protections off."],
+  [/(?:^|[;&|])\s*bcdedit(?:\.exe)?\b[^|;&\r\n]{0,160}\/(?:delete|deletevalue|set|setvalue|import|restore|cleanup)\b/i, "Boot configuration change (bcdedit) can make the machine unbootable."],
+  [/(?:^|[;&|])\s*takeown(?:\.exe)?\b[^|;&\r\n]{0,80}\/f\b/i, "takeown /f takes ownership of protected files."],
+  [/(?:^|[;&|])\s*icacls(?:\.exe)?\b[^|;&\r\n]{0,160}\/(?:grant|deny|setowner|reset)\b/i, "icacls permission change can bypass the guard."],
+  [/(?:^|[;&|])\s*certutil(?:\.exe)?\b[^|;&\r\n]{0,80}-(?:urlcache|decode|decodehex|encode|addstore|importpfx|verifyctl)\b/i, "certutil fetch/decode/certificate import is a fetch-and-execute carrier."],
+  [/(?:^|[;&|])\s*shutdown(?:\.exe)?\s+\/(?:s|r|p)(?:\s|$)/i, "Powering off or rebooting loses unsaved work; an agent should not do it."],
+  [/(?:^|[;&|])\s*(?:Restart-Computer|Stop-Computer)\b/i, "An agent should not restart or stop this machine."],
+]
+
+function detectSystemTamper(s: string): Block | null {
+  for (const [rx, reason] of SYSTEM_TAMPER) if (rx.test(s)) return { policy: P.SYSTEM_TAMPER, reason }
+  if (/\bdocker\s+(?:run|create)\b[^|;&\r\n]{0,160}--privileged\b/i.test(s))
+    return { policy: P.CONTAINER_ESCAPE, reason: "docker --privileged hands the host to the container." }
+  return null
+}
+
 function analyzeCommand(command: string, baseDir = process.cwd()): AR {
   // 2026-11-28（四审 B1）：反引号续行是 PowerShell 的行连接符，但 bash 里反引号是命令替换
   // （`echo ` + 换行 + `rm -rf x`）——全局合并会把那条删除藏进一行而漏拦。
@@ -742,6 +765,9 @@ function analyzeCommand(command: string, baseDir = process.cwd()): AR {
   // 只在段首看会漏（插件旧的 unwrapWrapper 只在语句以 powershell 开头时才认，且只认 -ec/-encodedcommand）。
   const encHit = detectEncodedCommand(cmd)
   if (encHit) return { blocked: true, policy: encHit.policy, reason: encHit.reason, command }
+  // B4：系统篡改族 + 容器特权，同样在**完整命令**上判（前缀可能是 sudo/&& 等）
+  const tamperHit = detectSystemTamper(cmd)
+  if (tamperHit) return { blocked: true, policy: tamperHit.policy, reason: tamperHit.reason, command }
   // 2026-12-04 事件：命令文本干净、删除逻辑在被解释器执行的文件里 → 读文件再判一次
   const scriptHit = detectScriptIndirection(cmd, baseDir)
   if (scriptHit) return { blocked: true, policy: scriptHit.policy, reason: scriptHit.reason, command }

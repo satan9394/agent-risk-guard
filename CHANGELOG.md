@@ -27,6 +27,16 @@
   对照组 `safe-bulk-delete.py` 仍放行。复盘见 `tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。
   **sh 引擎这一层故意不做**（路径形态在评审里反复产生假放行），只保留内联 API 判据，缺口见 `docs/TODO.md`。
 
+- **插件缺族 + 没有跨面族对齐测试（2026-12-04，审计指出的结构缺口）**。插件不读规则表，每加一族要手写
+  detector；审计实测 `reg delete`、`bcdedit /delete`、`takeown /f`、`icacls /grant`、`certutil`、
+  `shutdown`、`docker --privileged` 这些**在 ps1 端 deny、插件端 allow**，而当时没有任何测试能照出来。
+  现八族同时补进五面（单源 / DSH patch / ps1 段 41 / sh 段 24 / 插件 `detectSystemTamper` + `CONTAINER_ESCAPE`），
+  判据一律「客户端在命令位 + 危险子命令/开关」合取（裸 `reg`、裸 `bcdedit` 枚举、裸 `icacls` 读 ACL 都放行）。
+  新增 `tests/adversarial/family-alignment.test.ts`：每族一条代表命令，要求**单源 / ps1 / 插件三面同时 deny**，
+  任一面放行即红并点名 —— 改前实测 **16 处跨面漏拦**，改后 0。同批把 `-EncodedCommand` 族也纳入语料。
+  教训写进测试：某些载荷（带 `http://` 的 certutil 下载形态）会让本机 Defender 直接拒绝创建进程
+  （`spawnSync EPERM`），空输出曾被误读成「引擎放行」，于是报出假缺口 —— 现在 spawn 失败即显式失败。
+
 - **「单源改动 5 分钟上生产」的底座修好（2026-12-04）**。计划任务 `RiskGuard_WiringCheck` 的 Action
   原来指向**另一个仓**的包装 `E:\Code_file\Claude_code\scripts\riskguard-wiring-check-task.ps1`，
   那份包装里写死本仓绝对路径 —— 仓库搬家后整条链只剩 `exit 2`，而没人会去看任务结果。现入口脚本入仓

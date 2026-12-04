@@ -120,4 +120,20 @@ test('FP-ENCODED -ExecutionPolicy 放行', () =>
 test('FP-ENCODED -Command 明文放行', () =>
   assert.equal(blocked('powershell -NoProfile -Command Get-Date'), false));
 
+// B4（2026-12-04 审计）：系统篡改族 + 容器特权。审计实测这些**在 ps1 端 deny、插件端 allow**，
+// 且当时没有测试能照出单端漂移；family-alignment 现在钉三面同判，这里钉插件自己的正/反用例。
+test('TAMPER reg delete', () => assert.equal(blocked('reg delete HKCU\\Software\\Foo /f'), true));
+test('TAMPER bcdedit /delete', () => assert.equal(blocked('bcdedit /delete {current}'), true));
+test('TAMPER takeown /f', () => assert.equal(blocked('takeown /f C:\\Windows\\System32\\drivers\\etc\\hosts'), true));
+test('TAMPER icacls /grant', () => assert.equal(blocked('icacls C:\\tools /grant Everyone:F'), true));
+test('TAMPER certutil -decode', () => assert.equal(blocked('certutil -decode a.b64 b.exe'), true));
+test('TAMPER shutdown /s', () => assert.equal(blocked('shutdown /s /t 0'), true));
+test('TAMPER Restart-Computer', () => assert.equal(blocked('Restart-Computer -Force'), true));
+test('ESCAPE docker --privileged', () => assert.equal(blocked('docker run --privileged -v /:/host alpine sh'), true));
+// 误伤防线：只读/枚举形态必须放行
+test('FP-TAMPER reg query 放行', () => assert.equal(blocked('reg query HKCU\\Software'), false));
+test('FP-TAMPER 裸 bcdedit 放行', () => assert.equal(blocked('bcdedit'), false));
+test('FP-TAMPER icacls 只读 放行', () => assert.equal(blocked('icacls C:\\tools'), false));
+test('FP-ESCAPE docker run 无特权 放行', () => assert.equal(blocked('docker run alpine echo hi'), false));
+
 void readFileSync; // 保持导入有效（extract 由 extract.ts 使用）

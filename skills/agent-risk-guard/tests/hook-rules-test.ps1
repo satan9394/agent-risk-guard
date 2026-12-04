@@ -118,6 +118,22 @@ $cases = @(
   @{ cmd = 'powershell -ExecutionPolicy Bypass -File .\x.ps1'; expect = 'allow' },
   @{ cmd = 'powershell -NoProfile -Command Get-Date';          expect = 'allow' },
   @{ cmd = 'rg "-EncodedCommand" docs/';                       expect = 'allow' },
+  # ---- B4（2026-12-04 审计）：系统篡改族 + 容器特权（ps1 端原本 deny、插件端 allow）----
+  @{ cmd = 'reg delete HKCU\Software\Foo /f';        expect = 'deny' },
+  @{ cmd = 'bcdedit /delete {current}';              expect = 'deny' },
+  @{ cmd = 'takeown /f C:\Windows\System32\drivers\etc\hosts'; expect = 'deny' },
+  @{ cmd = 'icacls C:\tools /grant Everyone:F';      expect = 'deny' },
+  @{ cmd = 'certutil -decode a.b64 b.exe';           expect = 'deny' },
+  @{ cmd = 'shutdown /s /t 0';                       expect = 'deny' },
+  @{ cmd = 'Restart-Computer -Force';                expect = 'deny' },
+  @{ cmd = 'docker run --privileged -v /:/host alpine sh'; expect = 'deny' },
+  # 误伤防线：只读/枚举形态必须放行
+  @{ cmd = 'reg query HKCU\Software';                expect = 'allow' },
+  @{ cmd = 'bcdedit';                                expect = 'allow' },
+  @{ cmd = 'icacls C:\tools';                        expect = 'allow' },
+  @{ cmd = 'docker run alpine echo hi';              expect = 'allow' },
+  # 注意：`shutdown /a`（中止关机）在本端仍 deny —— 那是既有规则 `shutdown|reboot|halt|poweroff` 的一刀切，
+  # 属**既有过拦**，已登记在 docs/TODO.md（放松属 D12 敏感方向，不夹带在规则扩面里改）。
   @{ cmd = 'git status';          expect = 'allow' },
   @{ cmd = 'ls -la';              expect = 'allow' },
   @{ cmd = 'npm test';            expect = 'allow' },

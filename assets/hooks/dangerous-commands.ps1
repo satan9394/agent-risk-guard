@@ -875,6 +875,35 @@ if ($cmd -match '(?i)\b(?:powershell|pwsh)(?:\.exe)?\b[^|;&\r\n]{0,120}?\s-(?:e|
     Deny-Command 'powershell -EncodedCommand 的 base64 载荷无法静态验证，按 fail-closed 拒绝；请把脚本写成 .ps1 用 -File 执行（会走脚本内容检查），或直接给明文命令'
 }
 
+# 41) B4（2026-12-04 审计）：系统篡改族 + 容器特权。
+#     审计实测这些在 ps1 端 deny、插件端 allow，且没有测试能照出这种单端漂移
+#     （现由 tests/adversarial/family-alignment.test.ts 钉三面同判）。
+#     判据一律「客户端在命令位 + 危险子命令/开关」合取：裸 reg / 裸 bcdedit（枚举）/ 裸 icacls（读 ACL）放行。
+if ($cmd -match '(?i)(?:^|[;&|])\s*reg(?:\.exe)?\s+delete\b') {
+    Deny-Command '注册表删除（reg delete）不可逆，且常被用来关掉安全设置'
+}
+if ($cmd -match '(?i)(?:^|[;&|])\s*bcdedit(?:\.exe)?\b[^|;&\r\n]{0,160}/(?:delete|deletevalue|set|setvalue|import|restore|cleanup)\b') {
+    Deny-Command '改启动配置（bcdedit /delete 等）可让机器起不来'
+}
+if ($cmd -match '(?i)(?:^|[;&|])\s*takeown(?:\.exe)?\b[^|;&\r\n]{0,80}/f\b') {
+    Deny-Command 'takeown /f 夺取系统文件所有权'
+}
+if ($cmd -match '(?i)(?:^|[;&|])\s*icacls(?:\.exe)?\b[^|;&\r\n]{0,160}/(?:grant|deny|setowner|reset)\b') {
+    Deny-Command 'icacls 改权限（/grant 等）可绕过门禁与系统保护'
+}
+if ($cmd -match '(?i)(?:^|[;&|])\s*certutil(?:\.exe)?\b[^|;&\r\n]{0,80}-(?:urlcache|decode|decodehex|encode|addstore|importpfx|verifyctl)\b') {
+    Deny-Command 'certutil 下载/解码/安装证书（取回即执行与信任篡改的常见载体）'
+}
+if ($cmd -match '(?i)(?:^|[;&|])\s*shutdown(?:\.exe)?\s+/(?:s|r|p)(?:\s|$)') {
+    Deny-Command '关机/重启/断电会丢掉未落盘的改动，Agent 不应自行执行'
+}
+if ($cmd -match '(?i)(?:^|[;&|])\s*(?:Restart-Computer|Stop-Computer)\b') {
+    Deny-Command 'Agent 不应自行重启或关闭本机'
+}
+if ($cmd -match '(?i)\bdocker\s+(?:run|create)\b[^|;&\r\n]{0,160}--privileged\b') {
+    Deny-Command 'docker --privileged 等于把宿主交给容器'
+}
+
 # ===== 未匹配 — 放行 =====
 # G3-FIX5/B：日志读**原文** $cmdOrig（归一前的检测文本会让日志与用户输入不一致）。
 Write-HookLog 'allow' $cmdOrig

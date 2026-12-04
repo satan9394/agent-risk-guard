@@ -97,9 +97,19 @@
       不产生字面调用形态，脚本内容扫描抓不到（归入「动态构造无法静态验证」的已知残余）。
 - [ ] **解释器从 stdin 读脚本体**：`python - <<EOF` / `bash -s` 里含 API 时能拦（命令文本有 API 名），
       但「落地成文件再 `python -` 读」这条链没覆盖。
-- [ ] **OpenCode 插件仍缺 detector 的族**（插件不读规则表，每族要手写一个）：`docker run|exec` 内层删除、`reg delete`、
-      `bcdedit /delete`、`shutdown/reboot`、`takeown`、`icacls /grant`、`certutil`、`.NET 实例 Delete()`、`fs-extra remove`。
-      审计实测这些在插件端 ALLOW、ps1 端 deny —— 目前没有任何测试比对「引擎规则族 ↔ 插件 detector 族」，这是结构缺口。
+- [x] **OpenCode 插件缺 detector 族 + 没有跨面族对齐测试（2026-12-04 已修）**：插件补
+      `detectSystemTamper` / `CONTAINER_ESCAPE`（`reg delete`、`bcdedit /delete|/set`、`takeown /f`、
+      `icacls /grant|/deny|/setowner|/reset`、`certutil -urlcache|-decode|…`、`shutdown /s|/r|/p`、
+      `Restart-Computer|Stop-Computer`、`docker run|create --privileged`），并把这八族同时补进
+      单源 `defaultDenyRules()`、DSH patch、ps1 段 41、sh 段 24。结构缺口用
+      `tests/adversarial/family-alignment.test.ts` 堵住：每族一条代表命令，要求**单源 / ps1 / 插件
+      三面同时 deny**，任一面放行即红并点名（改前实测 16 处跨面漏拦，改后 0）。
+      仍开放的（脚本内容层，不在该测试范围内）：`.NET 实例 Delete()`、`fs-extra remove` 这类只在
+      被解释器执行的脚本里出现的族 —— 由 ps1 的脚本内容检查与插件 `SCRIPT_INDIRECTION` 覆盖，未单独成族。
+- [ ] **`shutdown /a` 这类「中止/查询」形态被既有规则一刀切拦掉（2026-12-04 登记，既有过拦）**：
+      ps1/sh 早有一条 `shutdown|reboot|halt|poweroff` 的宽判据，`shutdown /a`（中止关机）也被拒；
+      B4 新增的是「`/s|/r|/p` 才拒」，但既有宽判据先命中。放松属 D12 敏感方向，需独立一轮 + 五端同步，
+      故本轮只登记，并在两个套件里写明「这条 allow 期望故意不写」。
 - [x] **Cursor 适配器两条真缺陷（2026-12-04 修）**：① 纯空白 body（`"   "`）落到「无 tool_name → exit 0」＝**放行**
       （`ConvertFrom-Json` 对空白不抛异常，所以 `catch` 兜不住）；现空白 body、非对象、缺 `tool_name` 一律 deny。
       ② 适配器写死 `$PSHOME\powershell.exe`，一旦被 pwsh 7 拉起（`$PSHOME` 是 PowerShell 7 目录）就找不到引擎，

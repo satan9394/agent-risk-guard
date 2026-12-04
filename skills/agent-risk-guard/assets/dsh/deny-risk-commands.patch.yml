@@ -146,3 +146,14 @@
           # 与 B2 同思路：命令文本干净、危险内容在载荷里。判据只认「解释器 + 编码命令开关」，
           # 别名按 PowerShell 的无歧义前缀枚举，避免 -e 命中 -ExecutionPolicy 这类正常参数。
           - { re: '\b(?:powershell|pwsh)(?:\.exe)?[^|;&\r\n]{0,120}?-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)(?=\s|$)', reason: '高危：powershell -EncodedCommand 的 base64 载荷无法静态验证，按 fail-closed 拒绝；请改写成 .ps1 用 -File 执行（会走脚本内容检查）（B3）' }
+          # ---- B4（2026-12-04 审计）：系统篡改族 + 容器特权 ----
+          # 与 core defaultDenyRules() B4 段 / ps1 段 41 / sh 段 24 / 插件 detectSystemTamper 同源。
+          # 一律「客户端在命令位 + 危险子命令/开关」合取：裸 reg / 裸 bcdedit（枚举）/ 裸 icacls（读 ACL）放行。
+          - { re: '(?:^|[;&|])\s*reg(?:\.exe)?\s+delete\b', reason: '高危：注册表删除（reg delete）不可逆，且能关掉安全设置（B4）' }
+          - { re: '(?:^|[;&|])\s*bcdedit(?:\.exe)?\b[^|;&\r\n]{0,160}/(?:delete|deletevalue|set|setvalue|import|restore|cleanup)\b', reason: '高危：改启动配置（bcdedit /delete 等）可让机器起不来（B4）' }
+          - { re: '(?:^|[;&|])\s*takeown(?:\.exe)?\b[^|;&\r\n]{0,80}/f\b', reason: '高危：takeown /f 夺取系统文件所有权（B4）' }
+          - { re: '(?:^|[;&|])\s*icacls(?:\.exe)?\b[^|;&\r\n]{0,160}/(?:grant|deny|setowner|reset)\b', reason: '高危：icacls 改权限（/grant 等）可绕过门禁与系统保护（B4）' }
+          - { re: '(?:^|[;&|])\s*certutil(?:\.exe)?\b[^|;&\r\n]{0,80}-(?:urlcache|decode|decodehex|encode|addstore|importpfx|verifyctl)\b', reason: '高危：certutil 下载/解码/装证书（取回即执行与信任篡改的常见载体）（B4）' }
+          - { re: '(?:^|[;&|])\s*shutdown(?:\.exe)?\s+/(?:s|r|p)(?:\s|$)', reason: '高危：关机/重启/断电会把未落盘的改动丢掉，Agent 不应自行执行（B4）' }
+          - { re: '(?:^|[;&|])\s*(?:Restart-Computer|Stop-Computer)\b', reason: '高危：Agent 不应自行重启/关闭本机（B4）' }
+          - { re: '\bdocker\s+(?:run|create)\b[^|;&\r\n]{0,160}--privileged\b', reason: '高危：docker --privileged 等于把宿主交给容器（B4）' }

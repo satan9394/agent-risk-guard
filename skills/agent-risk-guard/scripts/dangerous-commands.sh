@@ -793,5 +793,33 @@ if printf '%s' "$cmd" | grep -qiE '(^|[^[:alnum:]_])(powershell|pwsh)(\.exe)?[^|
     deny_command "powershell -EncodedCommand payload cannot be verified statically - fail-closed."
 fi
 
+# 24) B4（2026-12-04 审计）：系统篡改族 + 容器特权。
+#     与 core defaultDenyRules() B4 段 / ps1 段 41 / DSH patch B4 / 插件 detectSystemTamper 同源。
+#     判据一律「客户端在命令位 + 危险子命令/开关」合取：裸 reg / 裸 bcdedit（枚举）/ 裸 icacls（读 ACL）放行。
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*reg(\.exe)?[[:space:]]+delete([[:space:]]|$)'; then
+    deny_command "Registry deletion (reg delete) is irreversible."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*bcdedit(\.exe)?[^|;&]{0,160}/(delete|deletevalue|set|setvalue|import|restore|cleanup)([[:space:]]|$)'; then
+    deny_command "Boot configuration change (bcdedit) can make the machine unbootable."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*takeown(\.exe)?[^|;&]{0,80}/f([[:space:]]|$)'; then
+    deny_command "takeown /f takes ownership of protected files."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*icacls(\.exe)?[^|;&]{0,160}/(grant|deny|setowner|reset)([[:space:]]|$)'; then
+    deny_command "icacls permission change (/grant etc.) can bypass the guard."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*certutil(\.exe)?[^|;&]{0,80}-(urlcache|decode|decodehex|encode|addstore|importpfx|verifyctl)([[:space:]]|$)'; then
+    deny_command "certutil fetch/decode/certificate import is a common fetch-and-execute carrier."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*shutdown(\.exe)?[[:space:]]+/(s|r|p)([[:space:]]|$)'; then
+    deny_command "Powering off or rebooting loses unsaved work; an agent should not do it."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*(Restart-Computer|Stop-Computer)([[:space:]]|$)'; then
+    deny_command "An agent should not restart or stop this machine."
+fi
+if printf '%s' "$cmd" | grep -qiE 'docker[[:space:]]+(run|create)[^|;&]{0,160}--privileged([[:space:]]|$)'; then
+    deny_command "docker --privileged hands the host to the container."
+fi
+
 # ===== 未匹配 — 放行 =====
 exit 0

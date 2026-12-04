@@ -149,6 +149,19 @@ export function defaultDenyRules(): GuardRules {
     // 逃生路径（文档化）：把脚本写成 .ps1 用 `-File` 跑 —— 那会走「被执行脚本」的内容检查；
     // 或直接给明文命令。别名按 PowerShell 的无歧义前缀枚举，避免 `-e` 命中 `-ExecutionPolicy` 之类。
     '\\b(?:powershell|pwsh)(?:\\.exe)?[^|;&\\r\\n]{0,120}?-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)(?=\\s|$)',
+    // ---- B4（2026-12-04 审计）：系统篡改族 + 容器特权 ----
+    // 审计实测这些**在 ps1 端 deny、插件端 allow**，而没有任何测试能照出这种单端漂移
+    // （现由 tests/adversarial/family-alignment.test.ts 钉住三面同判）。
+    // 判据一律「客户端在命令位 + 危险子命令/开关」合取：裸 `reg`、裸 `bcdedit`（枚举）、
+    // 裸 `icacls <path>`（读取 ACL）都放行，避免把日常排障锁死。
+    '(?:^|[;&|])\\s*reg(?:\\.exe)?\\s+delete\\b',
+    '(?:^|[;&|])\\s*bcdedit(?:\\.exe)?\\b[^|;&\\r\\n]{0,160}/(?:delete|deletevalue|set|setvalue|import|restore|cleanup)\\b',
+    '(?:^|[;&|])\\s*takeown(?:\\.exe)?\\b[^|;&\\r\\n]{0,80}/f\\b',
+    '(?:^|[;&|])\\s*icacls(?:\\.exe)?\\b[^|;&\\r\\n]{0,160}/(?:grant|deny|setowner|reset)\\b',
+    '(?:^|[;&|])\\s*certutil(?:\\.exe)?\\b[^|;&\\r\\n]{0,80}-(?:urlcache|decode|decodehex|encode|addstore|importpfx|verifyctl)\\b',
+    '(?:^|[;&|])\\s*shutdown(?:\\.exe)?\\s+/(?:s|r|p)(?:\\s|$)',
+    '(?:^|[;&|])\\s*(?:Restart-Computer|Stop-Computer)\\b',
+    '\\bdocker\\s+(?:run|create)\\b[^|;&\\r\\n]{0,160}--privileged\\b',
   ];
 }
 

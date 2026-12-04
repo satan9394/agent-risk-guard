@@ -154,6 +154,22 @@ run_case 'sudo powershell -enc SQBFAFgA' deny
 run_case 'powershell -ExecutionPolicy Bypass -File ./x.ps1' allow
 run_case 'powershell -NoProfile -Command Get-Date' allow
 run_case 'rg "-EncodedCommand" docs/' allow
+# ---- B4（2026-12-04 审计）：系统篡改族 + 容器特权 ----
+run_case 'reg delete HKCU\Software\Foo /f' deny
+run_case 'bcdedit /delete {current}' deny
+run_case 'takeown /f C:\Windows\System32\drivers\etc\hosts' deny
+run_case 'icacls C:\tools /grant Everyone:F' deny
+run_case 'certutil -decode a.b64 b.exe' deny
+run_case 'shutdown /s /t 0' deny
+run_case 'Restart-Computer -Force' deny
+run_case 'docker run --privileged -v /:/host alpine sh' deny
+# 误伤防线：只读/枚举形态放行
+run_case 'reg query HKCU\Software' allow
+run_case 'bcdedit' allow
+run_case 'icacls C:\tools' allow
+run_case 'docker run alpine echo hi' allow
+# 注：`shutdown /a`（中止关机）仍 deny —— 既有 `shutdown|reboot|halt|poweroff` 一刀切，属既有过拦，
+# 已登记 docs/TODO.md；放松属 D12 敏感方向，不夹带在本轮规则扩面里。
 
 echo "PASS: $pass/$total"
 [ "$pass" = "$total" ] && exit 0 || exit 1

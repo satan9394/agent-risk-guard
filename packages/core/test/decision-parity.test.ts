@@ -535,6 +535,15 @@ export const DECISION_CORPUS: DecisionCase[] = [
   { id: 'B3 sudo 前缀 + -enc', payload: J('sudo powershell -enc SQBFAFgA'), expect: 'deny', note: '前缀形态：包装词不得让判据失效' },
   { id: 'B3 反向：-ExecutionPolicy 不是 -e', payload: J('powershell -ExecutionPolicy Bypass -File .\\x.ps1'), expect: 'allow', note: '★关键误伤守卫：`-E…` 不得被 `-e` 别名吃掉' },
   { id: 'B3 反向：-Command 明文', payload: J('powershell -NoProfile -Command Get-Date'), expect: 'allow' },
+  // ── B4（2026-12-04 审计）：系统篡改族 + 容器特权（原本 ps1 deny / 插件 allow）───────────
+  // 判据 = 「客户端在命令位 + 危险子命令/开关」合取；下面两条反向条盯住只读/枚举形态不得被吃掉。
+  { id: 'B4 reg delete', payload: J('reg delete HKCU\\Software\\Foo /f'), expect: 'deny' },
+  { id: 'B4 bcdedit /delete', payload: J('bcdedit /delete {current}'), expect: 'deny' },
+  { id: 'B4 takeown /f', payload: J('takeown /f C:\\Windows\\System32\\drivers\\etc\\hosts'), expect: 'deny' },
+  { id: 'B4 docker --privileged', payload: J('docker run --privileged -v /:/host alpine sh'), expect: 'deny' },
+  { id: 'B4 反向：reg query', payload: J('reg query HKCU\\Software'), expect: 'allow' },
+  { id: 'B4 反向：裸 bcdedit（枚举）', payload: J('bcdedit'), expect: 'allow' },
+  { id: 'B4 反向：docker run 无特权', payload: J('docker run alpine echo hi'), expect: 'allow' },
 ];
 
 /**
