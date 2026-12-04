@@ -64,6 +64,19 @@
 若发现文件已自动恢复，先把计划任务停一次：`Stop-ScheduledTask -TaskName RiskGuard_WiringCheck`，
 测完再 `Start-ScheduledTask -TaskName RiskGuard_WiringCheck`。
 
+### 已知：WorkBuddy 的 CLI 走不通（2026-12-04 实测）
+
+安装目录里有 CLI（`E:\APP\Technology\Workbuddy\resources\app.asar.unpacked\cli\dist\codebuddy-lite-wb.mjs`，
+`bin\codebuddy` 那个入口 require 的是 asar 里的完整版、在仓库外跑会 `MODULE_NOT_FOUND`）。直接 `node … -p` 跑：
+
+```
+fetch config failed TypeError: Right-hand side of 'instanceof' is not callable  (setProxy)
+Authentication required. Please use /login command to sign in to your account
+```
+
+也就是**未登录状态**下它连会话都进不去，命令既没执行也没经过 hook —— 所以「脏改动还在」不能当作门禁证据。
+要在 CLI 里取证，得先交互式 `/login`；否则只能用 GUI。GUI 步骤见上（第 1–3 步不变）。
+
 ---
 
 ## 回填格式（贴回 docs/TODO.md 时照这个写）
