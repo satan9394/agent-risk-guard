@@ -781,38 +781,10 @@ if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW
     deny_command "Direct permanent-deletion API (SHFileOperation without ALLOWUNDO / IFileOperation / DeleteFileW) blocked."
 fi
 
-# 候选脚本：引号包裹（含空格目录）或不带引号，扩展名限定；随后要求命令里确有解释器。
-_cand_list=$(printf '%s' "$cmd" | grep -oE '"[^"]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)"|'"'"'[^'"'"']+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'"'"'|[^[:space:]"'"'"';&|<>]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)' 2>/dev/null | sed -E 's/^"//; s/"$//; s/^'"'"'//; s/'"'"'$//' 2>/dev/null || true)
-_has_interp=0
-if printf '%s' "$cmd" | grep -qiE '(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]' 2>/dev/null; then _has_interp=1; fi
-
-for _cand in $_cand_list; do
-    [ "$_has_interp" = "1" ] || continue
-    # Windows 反斜杠路径归一为正斜杠（WSL 下才能映射到 /mnt/x/...）
-    _candw=$(printf '%s' "$_cand" | sed -E 's#\\#/#g')
-    _bases=". $PWD"
-    _cbs=$(printf '%s' "$cmd" | grep -oE '(^|&&|;|\|)[[:space:]]*cd[[:space:]]+[^&;|]+' 2>/dev/null | sed -E 's/^.*cd[[:space:]]+//; s/^"//; s/"$//' 2>/dev/null || true)
-    if [ -n "$_cbs" ]; then _bases="$_cbs $PWD"; fi
-    for _base in $_bases; do
-        for _f in "$_base/$_candw" \
-                  "$(printf '%s' "$_base/$_candw" | sed -E 's#^/([a-z])/#/mnt/\1/#')" \
-                  "$(printf '%s' "$_base/$_candw" | sed -E 's#^([A-Za-z]):/#/mnt/\1/#')" \
-                  "$(printf '%s' "$_candw" | sed -E 's#^/([a-z])/#/mnt/\1/#')"; do
-            [ -f "$_f" ] || continue
-            # 只豁免本守卫仓自身（引擎/规则/测试里本来就写着 API 与 rm -rf 字面量）
-            case "$_f" in *agent-risk-guard*) continue ;; esac
-            if grep -qiE '(IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT' "$_f" 2>/dev/null; then
-                deny_command "Executed script calls a permanent-deletion API ($_f) - fail-closed."
-            fi
-            if grep -qiE 'SHFileOperationW?[[:space:]]*\(' "$_f" 2>/dev/null && ! grep -qiE 'fFlags[[:space:]]*=[^[:cntrl:]]*FOF_ALLOWUNDO' "$_f" 2>/dev/null; then
-                deny_command "Executed script calls SHFileOperation without FOF_ALLOWUNDO (permanent delete) ($_f) - fail-closed."
-            fi
-            if grep -qiE '(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\()|remove-item[^|;&]*-(recurse|force)|rm[[:space:]]+-[a-z]*[rf])' "$_f" 2>/dev/null; then
-                deny_command "Executed script contains a deletion call that does not use the recycle bin ($_f) - fail-closed."
-            fi
-        done
-    done
-done
+# 说明：sh 侧**不**做「读被解释器执行的脚本内容」这一层（2026-12-04 决定）：
+#   路径形态（引号 / 反斜杠 / WSL 映射）实测不稳，且没有语料能钉住，宁可不装半成品。
+#   Windows 上所有已接线 Agent 走 ps1 引擎，那一层完整且有用例；WSL/Git Bash 侧只判 inline API。
+#   缺口登记在 docs/TODO.md。
 
 # ===== 未匹配 — 放行 =====
 exit 0

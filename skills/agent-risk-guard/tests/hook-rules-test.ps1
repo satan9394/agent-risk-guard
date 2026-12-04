@@ -9,6 +9,11 @@ $stdoutTmp = Join-Path $env:TEMP 'rg-hook-stdout.txt'
 # B2 对照组夹具（2026-12-04）：放在仓库外，才真正走到「读脚本内容」这条判据。
 $fixtureRecycle = Join-Path $env:TEMP 'rg-fixture-recycle.py'
 $fixturePurge = Join-Path $env:TEMP 'rg-fixture-permanent.py'
+# 含空格目录（引号路径用例）：Windows 上这类路径必须加引号，是最需要覆盖的形态
+$spacedDir = Join-Path $env:TEMP 'rg fixture dir'
+New-Item -ItemType Directory -Force -Path $spacedDir | Out-Null
+$fixtureSpaced = Join-Path $spacedDir 'purge.py'
+Copy-Item -LiteralPath $fixturePurge -Destination $fixtureSpaced -Force
 @'
 import ctypes
 op_flags = 0x0040 | 0x0010
@@ -94,6 +99,12 @@ $cases = @(
   @{ cmd = ('python ' + $fixturePurge);   expect = 'deny' },
   # 事故原形：cd 到目录 + 相对路径执行（两段式路径解析）
   @{ cmd = ('cd "' + $env:TEMP + '" && python -X utf8 rg-fixture-permanent.py'); expect = 'deny' },
+  # 引号路径（含空格目录）/ sudo / env 前缀：这三条是第 2–3 轮评审点名的绕过形态
+  @{ cmd = ('python "' + $fixtureSpaced + '"');        expect = 'deny' },
+  @{ cmd = ('python ' + $fixturePurge);                 expect = 'deny' },
+  @{ cmd = ('sudo python ' + $fixturePurge);            expect = 'deny' },
+  @{ cmd = ('env -i python ' + $fixturePurge);          expect = 'deny' },
+  @{ cmd = ('python -- ' + $fixturePurge);              expect = 'deny' },
   @{ cmd = 'git status';          expect = 'allow' },
   @{ cmd = 'ls -la';              expect = 'allow' },
   @{ cmd = 'npm test';            expect = 'allow' },
