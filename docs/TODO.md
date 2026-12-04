@@ -48,12 +48,12 @@
 
 > A 段报告：`tasks/orchestrator/LOCAL_AGENT_AUDIT_REPORT_20261203.md`；已落地的六条 P0 见 `CHANGELOG.md` 同日条目。
 
-- [ ] **版本刷新 + 10 端 D3 重取（本轮决定延后）**：`compatibility.json` 记录的版本已落后本机实测 10 端
-  （claude 2.1.336 / codex 0.174.0 / opencode 2.4.4 / copilot 1.0.120 / grok 1.0.100 / kimi 2.9.0 /
-  mcode 0.8.2 / omp 19.4.3 / pi 1.8.0 / agy 1.5.24；dsh 0.2.2-rc.5 / cursor 2026.11.19 / devin 3000.14.30821 未变）。
-  **不得只改版本号**：硬约束 5 要求 D3 有真实会话，改版本必须逐端重取（约 10 次会话）。
-  本轮只做的一件事：用真实会话复验了 4 端（claude / kimi / mcode / opencode）在新版本上 deny + allow 仍成立，
-  证据 `tasks/orchestrator/rg-evidence-20261203/R2-real-agents.txt`。
+- [x] **版本刷新 + 10 端 D3 重取（2026-12-04 已闭环）**：`compatibility.json` 的 `componentInventory.version`
+  已按逐端 `--version` 实值刷新，10 端各有一轮真实会话（deny 原文 + 脏改动存活 + `git stash list` 空 + allow 真实执行），
+  证据 `tasks/orchestrator/rg-evidence-20261204/`，逐端判定 `tasks/orchestrator/AGENT_ADAPT_20261204.md`。
+  本轮附带修掉一个 **P0**：Pi / omp 共用扩展曾只经 `RG_CMD` 驱动桥，桥自 2026-12-03 起忽略该变量，
+  两端在新版本上把 `git reset --hard` 放行执行；扩展已改走 stdin 载荷，回归见 `tests/adapter/pi-extension.test.ts`。
+  Cursor 桌面端 3.32.24 只登记版本（桌面会话未取），cursor-agent 版本未变故 D3 沿用。
 - [ ] **`check-compatibility-docs` 的名字比职责大（P2，只登记不改）**：它只校验 D0–D4 措辞与遗留术语，
   不校验「文档与 `compatibility.json` 一致」。本轮反向证伪：把 `claude-code.enforcement` 改成 `soft`，
   matrix 闸门变红而它**仍绿**。改名或扩权的收益低于破坏面，维持现状并在文档里写清。

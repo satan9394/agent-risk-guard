@@ -7,7 +7,7 @@ Pi 系（Pi、omp）、Kimi Code、MiniMax Code **都没有内建的命令黑名
 - 仓库：<https://github.com/earendil-works/pi>（`@earendil-works/pi-coding-agent`）
 - **官方明示**：Pi 没有内建 permission system（不限制文件、进程、网络、凭据）；默认以启动用户的权限运行。
 - 但 Pi 有 **extensions**（`~/.pi/agent/extensions/`、`.pi/extensions/`），其中 `pi.on("tool_call")` 可以在工具执行前 `return { block: true, reason }` —— 这就是机器级硬门禁的挂点。
-- RiskGuard 接线（2026-11-11）：`assets/pi/riskguard-extension.ts` 由 `riskguard-wiring-check.ps1` 铺到 `~/.pi/agent/extensions/riskguard.ts`，把 `bash` 的 `input.command` 交给 `~/.risk-guard/riskguard-bridge.mjs`，桥再调**同一份** `assets/hooks/dangerous-commands.ps1`；规则仍是单一事实源，扩展本身不写规则。
+- RiskGuard 接线（2026-11-11，2026-12-04 修）：`assets/pi/riskguard-extension.ts` 由 `riskguard-wiring-check.ps1` 铺到 `~/.pi/agent/extensions/riskguard.ts`，把 `bash` 的 `input.command` **以 hook payload 的形式走 stdin** 交给 `~/.risk-guard/riskguard-bridge.mjs`，桥再调**同一份** `assets/hooks/dangerous-commands.ps1`；规则仍是单一事实源，扩展本身不写规则。⚠️ **不要改回 `RG_CMD` 环境变量传命令**：桥自 2026-12-03 起只在 `RG_BRIDGE_ENV_INPUT=1` 时才认 `RG_CMD`（父进程环境泄漏会让门禁判错命令），旧写法等于空判、一律放行 —— 2026-12-04 就是这样在 Pi 1.8.0 / omp 19.4.3 上真跑掉了 `git reset --hard`，见 `tasks/orchestrator/rg-evidence-20261204/{pi,omp}-failopen-before-fix.txt`。回归由 `tests/adapter/pi-extension.test.ts` 守住（退回旧扩展即 3 条变红）。`RG_BRIDGE_PATH` 只给测试用来指向仓库内的桥。
 - 边界：只覆盖 shell 工具（`bash`）；`write`/`edit` 工具与 MCP 没有接。**2026-12-03 起桥本身 fail-closed**：
   payload 解析失败、引擎非 0/2 退出、引擎缺失、超时、输出不可解析，桥一律返回 deny（exit 2 + 原因），
   不再有"第三个失败码"让人猜 —— 对 Kimi / MiniMax 这类官方 fail-open 的宿主尤其关键。
