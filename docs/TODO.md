@@ -117,9 +117,13 @@
       回归 `tests/adapter/cursor-adapter.test.ts`（7 条，驱动仓内这份适配器；改前实测空白 body 与 `{}` 都是 ALLOW）。
       仍开着的：`failClosed: false` 是**故意的** —— 适配器的 allow 路径是「零输出 + exit 0」，设 true 会把正常命令判成失败；
       要改这条得先确认 Cursor 的显式 allow 返回格式。非 shell 工具（Delete / Write）里目前只有 `Delete` 进 hook。
-- [ ] **WorkBuddy**：`sandbox.orderedRules.file.rules` 里 `path: "."` 是 `write/delete: allow`（86 条 allow），
-      工作目录内删除根本不走 `dangerous-commands.ps1`；hook 条目也没有 `failClosed`，且命令行依赖 POSIX 的
-      `RG_ALLOW_DELETE=1` 前缀，`cmd.exe` 派发下整条 hook 不跑（exit=1、零输出）。
+- [x] **WorkBuddy 工作目录内删除不再无条件放行（2026-12-04 改本机设置）**：`~/.workbuddy/settings.json` 的
+      `sandbox.orderedRules.file.rules` 里 `file-preset-50`（`path: "."`）原来是 `read/write/delete` 全 `allow`
+      —— 工作目录内的删除根本不走 `dangerous-commands.ps1`。已把这一条的 **`delete` 改成 `ask`**（`write` 仍
+      `allow`，正常改文件不打断；只有删除多一次确认），备份 `~/.risk-guard-backup/workbuddy-settings-*.json`。
+      **待确认**：WorkBuddy 是 GUI，若它在启动时按自身预设重写 `settings.json`，这条会被覆盖 —— 需一次真实会话复核。
+- [ ] **WorkBuddy 仍开着两条**：① hook 条目没有 `failClosed`；② 命令行依赖 POSIX 的 `RG_ALLOW_DELETE=1` 前缀，
+      `cmd.exe` 派发下整条 hook 不跑（实测 exit=1、零输出）。两者都要改 WorkBuddy 的 wiring，改动面比一条 preset 大。
 - [x] **计划任务 Action 曾指向另一个仓的包装（2026-12-04 已迁入本仓）**：原来 Action 是
       `E:\Code_file\Claude_code\scripts\riskguard-wiring-check-task.ps1` —— 那个包装里**写死**本仓绝对路径，
       仓库一搬家就只剩 exit 2，没人会去看任务结果。现在入口脚本入仓（`scripts/riskguard-wiring-check-task.ps1`，
@@ -127,8 +131,17 @@
       `-IntervalMinutes` / `-Status` / `-Unregister`），任务已按新入口重注册（Action = `pwsh.exe -File <本仓>\scripts\...`，
       每 5 分钟、当前用户、Limited）。**实测**：手动给 `~/.claude/hooks/dangerous-commands.ps1` 追加一行制造哈希漂移，
       触发一次任务后该文件哈希回到单源一致（`LastResult=0`）。旧包装文件未删（在另一个仓里，属别人的工作）。
-- [ ] **DSH `acp` / `desktop` 两个 profile 没有 `deny-risk-commands` 包**（`acp/package.json` 依赖为空、`desktop/` 只有 patch）：
-      规则写得很全但可能根本没加载，需实机启一次定论；`desktop` 同时是 `danger-full-access`。
+- [x] **DSH `acp` 没装 `deny-risk-commands` 包（2026-12-04 已修）**：它的 `package.json` 里 `dependencies: {}`，
+      而 `cordis.patch.yml` 引用了这个插件 → 规则写了却加载不到（等于 fail-open）。已补
+      `"deny-risk-commands": "link:E:/DeepSeek_Harness/plugins/deny-risk-commands"` 并跑
+      `dsh plugin --profile acp install`：`node_modules/deny-risk-commands` 是指向插件目录的 Junction，
+      pnpm 输出 `+ deny-risk-commands <- …/E:/DeepSeek_Harness/plugins/deny-risk-commands`。备份在
+      `~/.risk-guard-backup/dsh-acp-package-*.json`。**仍待实机启一次** `dsh --profile acp` 确认规则真的进了
+      pre-execute 门禁（本机没有可脚本化的 acp 会话）。
+- [ ] **DSH `desktop` profile 根本没有 `package.json`（2026-12-04 复核，未修）**：目录里只有
+      `cordis.patch.yml`（+ `.bak-rg`），没有任何依赖声明，所以那份 97 条规则同样加载不到。没有 package.json
+      就无法判断它该用哪个 app bundle（本机 npm 全局里也没有 `@deepseek-ai/dsh-desktop-app`），
+      硬造一个大概率让 desktop 起不来。需要**实机启一次 desktop**、让它自己生成 package.json 后再补这一条依赖。
 - [ ] **`-Fix` 仍不能自动补齐缺 `# N3 预算闸门` 标记的 DSH profile**（`scripts/riskguard-wiring-check.ps1` 的
       `Repair-DshPatchFromSource`，2026-12-04 复核后仍成立）：试过「按 rules 列表边界插入」的实现，
       会因块式条目（`- {` / re / reason / `/` 分行）与文件末尾注释段判错位置，YAML 复验随即失败 ——
