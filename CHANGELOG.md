@@ -21,10 +21,73 @@
   命令文本是 `python purge-recycle-selected.py`，没有任何删除动词/API 名字，五面判据全部放行。
   两层根因：① 规则面没有「永久删除 API」这一族；② 判据只看命令字符串，删除逻辑在被解释器执行的文件里。
   修复：单源新增 `SHFileOperation` / `IFileOperation` / `DeleteFileW` / `RemoveDirectoryW`（要求调用括号，
-  检索与文档提及不误伤）与 `MOVEFILE_DELAY_UNTIL_REBOOT`；ps1 与 sh 引擎新增**被解释器执行脚本的内容检查**
+  检索与文档提及不误伤）与 `MOVEFILE_DELAY_UNTIL_REBOOT`；**ps1 引擎**新增**被解释器执行脚本的内容检查**
   （解析 `cd` 目标与 `/e/…` 路径、≤512KB；`SHFileOperation` 仅当 `fFlags` 赋值含 `FOF_ALLOWUNDO` 才当回收站删除）；
-  OpenCode 插件补永久删除 API / 脚本间接两个 detector。事故原命令在 ps1 与 sh 双引擎现在均被拒绝，
+  OpenCode 插件补永久删除 API / 脚本间接两个 detector。事故原命令在 ps1 双引擎现在均被拒绝，
   对照组 `safe-bulk-delete.py` 仍放行。复盘见 `tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。
+  **sh 引擎这一层故意不做**（路径形态在评审里反复产生假放行），只保留内联 API 判据，缺口见 `docs/TODO.md`。
+
+- **WorkBuddy 的 hook 在 cmd.exe 派发下整条失败（2026-12-04 修）**。workbuddy 的接线原来是 POSIX 形式
+  `RG_ALLOW_DELETE=1 "C:/…/powershell.exe" -NoProfile … -File "…\dangerous-commands.ps1"`；WorkBuddy 用
+  cmd.exe 派发 hook，实测直接 `'RG_ALLOW_DELETE' is not recognized`、exit 1、零输出 —— 在 hook 语义里
+  就是**放行**，门禁等于不存在。现在命令是纯 `powershell.exe -File <包装脚本>`（`cmd.exe` / `pwsh` / POSIX
+  都能跑），委派开关移进包装脚本。安装器、`doctor` 判据与提示、巡检三处同步；真机经 cmd.exe 复核 4/4：
+  不可逆 deny、脚本内永久删除 API deny、删除类按委派 allow、`-enc` deny。
+  包装脚本刻意**纯 ASCII**：Windows PowerShell 5.1 把无 BOM 的 UTF-8 当 ANSI 读，中文注释实测会把下一行的
+  `$env:` 赋值吃进注释里，委派静默失效而表面仍「接线一致」。
+
+- **Cursor 的放行改为显式 + `failClosed` 打开（2026-12-04）**。原先适配器对 allow 是**零输出**，
+  所以只能靠 `failClosed:false` 兜着 —— 代价是适配器崩溃/超时静默放行。现在适配器对 allow 输出
+  `{"permission":"allow"}`（Cursor 官方 hook 文档：`preToolUse` 输出 `permission` 取 allow/deny，
+  `ask` 被接受但不生效），放行不再依赖空输出，`hooks.json` 的 `failClosed` 随之置 `true`：
+  崩溃 / 超时 / 非法输出一律**拦**。巡检的判据与提示同步；`cursor-adapter.test.ts` 增加「allow 必须显式」
+  的断言。若某个 Cursor 版本不认 `permission: allow`，表现是命令被拦（方向安全、立刻可察觉），
+  真机行为的确认仍登记在 `docs/TODO.md`。
+
+- **sh 引擎在 macOS 的 bash 3.2 上语法错（2026-12-04 修）**。上一版把脚本内容检查里的 `cd` 目标遍历改成了
+  `IFS=换行`，但生成候选路径那段还留着 `case` —— bash 3.2 在 `$( … )` 里遇到 `case` 的 `/*)` 会把那个 `)`
+  当成命令替换的结尾，于是 `;;` 落在替换外面，`bash -n` 直接 `syntax error near unexpected token ';;'`。
+  现改成纯 `if` 判断（前导 `/`、`盘符:/`、相对路径三分支），不再有 `case` 出现在命令替换里。
+
+- **sh 引擎补齐「读被执行脚本内容」层（2026-12-04）**。事故那类绕过的根在「危险内容写在脚本里」：
+  ps1 侧上一轮已覆盖，sh 侧只判内联 API —— WSL / Git Bash 上的 Agent 一直是缺口。
+  这次重做而不是照抄：**先把候选路径解析成绝对路径再判「是否本守卫仓」**（上一版把 `/tmp/x.py` 拼成
+  `$PWD/tmp/x.py`，`[ -f ]` 全部落空 → 静默放行）；`cd` 目标逐行读取，带空格的引号目录不再被词分割；
+  所有可能返回非零的 `grep`/`sed` 都带 `|| true`（`set -euo pipefail` 下任何一次无匹配都会让引擎零输出）。
+  语料进 `sh-hook-test.sh`（+12 条）：裸路径 / 引号路径（含空格目录）/ `sudo` / `env -i` / `python --` /
+  `cd`+相对路径 / `shutil.rmtree` 全部 deny；`FOF_ALLOWUNDO` 对照组、干净脚本、检索、本仓自测全部 allow。
+  同批补上「换拼法删除」：`.NET` 的 `[System.IO.File]::Delete` / `File.Delete(` / `DirectoryInfo.Delete(` 与
+  `fs-extra` 的 `remove(Sync)`、`rimraf` —— ps1 段 39、sh 段 25 与插件 `detectScriptDeletion` 三处同判据
+  （这三种同样是「写进脚本、命令文本干净」的删除实现）。
+
+- **插件缺族 + 没有跨面族对齐测试（2026-12-04，审计指出的结构缺口）**。插件不读规则表，每加一族要手写
+  detector；审计实测 `reg delete`、`bcdedit /delete`、`takeown /f`、`icacls /grant`、`certutil`、
+  `shutdown`、`docker --privileged` 这些**在 ps1 端 deny、插件端 allow**，而当时没有任何测试能照出来。
+  现八族同时补进五面（单源 / DSH patch / ps1 段 41 / sh 段 24 / 插件 `detectSystemTamper` + `CONTAINER_ESCAPE`），
+  判据一律「客户端在命令位 + 危险子命令/开关」合取（裸 `reg`、裸 `bcdedit` 枚举、裸 `icacls` 读 ACL 都放行）。
+  新增 `tests/adversarial/family-alignment.test.ts`：每族一条代表命令，要求**单源 / ps1 / 插件三面同时 deny**，
+  任一面放行即红并点名 —— 改前实测 **16 处跨面漏拦**，改后 0。同批把 `-EncodedCommand` 族也纳入语料。
+  教训写进测试：某些载荷（带 `http://` 的 certutil 下载形态）会让本机 Defender 直接拒绝创建进程
+  （`spawnSync EPERM`），空输出曾被误读成「引擎放行」，于是报出假缺口 —— 现在 spawn 失败即显式失败。
+
+- **「单源改动 5 分钟上生产」的底座修好（2026-12-04）**。计划任务 `RiskGuard_WiringCheck` 的 Action
+  原来指向**另一个仓**的包装 `E:\Code_file\Claude_code\scripts\riskguard-wiring-check-task.ps1`，
+  那份包装里写死本仓绝对路径 —— 仓库搬家后整条链只剩 `exit 2`，而没人会去看任务结果。现入口脚本入仓
+  （`scripts/riskguard-wiring-check-task.ps1`，`$repo` 由 `$PSScriptRoot` 推导，保留日志轮转与「健康时静默」），
+  注册也入仓（`scripts/register-wiring-check-task.ps1`，幂等，带 `-Status` / `-Unregister` / `-IntervalMinutes`）。
+  任务已按新入口重注册（`pwsh.exe -File <本仓>\scripts\riskguard-wiring-check-task.ps1`，每 5 分钟、当前用户、Limited）。
+  实测：给 `~/.claude/hooks/dangerous-commands.ps1` 追加一行制造哈希漂移 → 触发一次任务 → 该文件哈希回到单源一致。
+  同批把四个 DSH profile 的规则补齐到与单源**逐条一致（89 条）**；`Repair-DshPatchFromSource` 在缺
+  `# N3 预算闸门` 标记时仍不会自动补（试过按列表边界插入，块式条目会判错位置、YAML 复验失败，故不入仓），
+  但现在会**点名是哪个 profile**并说明需人工补齐，不再静默放弃。
+
+- **`powershell -EncodedCommand` 族的 base64 载荷没有判据（2026-12-04 补）**。`-enc` / `-ec` / `-e` 等
+  无歧义前缀把 base64 交给 PowerShell，既不经过 `iex`、也不需要任何危险字面量，ps1 与 sh 双端实测放行；
+  OpenCode 插件只在语句以 `powershell` 开头且写成 `-ec`/`-encodedcommand` 时才认，别的形态同样漏。
+  这是与「脚本内永久删除 API」同一类绕过（危险内容不在命令文本里）。现五面同源判据：
+  「解释器 + 编码命令开关」即拒（fail-closed），别名按 PowerShell 的无歧义前缀枚举，`-ExecutionPolicy`
+  不会被 `-e` 吃掉；逃生路径是写成 `.ps1` 用 `-File` 跑（走脚本内容检查）或直接给明文。
+  语料：`decision-parity`（跨端 ps1×sh）、ps1 `hook-rules-test`、sh `sh-hook-test`、插件 `opencode-guard-reregress`。
 
 - **Pi / omp 的 shell 门禁在 1.8.0 / 19.4.3 上完全不生效（2026-12-04 复现并修复）**。
   `assets/pi/riskguard-extension.ts` 一直只用 `RG_CMD` 环境变量把命令交给共用桥，而桥自 2026-12-03 起

@@ -87,6 +87,7 @@ $srcCursorAdapter = Join-Path $repo 'assets\hooks\cursor-riskguard-adapter.ps1'
 $srcCopilotAdapter = Join-Path $repo 'assets\hooks\copilot-riskguard-adapter.ps1'
 $srcGrokAdapter = Join-Path $repo 'assets\hooks\grok-riskguard-adapter.ps1'
 $srcDevinAdapter = Join-Path $repo 'assets\hooks\devin-riskguard-adapter.ps1'
+$srcWorkbuddyWrapper = Join-Path $repo 'assets\hooks\dangerous-commands-workbuddy-wrapper.ps1'
 Write-Check '单源 ps1 存在' (Test-Path $srcPs1) $srcPs1
 Write-Check '单源 agy 适配器存在' (Test-Path $srcPs1Agy) $srcPs1Agy
 Write-Check '单源 opencode 存在' (Test-Path $srcOc) $srcOc
@@ -119,6 +120,10 @@ $ps1Targets = @(
   # 2026-09-21 新增：WorkBuddy（CodeBuddy Code 桌面版）的 hook 落点。此前完全不在巡检内，
   # 每次改单源都要靠人工记忆同步 —— 实测漏过两次（副本落后一版而巡检仍报 OK）。
   @{ dest = (Join-Path $userHome '.workbuddy\hooks\dangerous-commands.ps1');           src = $srcPs1;    label = 'workbuddy hooks' },
+  # 2026-12-04：WorkBuddy 的 hook 命令原来是 POSIX 前缀（`RG_ALLOW_DELETE=1 "<exe>" …`），
+  # cmd.exe 派发下直接失败（'RG_ALLOW_DELETE' is not recognized，exit 1 / 零输出＝放行）。
+  # 现在命令只指向这个包装脚本，开关写在脚本里 —— 三种 shell 都能跑，且开关不再依赖 shell 语法。
+  @{ dest = (Join-Path $userHome '.workbuddy\hooks\dangerous-commands-workbuddy.ps1');  src = $srcWorkbuddyWrapper; label = 'workbuddy wrapper' },
   # 2026-11-08 新增：Cursor（桌面 3.29.9 / cursor-agent 2026.11.05-86047df）。
   # 官方 hook 位置是 ~/.cursor/hooks.json + ~/.cursor/hooks/*；复用同一 ps1 规则引擎，
   # 只是事件名/返回格式由 hooks.json 适配（不新增任何规则）。
@@ -308,10 +313,14 @@ function Test-YamlSyntax([string]$path) {
 
 # 用「单源全文 + 生产文件 '# N3 预算闸门' 标记以下的用户尾部」重组 patch。
 # 返回 $true = 已写入且 YAML 复验通过；$false = 无 N3 标记或复验仍失败（需人工处理，不谎称已修复）。
+# 2026-12-04：没有 N3 标记的 profile（acp / desktop / headless / web）暂时无法自动补齐 —— 试过按
+#   rules 列表边界插入，实际会因块式条目（`- {` / re / reason / } 分行）与末尾注释段判错位置，
+#   YAML 复验随即失败。宁可不写，也不留一个「报成功但没补上」的假修复；人工补齐的做法与缺口
+#   见 docs/TODO.md。计划任务遇到这里会 exit 1 并在输出里点名 profile，属已知假红。
 function Repair-DshPatchFromSource([string]$dest, [string]$source, [string]$curText) {
   $n3Idx = $curText.IndexOf('# N3 预算闸门')
   if ($n3Idx -lt 0) {
-    Write-Host "  [Fix] 未找到 '# N3 预算闸门' 标记，无法保留用户尾部，放弃重组（需人工处理）" -ForegroundColor Yellow
+    Write-Host ("  [Fix] {0} 无 '# N3 预算闸门' 标记 → 无法安全重组，需人工补齐缺失规则（见 docs/TODO.md）" -f (Split-Path (Split-Path $dest -Parent) -Leaf)) -ForegroundColor Yellow
     return $false
   }
   $srcText = [System.IO.File]::ReadAllText($source, [System.Text.Encoding]::UTF8)
@@ -650,14 +659,15 @@ fs.writeFileSync(p, JSON.stringify(s, null, 2) + '\n', 'utf8');
 
 # ---- Cursor（2026-11-08 新增）----
 # 官方位置：~/.cursor/hooks.json（schema version 1）。与 Claude 不同，事件数组是**扁平项**：
-#   { "command": ..., "matcher": "Shell", "timeout": 20, "failClosed": false }
+#   { "command": ..., "matcher": "Shell|Delete", "timeout": 20, "failClosed": true }
 # 实测（Cursor 3.29.9 / cursor-agent 2026.11.05-86047df）：
 #   · preToolUse 的 tool_name 为 "Shell"，tool_input.command 是真实命令；deny 用 stdout
 #     {"permission":"deny",...} + exit 0，--force 下依然拦得住。
 #   · beforeShellExecution 只接审批层，--force 下 deny 会被绕过 → 不作为硬闸门。
-#   · failClosed 默认 false；设 true 会把「空输出」判成失败并拦截，而 ps1 引擎用空输出表示放行
-#     → 正常命令会被误拦。故显式写 failClosed:false，失败语义与 Claude Code hook 一致（崩溃/超时 fail-open）。
-#   · 非法 JSON 在 preToolUse 上由 Cursor 自身按拦截处理（不依赖 failClosed）。
+#   · 2026-12-04：适配器改为**allow 也输出** `{"permission":"allow"}`（Cursor 官方 schema：
+#     preToolUse 的 permission 取 allow/deny，`ask` 被接受但不生效）。既然放行不再依赖「空输出」，
+#     failClosed 可以打开 —— 崩溃 / 超时 / 非法输出一律拦，而不是静默放行。早先写 false 的理由
+#     （引擎用空输出表示放行，设 true 会误拦）已经随适配器的显式 allow 消失。
 $cursorHooks = Join-Path $userHome '.cursor\hooks.json'
 $cursorHookPath = Join-Path $userHome '.cursor\hooks\cursor-riskguard-adapter.ps1'
 $cursorCfgOk = $false
@@ -672,8 +682,8 @@ if (Test-Path $cursorHooks) {
   } catch { $cursorCfgOk = $false }
 }
 $cursorMatcher = if ($cursorEntry) { [string]$cursorEntry.matcher } else { '' }
-$cursorEntryOk = ($null -ne $cursorEntry) -and ($cursorMatcher -match 'Shell') -and ($cursorMatcher -match 'Delete') -and ([int]$cursorEntry.timeout -ge 10)
-Write-Check 'cursor hooks.json preToolUse（matcher 含 Shell 与 Delete）' ($cursorCfgOk -and $cursorEntryOk) $cursorHooks
+$cursorEntryOk = ($null -ne $cursorEntry) -and ($cursorMatcher -match 'Shell') -and ($cursorMatcher -match 'Delete') -and ([int]$cursorEntry.timeout -ge 10) -and ($cursorEntry.failClosed -eq $true)
+Write-Check 'cursor hooks.json preToolUse（matcher 含 Shell/Delete，failClosed 已开）' ($cursorCfgOk -and $cursorEntryOk) $cursorHooks
 
 if ((-not $cursorCfgOk -or -not $cursorEntryOk) -and $Fix) {
   if ((Test-Path $cursorHooks) -and (-not $cursorCfgOk)) {
@@ -706,19 +716,79 @@ if (entry) {
   entry.command = command;
   entry.matcher = 'Shell|Delete';
   entry.timeout = timeout;
-  if (entry.failClosed === undefined) entry.failClosed = false;
+  // 2026-12-04：适配器现在对 allow 也输出显式 {"permission":"allow"}（Cursor 官方 schema），
+  // 所以可以开 failClosed —— 崩溃/超时/非法输出会被拦，而不是静默放行。
+  entry.failClosed = true;
 } else {
-  cfg.hooks.preToolUse.push({ command, matcher: 'Shell|Delete', timeout, failClosed: false });
+  cfg.hooks.preToolUse.push({ command, matcher: 'Shell|Delete', timeout, failClosed: true });
 }
 fs.writeFileSync(target, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
 '@ | Set-Content -Path $cursorHelper -Encoding UTF8
     node $cursorHelper $cursorHooks $cursorHookPath 20
     if ($LASTEXITCODE -eq 0) {
       Write-Host "  [Fix] cursor hooks.json 已合并式写入 preToolUse（备份到 ~/.risk-guard-backup/）" -ForegroundColor Cyan
-      $issues = @($issues | Where-Object { $_ -ne 'cursor hooks.json preToolUse（matcher 含 Shell 与 Delete）' })
+      $issues = @($issues | Where-Object { $_ -ne 'cursor hooks.json preToolUse（matcher 含 Shell/Delete，failClosed 已开）' })
     } else {
       Write-Host "  [Fix] cursor hooks.json 恢复失败（node 退出码 $LASTEXITCODE）" -ForegroundColor Red
     }
+  }
+}
+
+# ---- WorkBuddy（2026-12-04）----
+# 问题：settings.json 的 hooks.PreToolUse 命令原来是 POSIX 前缀
+#   `RG_ALLOW_DELETE=1 "C:/…/powershell.exe" -NoProfile … -File "…\dangerous-commands.ps1"`，
+#   cmd.exe 派发时直接失败（实测 `'RG_ALLOW_DELETE' is not recognized`、exit 1、零输出＝放行）。
+# 现在命令必须只指向包装脚本（开关在脚本里），且**不得**再出现 `RG_ALLOW_DELETE=` 前缀。
+$wbSettings = Join-Path $userHome '.workbuddy\settings.json'
+$wbWrapper = Join-Path $userHome '.workbuddy\hooks\dangerous-commands-workbuddy.ps1'
+$wbCfgOk = $false; $wbEntryOk = $false
+if (Test-Path $wbSettings) {
+  try {
+    $wbCfg = Get-Content $wbSettings -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+    $wbCfgOk = $true
+    $wbEntries = @($wbCfg.hooks.PreToolUse | ForEach-Object { $_.hooks } | ForEach-Object { $_ } | Where-Object { $_ -and $_.command })
+    $wbEntry = $wbEntries | Where-Object { ([string]$_.command) -match 'dangerous-commands(-workbuddy)?\.ps1' } | Select-Object -First 1
+    if ($wbEntry) {
+      $wbCmd = [string]$wbEntry.command
+      $wbEntryOk = ($wbCmd -notmatch 'RG_ALLOW_DELETE=') -and ($wbCmd -match 'dangerous-commands-workbuddy\.ps1')
+    }
+  } catch { $wbCfgOk = $false }
+}
+Write-Check 'workbuddy hooks 命令走包装脚本（无 POSIX 环境变量前缀）' ($wbCfgOk -and $wbEntryOk) $wbSettings
+if ($wbCfgOk -and (-not $wbEntryOk) -and $Fix) {
+  Backup-File $wbSettings
+  $wbPs = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe'
+  $wbWrapperPosix = $wbWrapper.Replace('\', '/')
+  $wbHelper = Join-Path $env:TEMP 'riskguard-workbuddy-hooks.js'
+  @'
+const fs = require('fs');
+const target = process.argv[2];
+const wrapper = process.argv[3];
+const ps = process.argv[4];
+let cfg;
+try { cfg = JSON.parse(fs.readFileSync(target, 'utf8')); } catch (e) { process.exit(3); }
+if (!cfg || typeof cfg !== 'object') process.exit(3);
+if (!cfg.hooks || typeof cfg.hooks !== 'object') process.exit(3);
+if (!Array.isArray(cfg.hooks.PreToolUse)) process.exit(3);
+const command = ps + ' -NoProfile -ExecutionPolicy Bypass -File ' + (/[\s"]/.test(wrapper) ? '"' + wrapper + '"' : wrapper);
+let touched = 0;
+for (const entry of cfg.hooks.PreToolUse) {
+  if (!entry || !Array.isArray(entry.hooks)) continue;
+  for (const h of entry.hooks) {
+    if (h && typeof h.command === 'string' && /dangerous-commands(-workbuddy)?\.ps1/.test(h.command)) {
+      h.command = command; touched++;
+    }
+  }
+}
+if (touched === 0) process.exit(4);
+fs.writeFileSync(target, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+'@ | Set-Content -Path $wbHelper -Encoding UTF8
+  node $wbHelper $wbSettings $wbWrapperPosix $wbPs
+  if ($LASTEXITCODE -eq 0) {
+    Write-Host "  [Fix] workbuddy hooks 命令已改为指向包装脚本（备份到 ~/.risk-guard-backup/）" -ForegroundColor Cyan
+    $issues = @($issues | Where-Object { $_ -ne 'workbuddy hooks 命令走包装脚本（无 POSIX 环境变量前缀）' })
+  } else {
+    Write-Host "  [Fix] workbuddy hooks 改写失败（node 退出码 $LASTEXITCODE）" -ForegroundColor Red
   }
 }
 

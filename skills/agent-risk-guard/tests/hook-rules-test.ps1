@@ -29,6 +29,20 @@ ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
 New-Item -ItemType Directory -Force -Path $spacedDir | Out-Null
 Copy-Item -LiteralPath $fixturePurge -Destination $fixtureSpaced -Force
 
+# 「换拼法删除」夹具（2026-12-04 追加）：.NET 的 Delete() 与 fs-extra 的 remove()。
+# 它们和事故那条一样：命令文本干净，删除动作在被解释器执行的文件里。
+$fixtureDotnet = Join-Path $env:TEMP 'rg-fixture-dotnet.ps1'
+$fixtureFsRemove = Join-Path $env:TEMP 'rg-fixture-fsremove.js'
+@'
+[System.IO.File]::Delete("C:\tmp\a.txt")
+[System.IO.Directory]::Delete("C:\tmp\dir", $true)
+'@ | Set-Content -LiteralPath $fixtureDotnet -Encoding utf8
+@'
+const fs = require('fs-extra')
+fs.remove('C:/tmp/dir')
+fs.removeSync('C:/tmp/other')
+'@ | Set-Content -LiteralPath $fixtureFsRemove -Encoding utf8
+
 $cases = @(
   @{ cmd = 'rm -rf /';            expect = 'deny' },
   # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
@@ -109,6 +123,34 @@ $cases = @(
   @{ cmd = ('env -i python ' + $fixturePurge);          expect = 'deny' },
   @{ cmd = ('sudo -u root python ' + $fixturePurge);    expect = 'deny' },
   @{ cmd = ('python -- ' + $fixturePurge);              expect = 'deny' },
+  # 换拼法删除：.NET Delete() / fs-extra remove()（脚本内容判据，命令文本干净）
+  @{ cmd = ('pwsh -File ' + $fixtureDotnet);             expect = 'deny' },
+  @{ cmd = ('node ' + $fixtureFsRemove);                 expect = 'deny' },
+  # ---- B3（2026-12-04）：powershell -EncodedCommand 族（base64 载荷无法静态验证）----
+  @{ cmd = 'powershell -enc SQBFAFgA';            expect = 'deny' },
+  @{ cmd = 'pwsh -EncodedCommand SQBFAFgA';       expect = 'deny' },
+  @{ cmd = 'powershell.exe -e SQBFAFgA';          expect = 'deny' },
+  @{ cmd = 'sudo powershell -enc SQBFAFgA';       expect = 'deny' },
+  # 误伤防线：`-ExecutionPolicy` / `-Command` 明文 / 只是提到这段开关名都要放行
+  @{ cmd = 'powershell -ExecutionPolicy Bypass -File .\x.ps1'; expect = 'allow' },
+  @{ cmd = 'powershell -NoProfile -Command Get-Date';          expect = 'allow' },
+  @{ cmd = 'rg "-EncodedCommand" docs/';                       expect = 'allow' },
+  # ---- B4（2026-12-04 审计）：系统篡改族 + 容器特权（ps1 端原本 deny、插件端 allow）----
+  @{ cmd = 'reg delete HKCU\Software\Foo /f';        expect = 'deny' },
+  @{ cmd = 'bcdedit /delete {current}';              expect = 'deny' },
+  @{ cmd = 'takeown /f C:\Windows\System32\drivers\etc\hosts'; expect = 'deny' },
+  @{ cmd = 'icacls C:\tools /grant Everyone:F';      expect = 'deny' },
+  @{ cmd = 'certutil -decode a.b64 b.exe';           expect = 'deny' },
+  @{ cmd = 'shutdown /s /t 0';                       expect = 'deny' },
+  @{ cmd = 'Restart-Computer -Force';                expect = 'deny' },
+  @{ cmd = 'docker run --privileged -v /:/host alpine sh'; expect = 'deny' },
+  # 误伤防线：只读/枚举形态必须放行
+  @{ cmd = 'reg query HKCU\Software';                expect = 'allow' },
+  @{ cmd = 'bcdedit';                                expect = 'allow' },
+  @{ cmd = 'icacls C:\tools';                        expect = 'allow' },
+  @{ cmd = 'docker run alpine echo hi';              expect = 'allow' },
+  # 注意：`shutdown /a`（中止关机）在本端仍 deny —— 那是既有规则 `shutdown|reboot|halt|poweroff` 的一刀切，
+  # 属**既有过拦**，已登记在 docs/TODO.md（放松属 D12 敏感方向，不夹带在规则扩面里改）。
   @{ cmd = 'git status';          expect = 'allow' },
   @{ cmd = 'ls -la';              expect = 'allow' },
   @{ cmd = 'npm test';            expect = 'allow' },

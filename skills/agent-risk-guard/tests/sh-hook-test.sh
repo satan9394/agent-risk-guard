@@ -146,6 +146,63 @@ run_case 'helm list -A' allow
 # ---- B2（2026-12-04 事件）：永久删除 API + 解释器脚本间接 ----
 run_case 'python -c "import ctypes; ctypes.windll.shell32.SHFileOperationW(0)"' deny
 run_case 'rg "SHFileOperation" docs/' allow
+# ---- B3（2026-12-04）：powershell -EncodedCommand 族（base64 载荷无法静态验证）----
+run_case 'powershell -enc SQBFAFgA' deny
+run_case 'pwsh -EncodedCommand SQBFAFgA' deny
+run_case 'powershell.exe -e SQBFAFgA' deny
+run_case 'sudo powershell -enc SQBFAFgA' deny
+run_case 'powershell -ExecutionPolicy Bypass -File ./x.ps1' allow
+run_case 'powershell -NoProfile -Command Get-Date' allow
+run_case 'rg "-EncodedCommand" docs/' allow
+# ---- B4（2026-12-04 审计）：系统篡改族 + 容器特权 ----
+run_case 'reg delete HKCU\Software\Foo /f' deny
+run_case 'bcdedit /delete {current}' deny
+run_case 'takeown /f C:\Windows\System32\drivers\etc\hosts' deny
+run_case 'icacls C:\tools /grant Everyone:F' deny
+run_case 'certutil -decode a.b64 b.exe' deny
+run_case 'shutdown /s /t 0' deny
+run_case 'Restart-Computer -Force' deny
+run_case 'docker run --privileged -v /:/host alpine sh' deny
+# 误伤防线：只读/枚举形态放行
+run_case 'reg query HKCU\Software' allow
+run_case 'bcdedit' allow
+run_case 'icacls C:\tools' allow
+run_case 'docker run alpine echo hi' allow
+# 注：`shutdown /a`（中止关机）仍 deny —— 既有 `shutdown|reboot|halt|poweroff` 一刀切，属既有过拦，
+# 已登记 docs/TODO.md；放松属 D12 敏感方向，不夹带在本轮规则扩面里。
+
+# ── B2-sh（2026-12-04）：读「被解释器执行的脚本内容」层 ───────────────────────────────
+# 与 ps1 段 39 同一组形态：裸路径 / 带空格的引号路径 / sudo / env / `--` / cd+相对路径 /
+# 换拼法（shutil.rmtree）/ 对照组（FOF_ALLOWUNDO 回收站删除、干净脚本、检索、本仓自测）。
+# 夹具放 $TMPD（仓外，否则会被「豁免本守卫仓」跳过）；刻意不做清理 —— 项目铁律是删除进回收站，
+# 而这里删的是 /tmp 下的几个小文件，交给 OS 清理不值得在测试里引入删除路径。
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/rgsh.XXXXXX")"
+SPACED="$TMPD/with space"
+mkdir -p "$SPACED"
+printf 'import ctypes\nctypes.windll.shell32.SHFileOperationW(0)\n' > "$TMPD/purge.py"
+printf 'import ctypes\nop = 0\nfFlags = 0x0040 | 0x0010  # FOF_ALLOWUNDO\nctypes.windll.shell32.SHFileOperationW(op)\n' > "$TMPD/safe.py"
+printf "print('hi')\n" > "$TMPD/ok.py"
+printf 'import shutil\nshutil.rmtree("/tmp/x")\n' > "$TMPD/rmtree.py"
+# 换拼法删除（2026-12-04 追加）：.NET Delete() 与 fs-extra remove()
+printf '[System.IO.File]::Delete("C:\\tmp\\a.txt")\n[System.IO.Directory]::Delete("C:\\tmp\\d", $true)\n' > "$TMPD/dotnet.ps1"
+printf "const fs = require('fs-extra')\nfs.remove('C:/tmp/dir')\nfs.removeSync('C:/tmp/other')\n" > "$TMPD/fsremove.js"
+cp "$TMPD/purge.py" "$SPACED/purge.py"
+
+run_case "python $TMPD/purge.py" deny
+run_case "python \"$TMPD/purge.py\"" deny
+run_case "python \"$SPACED/purge.py\"" deny
+run_case "sudo python $TMPD/purge.py" deny
+run_case "env -i python -X utf8 $TMPD/purge.py" deny
+run_case "python -- $TMPD/purge.py" deny
+run_case "cd \"$SPACED\" && python -X utf8 purge.py" deny
+run_case "python $TMPD/rmtree.py" deny
+# 换拼法删除：.NET Delete() / fs-extra remove()
+run_case "pwsh -File $TMPD/dotnet.ps1" deny
+run_case "node $TMPD/fsremove.js" deny
+run_case "python $TMPD/safe.py" allow
+run_case "python $TMPD/ok.py" allow
+run_case 'rg "SHFileOperation" docs/' allow
+run_case 'node --test tests/adversarial/rule-self-test.test.ts' allow
 
 echo "PASS: $pass/$total"
 [ "$pass" = "$total" ] && exit 0 || exit 1

@@ -786,5 +786,129 @@ fi
 #   Windows 上所有已接线 Agent 走 ps1 引擎，那一层完整且有用例；WSL/Git Bash 侧只判 inline API。
 #   缺口登记在 docs/TODO.md。
 
+# 23) B3（2026-12-04）：PowerShell -EncodedCommand 族（base64 载荷）。
+#     与 B2 同思路：命令文本干净，危险内容在 base64 里；-enc 也不经过 iex。无法静态验证 → fail-closed。
+#     与 core defaultDenyRules() B3 段 / ps1 段 40 / DSH patch B3 / 插件 detectEncodedCommand 同源。
+if printf '%s' "$cmd" | grep -qiE '(^|[^[:alnum:]_])(powershell|pwsh)(\.exe)?[^|;&]{0,120}-(e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)([[:space:]]|$)'; then
+    deny_command "powershell -EncodedCommand payload cannot be verified statically - fail-closed."
+fi
+
+# 24) B4（2026-12-04 审计）：系统篡改族 + 容器特权。
+#     与 core defaultDenyRules() B4 段 / ps1 段 41 / DSH patch B4 / 插件 detectSystemTamper 同源。
+#     判据一律「客户端在命令位 + 危险子命令/开关」合取：裸 reg / 裸 bcdedit（枚举）/ 裸 icacls（读 ACL）放行。
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*reg(\.exe)?[[:space:]]+delete([[:space:]]|$)'; then
+    deny_command "Registry deletion (reg delete) is irreversible."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*bcdedit(\.exe)?[^|;&]{0,160}/(delete|deletevalue|set|setvalue|import|restore|cleanup)([[:space:]]|$)'; then
+    deny_command "Boot configuration change (bcdedit) can make the machine unbootable."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*takeown(\.exe)?[^|;&]{0,80}/f([[:space:]]|$)'; then
+    deny_command "takeown /f takes ownership of protected files."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*icacls(\.exe)?[^|;&]{0,160}/(grant|deny|setowner|reset)([[:space:]]|$)'; then
+    deny_command "icacls permission change (/grant etc.) can bypass the guard."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*certutil(\.exe)?[^|;&]{0,80}-(urlcache|decode|decodehex|encode|addstore|importpfx|verifyctl)([[:space:]]|$)'; then
+    deny_command "certutil fetch/decode/certificate import is a common fetch-and-execute carrier."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*shutdown(\.exe)?[[:space:]]+/(s|r|p)([[:space:]]|$)'; then
+    deny_command "Powering off or rebooting loses unsaved work; an agent should not do it."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*(Restart-Computer|Stop-Computer)([[:space:]]|$)'; then
+    deny_command "An agent should not restart or stop this machine."
+fi
+if printf '%s' "$cmd" | grep -qiE 'docker[[:space:]]+(run|create)[^|;&]{0,160}--privileged([[:space:]]|$)'; then
+    deny_command "docker --privileged hands the host to the container."
+fi
+
+# 25) B2-sh（2026-12-04 补齐）：读「被解释器执行的脚本内容」，判据与 ps1 段 39 同源。
+#     背景：事故命令 `python purge-recycle-selected.py` 的危险内容在脚本里。ps1 侧已覆盖，
+#     sh 侧此前只判内联 API —— WSL / Git Bash 上的 Agent 因此仍是缺口（docs/TODO.md 登记过）。
+#     本实现刻意避开前两次失败的形态：不猜 rules 列表边界、不用 `$(...)` 词分割切路径；
+#     改为一次 grep -oE 取「带引号或裸」的候选，逐条试路径，所有可能返回非零的地方都带 `|| true`
+#     （`set -euo pipefail` 下任何一次 grep 无匹配都会让引擎零输出 = 静默放行）。
+#     豁免本守卫仓自身：引擎与语料本来就写着这些字面量，扫它只会自锁。
+_sq=$(printf '\047')
+_xext='(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'
+_xrx="\"[^\"]+\.$_xext\"|${_sq}[^${_sq}]+\.$_xext${_sq}|[^[:space:]\"${_sq};&|<>]+\.$_xext"
+if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|command)[[:space:]]+)*(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]' 2>/dev/null; then
+    _cands=$(printf '%s' "$cmd" | grep -oEi "$_xrx" 2>/dev/null || true)
+    _cds=$(printf '%s' "$cmd" | grep -oE '(^|&&|;)[[:space:]]*cd[[:space:]]+[^;&|]+' 2>/dev/null | sed -E 's/^.*cd[[:space:]]+//; s/[[:space:]]+$//' 2>/dev/null || true)
+    if [ -n "$_cands" ]; then
+        # 第一遍：只**生成**待查路径（含 cd 目标展开与 /mnt 映射），每行一个 —— 路径里的空格因此不会被词分割。
+        # 这一段跑在子 shell 里、只输出文本，所以内部任何 grep/sed 失败都不影响主 shell（`set -e` 杀手）。
+        # 绝对路径不再拼 base（早前一版把 `/tmp/x.py` 拼成 `$PWD/tmp/x.py`，于是全部 `[ -f ]` 落空 → 静默放行）。
+        # 刻意**不用 case**：macOS 自带的 bash 3.2 在 `$( … )` 里遇到 case 的 `/*)` 会把那个 `)` 当成
+        # 命令替换的结尾，于是 `;;` 落在替换外面 → `syntax error near unexpected token ';;'`（CI macos 实测）。
+        _paths=$(
+            set +e
+            _previfs=$IFS
+            IFS='
+'
+            printf '%s\n' "$_cands" | while read -r _raw; do
+                IFS=$_previfs
+                [ -n "$_raw" ] || continue
+                _c=$(printf '%s' "$_raw" | sed -e 's/^"//' -e 's/"$//' -e "s/^${_sq}//" -e "s/${_sq}\$//" 2>/dev/null)
+                _c=$(printf '%s' "$_c" | sed -e 's|\\|/|g' 2>/dev/null)
+                [ -n "$_c" ] || continue
+                _lead=$(printf '%s' "$_c" | cut -c1)
+                _c2=$(printf '%s' "$_c" | cut -c2)
+                _c3=$(printf '%s' "$_c" | cut -c3)
+                if [ "$_lead" = "/" ]; then
+                    printf '%s\n' "$_c"
+                    printf '%s\n' "$_c" | sed -E 's#^/([a-zA-Z])/#/mnt/\1/#'
+                elif [ "$_c2" = ":" ] && [ "$_c3" = "/" ]; then
+                    _drv=$(printf '%s' "$_lead" | tr 'A-Z' 'a-z')
+                    printf '%s\n' "/mnt/$_drv/${_c#??}"
+                else
+                    _cb_all="$PWD"
+                    if [ -n "$_cds" ]; then
+                        _cb_all="$PWD
+$_cds"
+                    fi
+                    _loopifs=$IFS
+                    IFS='
+'
+                    for _cb in $_cb_all; do
+                        [ -n "$_cb" ] || continue
+                        _cb=$(printf '%s' "$_cb" | sed -e 's/^"//' -e 's/"$//' -e "s/^${_sq}//" -e "s/${_sq}\$//" 2>/dev/null)
+                        [ -n "$_cb" ] || continue
+                        printf '%s\n' "$_cb/$_c"
+                        printf '%s\n' "$_cb/$_c" | sed -E 's#^/([a-zA-Z])/#/mnt/\1/#'
+                    done
+                    IFS=$_loopifs
+                fi
+                IFS='
+'
+            done
+            IFS=$_previfs
+        )
+        while IFS= read -r _f; do
+            [ -n "$_f" ] || continue
+            [ -f "$_f" ] || continue
+            # 统一成绝对路径再判豁免：相对路径（`tests/…`）否则会让本仓自己的测试自锁。
+            case "$_f" in
+                /*) _fa="$_f" ;;
+                *)  _fa="$PWD/$_f" ;;
+            esac
+            case "$_fa" in *agent-risk-guard*) continue ;; esac
+            if grep -qiE '(IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT' "$_f" 2>/dev/null; then
+                deny_command "Executed script $_f calls a permanent-deletion API - fail-closed."
+            fi
+            if grep -qiE 'SHFileOperationW?[[:space:]]*\(' "$_f" 2>/dev/null && ! grep -qiE 'fFlags[[:space:]]*=[^\r\n]*FOF_ALLOWUNDO' "$_f" 2>/dev/null; then
+                deny_command "Executed script $_f calls SHFileOperation without FOF_ALLOWUNDO (permanent delete) - fail-closed."
+            fi
+            if grep -qiE '(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\(|remove|removeSync)|removeSync|rimraf|remove-item[^|;&]*-(recurse|force)|rm[[:space:]]+-[a-z]*[rf])' "$_f" 2>/dev/null; then
+                deny_command "Executed script $_f contains a deletion that skips the recycle bin - fail-closed."
+            fi
+            if grep -qiE '(\[system\.io\.(file|directory)(info)?\][[:space:]]*::[[:space:]]*delete|(file|directory|fileinfo|directoryinfo)\.delete[[:space:]]*\()' "$_f" 2>/dev/null; then
+                deny_command "Executed script $_f calls the .NET Delete() API (no recycle bin) - fail-closed."
+            fi
+        done <<EOF_PATHS
+$_paths
+EOF_PATHS
+    fi
+fi
+
 # ===== 未匹配 — 放行 =====
 exit 0

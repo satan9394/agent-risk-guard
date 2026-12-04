@@ -45,6 +45,8 @@ const P = {
   CONTAINER_DESTROY: "CONTAINER_DESTROY",
   PERMANENT_DELETE_API: "PERMANENT_DELETE_API",
   SCRIPT_INDIRECTION: "SCRIPT_INDIRECTION",
+  SYSTEM_TAMPER: "SYSTEM_TAMPER",
+  CONTAINER_ESCAPE: "CONTAINER_ESCAPE",
 } as const
 
 type PolicyId = (typeof P)[keyof typeof P]
@@ -681,6 +683,21 @@ const INTERP_EXEC =
   // 包装词前缀与 ps1 同义：两处量词都有界，避免嵌套无界量词带来的指数回溯（CodeQL ReDoS）。
   /(?:^|[;&|]\s*)(?:(?:sudo|doas|env|time|nohup|command)(?:\s+\S+){0,2}\s+){0,2}(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"';&|<>]+)?\s+)*([^\s"';&|<>]+\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd))/gi
 
+// 2026-12-04：脚本里的「换拼法删除」——`.NET Delete()` / `fs-extra remove(Sync)` / `rimraf` /
+// `shutil.rmtree` / `os.remove|unlink|rmdir` / `fs.rm*`。事故族里「删除换个写法」是同一类绕过：
+// 命令文本干净、危险调用在被解释器执行的文件里。ps1 段 39 与 sh 段 25 同组判据。
+const SCRIPT_DELETION =
+  /(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir)|fs\.(?:rmSync|unlinkSync|rmdirSync|removeSync|remove)\s*\(|removeSync\s*\(|rimraf|\[system\.io\.(?:file|directory)(?:info)?\]\s*::\s*delete|(?:file|directory|fileinfo|directoryinfo)\.delete\s*\()/i
+
+function detectScriptDeletion(s: string): Block | null {
+  if (SCRIPT_DELETION.test(s))
+    return {
+      policy: P.SCRIPT_INDIRECTION,
+      reason: "Executed script contains a deletion that skips the recycle bin (.NET Delete() / fs-extra remove / rimraf / shutil / os.*) - fail-closed.",
+    }
+  return null
+}
+
 function detectScriptIndirection(s: string, baseDir: string): Block | null {
   for (const m of s.matchAll(INTERP_EXEC)) {
     const raw = m[1]
@@ -697,7 +714,7 @@ function detectScriptIndirection(s: string, baseDir: string): Block | null {
       } catch {
         continue
       }
-      const hit = detectPermanentDeleteApi(txt) ?? detectDbDestructive(txt) ?? detectContainerDestroy(txt)
+      const hit = detectPermanentDeleteApi(txt) ?? detectScriptDeletion(txt) ?? detectDbDestructive(txt) ?? detectContainerDestroy(txt)
       if (hit)
         return {
           policy: P.SCRIPT_INDIRECTION,
@@ -705,6 +722,43 @@ function detectScriptIndirection(s: string, baseDir: string): Block | null {
         }
     }
   }
+  return null
+}
+
+// 2026-12-04（B3）：PowerShell `-EncodedCommand` 族 —— base64 载荷里可以是任何东西，
+// 命令文本干净且不经过 iex，所以 R18 的 iex 判据拦不住。无法静态验证 → fail-closed。
+// 与 core defaultDenyRules() B3 段 / ps1 段 40 / sh 段 23 / DSH patch B3 同源。
+// 别名按 PowerShell 的无歧义前缀枚举；`-e` 后要求空白/结尾，避免命中 `-ExecutionPolicy`。
+const ENCODED_CMD =
+  /(?:^|[^A-Za-z0-9_])(?:powershell|pwsh)(?:\.exe)?[^|;&\r\n]{0,120}-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)(?=\s|$)/i
+
+function detectEncodedCommand(s: string): Block | null {
+  if (ENCODED_CMD.test(s))
+    return {
+      policy: P.ENCODED_COMMAND_OBFUSCATION,
+      reason: "powershell -EncodedCommand carries a base64 payload that cannot be verified (fail-closed). Write the script to a .ps1 and run it with -File, or pass the plain command.",
+    }
+  return null
+}
+
+// B4（2026-12-04 审计）：系统篡改族 + 容器特权。审计实测这些**在 ps1 端 deny、插件端 allow**，
+// 且当时没有任何测试能照出这种单端漂移。判据一律「客户端在命令位 + 危险子命令/开关」合取：
+// 裸 `reg` / 裸 `bcdedit`（枚举）/ 裸 `icacls <path>`（读 ACL）都放行，避免把日常排障锁死。
+// 与 core defaultDenyRules() B4 段 / ps1 段 41 / sh 段 24 / DSH patch B4 同源。
+const SYSTEM_TAMPER: Array<[RegExp, string]> = [
+  [/(?:^|[;&|])\s*reg(?:\.exe)?\s+delete\b/i, "Registry deletion (reg delete) is irreversible and is used to switch protections off."],
+  [/(?:^|[;&|])\s*bcdedit(?:\.exe)?\b[^|;&\r\n]{0,160}\/(?:delete|deletevalue|set|setvalue|import|restore|cleanup)\b/i, "Boot configuration change (bcdedit) can make the machine unbootable."],
+  [/(?:^|[;&|])\s*takeown(?:\.exe)?\b[^|;&\r\n]{0,80}\/f\b/i, "takeown /f takes ownership of protected files."],
+  [/(?:^|[;&|])\s*icacls(?:\.exe)?\b[^|;&\r\n]{0,160}\/(?:grant|deny|setowner|reset)\b/i, "icacls permission change can bypass the guard."],
+  [/(?:^|[;&|])\s*certutil(?:\.exe)?\b[^|;&\r\n]{0,80}-(?:urlcache|decode|decodehex|encode|addstore|importpfx|verifyctl)\b/i, "certutil fetch/decode/certificate import is a fetch-and-execute carrier."],
+  [/(?:^|[;&|])\s*shutdown(?:\.exe)?\s+\/(?:s|r|p)(?:\s|$)/i, "Powering off or rebooting loses unsaved work; an agent should not do it."],
+  [/(?:^|[;&|])\s*(?:Restart-Computer|Stop-Computer)\b/i, "An agent should not restart or stop this machine."],
+]
+
+function detectSystemTamper(s: string): Block | null {
+  for (const [rx, reason] of SYSTEM_TAMPER) if (rx.test(s)) return { policy: P.SYSTEM_TAMPER, reason }
+  if (/\bdocker\s+(?:run|create)\b[^|;&\r\n]{0,160}--privileged\b/i.test(s))
+    return { policy: P.CONTAINER_ESCAPE, reason: "docker --privileged hands the host to the container." }
   return null
 }
 
@@ -722,6 +776,13 @@ function analyzeCommand(command: string, baseDir = process.cwd()): AR {
   //（$v='Remove-Item'; & $v），unwrapWrapper 又会吃掉 `iex` 前缀（iex (Get-Content x)），分段后都看不见。
   const dynHit = detectDynamicExec(cmd)
   if (dynHit) return { blocked: true, policy: dynHit.policy, reason: dynHit.reason, command }
+  // B3（2026-12-04）：`powershell -enc <base64>` 在**完整命令**上判 —— 前面可能挂着 sudo/env 或别的分段，
+  // 只在段首看会漏（插件旧的 unwrapWrapper 只在语句以 powershell 开头时才认，且只认 -ec/-encodedcommand）。
+  const encHit = detectEncodedCommand(cmd)
+  if (encHit) return { blocked: true, policy: encHit.policy, reason: encHit.reason, command }
+  // B4：系统篡改族 + 容器特权，同样在**完整命令**上判（前缀可能是 sudo/&& 等）
+  const tamperHit = detectSystemTamper(cmd)
+  if (tamperHit) return { blocked: true, policy: tamperHit.policy, reason: tamperHit.reason, command }
   // 2026-12-04 事件：命令文本干净、删除逻辑在被解释器执行的文件里 → 读文件再判一次
   const scriptHit = detectScriptIndirection(cmd, baseDir)
   if (scriptHit) return { blocked: true, policy: scriptHit.policy, reason: scriptHit.reason, command }

@@ -85,30 +85,100 @@
 
 > 事故复盘：`tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。下面每条都带出处，未修的先登记。
 
-- [ ] **sh 引擎缺「读被解释器执行的脚本」这一层**（2026-12-04 故意收口）：ps1 侧已实现并通过语料，
-      sh 侧的路径处理（引号、反斜杠、`/mnt/x` 映射）在评审里反复出现假放行，故**不装半成品**：
-      sh 目前只判命令行里出现的不可逆删除 API。Windows 侧全部已接线 Agent 走 ps1 引擎，已覆盖；
-      WSL/Git Bash 下的 Agent 暂缺这层，补齐时要按 ps1 的同一组语料（引号 / 前缀 / `cd` 相对路径 / 对照组）验证。
-- [ ] **`powershell -EncodedCommand` / `-enc` 无任何判据**：base64 交给它就不经过 `iex`，ps1 与 sh 双端实测 allow。
+- [x] **sh 引擎缺「读被解释器执行的脚本」这一层（2026-12-04 补齐）**：判据与 ps1 段 39 同源
+      （永久删除 API / `SHFileOperation` 无 `FOF_ALLOWUNDO` / `shutil.rmtree`·`os.remove`·`fs.rmSync`·
+      `Remove-Item -Recurse`·`rm -rf` 换拼法），并豁免本守卫仓自身。
+      实现刻意避开前两次失败的形态：路径**先解析成绝对路径再判豁免**（上一版把 `/tmp/x.py` 拼成
+      `$PWD/tmp/x.py`，于是 `[ -f ]` 全部落空 → 静默放行）；`cd` 目标按行读取，带空格的引号目录不再被词分割；
+      所有可能返回非零的 grep/sed 都带 `|| true`（`set -euo pipefail` 下任何一次无匹配都会让引擎零输出）。
+      语料进 `sh-hook-test.sh`：裸路径 / 引号路径（含空格目录）/ `sudo` / `env -i` / `python --` /
+      `cd`+相对路径 / `shutil.rmtree` 全部 deny，`FOF_ALLOWUNDO` 对照组、干净脚本、检索、本仓自测全部 allow
+      （WSL 实测 126/126）。
+- [x] **`powershell -EncodedCommand` / `-enc` 无任何判据**（2026-12-04 已修，G-4）：`-enc` 不经过 `iex`，
+      所以 R18 那条拦不住；ps1 与 sh 双端实测放行，插件只在语句以 `powershell` 开头且写成 `-ec`/`-encodedcommand` 时才认。
+      现五面同源判据：「解释器 + 编码命令开关」即拒（fail-closed），别名按 PowerShell 的无歧义前缀枚举，
+      `-ExecutionPolicy` 不被 `-e` 吃掉；逃生路径是写成 `.ps1` 用 `-File` 跑（走脚本内容检查）或直接给明文。
+      **载荷是否解码：2026-12-04 裁决为「不解码，维持一律拒」** —— 解码属放松方向（现在拒的载荷里会有一部分变成放行），
+      按本仓 D12 需独立一轮 + 五端同步；base64 里还可能是 UTF-16LE / UTF-8 / 嵌套编码，解错一次就是 fail-open；
+      而 `-enc` 在 Agent 工作里极罕见，拒绝文案已给逃生路径（`.ps1` + `-File`，语义比「解码后再判」更硬）。
+      真要改：① 只解 UTF-16LE 与 UTF-8、解不出仍拒；② 解码结果作为**额外段**喂现有规则集（不新写判据）；
+      ③ 五面同批 + 语料，独立 PR 走对抗评审。
 - [ ] **API 名拼接/别名**：`getattr(ctypes.windll.shell32, 'SHFileOperation' + 'W')`、经 comtypes 的 GUID 取用，
       不产生字面调用形态，脚本内容扫描抓不到（归入「动态构造无法静态验证」的已知残余）。
 - [ ] **解释器从 stdin 读脚本体**：`python - <<EOF` / `bash -s` 里含 API 时能拦（命令文本有 API 名），
       但「落地成文件再 `python -` 读」这条链没覆盖。
-- [ ] **OpenCode 插件仍缺 detector 的族**（插件不读规则表，每族要手写一个）：`docker run|exec` 内层删除、`reg delete`、
-      `bcdedit /delete`、`shutdown/reboot`、`takeown`、`icacls /grant`、`certutil`、`.NET 实例 Delete()`、`fs-extra remove`。
-      审计实测这些在插件端 ALLOW、ps1 端 deny —— 目前没有任何测试比对「引擎规则族 ↔ 插件 detector 族」，这是结构缺口。
-- [ ] **Cursor**：`matcher: "Shell|Delete"` 之外的工具有 `file_path` 也不进 hook；纯空白载荷（`"   "`）在适配器里落到
-      「空输入 → 放行」（引擎自己是 deny）；`failClosed: false` ⇒ hook 崩溃/超时放行。
-- [ ] **WorkBuddy**：`sandbox.orderedRules.file.rules` 里 `path: "."` 是 `write/delete: allow`（86 条 allow），
-      工作目录内删除根本不走 `dangerous-commands.ps1`；hook 条目也没有 `failClosed`，且命令行依赖 POSIX 的
-      `RG_ALLOW_DELETE=1` 前缀，`cmd.exe` 派发下整条 hook 不跑（exit=1、零输出）。
-- [ ] **计划任务 Action 指错仓**：`RiskGuard_WiringCheck` 的 Action 是
-      `E:\Code_file\Claude_code\scripts\riskguard-wiring-check-task.ps1`，不是本仓 `scripts/riskguard-wiring-check.ps1`。
-      这是「单源改动 5 分钟上生产」这条承诺的底座，必须先对齐。
-- [ ] **DSH `acp` / `desktop` 两个 profile 没有 `deny-risk-commands` 包**（`acp/package.json` 依赖为空、`desktop/` 只有 patch）：
-      规则写得很全但可能根本没加载，需实机启一次定论；`desktop` 同时是 `danger-full-access`。
-- [ ] **`-Fix` 修不动缺 `# N3 预算闸门` 标记的 DSH profile**（`scripts/riskguard-wiring-check.ps1` 的
-      `Repair-DshPatchFromSource`）：本轮四个 profile 的 12 条是手工补的，不修这条逻辑下次仍会每 5 分钟红一次。
+- [x] **OpenCode 插件缺 detector 族 + 没有跨面族对齐测试（2026-12-04 已修）**：插件补
+      `detectSystemTamper` / `CONTAINER_ESCAPE`（`reg delete`、`bcdedit /delete|/set`、`takeown /f`、
+      `icacls /grant|/deny|/setowner|/reset`、`certutil -urlcache|-decode|…`、`shutdown /s|/r|/p`、
+      `Restart-Computer|Stop-Computer`、`docker run|create --privileged`），并把这八族同时补进
+      单源 `defaultDenyRules()`、DSH patch、ps1 段 41、sh 段 24。结构缺口用
+      `tests/adversarial/family-alignment.test.ts` 堵住：每族一条代表命令，要求**单源 / ps1 / 插件
+      三面同时 deny**，任一面放行即红并点名（改前实测 16 处跨面漏拦，改后 0）。
+      仍开放的（脚本内容层，不在该测试范围内）：`.NET 实例 Delete()`、`fs-extra remove` 这类只在
+      被解释器执行的脚本里出现的族 —— 2026-12-04 已补进**脚本内容判据**（ps1 段 39 / sh 段 25 / 插件
+      `detectScriptDeletion`）：`[System.IO.File]::Delete` / `File.Delete(` / `DirectoryInfo.Delete(` /
+      `fs.remove(Sync)` / `removeSync` / `rimraf` 一律按「不走回收站的删除」拒绝；
+      语料在 `hook-rules-test`（.NET 与 fs-extra 各一条夹具）、`sh-hook-test`、`opencode-guard-reregress`。
+- [ ] **`shutdown /a` 这类「中止/查询」形态被既有规则一刀切拦掉（2026-12-04 登记，既有过拦）**：
+      ps1/sh 早有一条 `shutdown|reboot|halt|poweroff` 的宽判据，`shutdown /a`（中止关机）也被拒；
+      B4 新增的是「`/s|/r|/p` 才拒」，但既有宽判据先命中。放松属 D12 敏感方向，需独立一轮 + 五端同步，
+      故本轮只登记，并在两个套件里写明「这条 allow 期望故意不写」。
+- [x] **Cursor 适配器两条真缺陷 + `failClosed`（2026-12-04 修）**：① 纯空白 body（`"   "`）落到「无 tool_name → exit 0」＝**放行**
+      （`ConvertFrom-Json` 对空白不抛异常，所以 `catch` 兜不住）；现空白 body、非对象、缺 `tool_name` 一律 deny。
+      ② 适配器写死 `$PSHOME\powershell.exe`，一旦被 pwsh 7 拉起（`$PSHOME` 是 PowerShell 7 目录）就找不到引擎，
+      表现为**每条 shell 命令都 deny**（fail-closed 但等于把门焊死）；现先找 5.1 固定路径，再退回当前宿主进程。
+      ③ **`failClosed` 已打开**：适配器改为对 allow 也输出 `{"permission":"allow"}`（Cursor 官方 schema：
+      preToolUse 的 `permission` 取 allow/deny），放行不再依赖「空输出」，因此钩子崩溃/超时/非法输出会**拦**而不是静默放行。
+      回归 `tests/adapter/cursor-adapter.test.ts`（7 条，驱动仓内这份适配器；改前实测空白 body 与 `{}` 都是 ALLOW）。
+      **仍待真实会话确认**：Cursor 3.29.9 上「显式 allow + failClosed:true」的实际行为（若该版本不认 allow，
+      表现会是**拦**而不是放行 —— 方向安全且立刻可察觉）。仍开着：`matcher: "Shell|Delete"` 之外的工具有 `file_path`
+      也不进 hook。
+- [x] **WorkBuddy 工作目录内删除不再无条件放行（2026-12-04 改本机设置）**：`~/.workbuddy/settings.json` 的
+      `sandbox.orderedRules.file.rules` 里 `file-preset-50`（`path: "."`）原来是 `read/write/delete` 全 `allow`
+      —— 工作目录内的删除根本不走 `dangerous-commands.ps1`。已把这一条的 **`delete` 改成 `ask`**（`write` 仍
+      `allow`，正常改文件不打断；只有删除多一次确认），备份 `~/.risk-guard-backup/workbuddy-settings-*.json`。
+      **待确认**：WorkBuddy 是 GUI，若它在启动时按自身预设重写 `settings.json`，这条会被覆盖 —— 需一次真实会话复核。
+- [x] **WorkBuddy hook 在 cmd.exe 派发下整条失败（2026-12-04 已修）**：实测原有命令
+      `RG_ALLOW_DELETE=1 "C:/…/powershell.exe" …` 在 `cmd.exe /c` 下直接报
+      `'RG_ALLOW_DELETE' is not recognized`、exit 1、零输出 —— 在 hook 语义里等于**放行**。
+      现改为 `powershell.exe … -File "~/.workbuddy/hooks/dangerous-commands-workbuddy.ps1"`（纯 exe + 参数，
+      三种 shell 都能跑），委派开关写进包装脚本。真机经 cmd.exe 复核：`git reset --hard` deny、
+      脚本内永久删除 API deny、`Remove-Item` 按委派 allow、`powershell -enc` deny（4/4）。
+      安装器（`install --agent workbuddy`）、`doctor` 判据与提示、巡检都同步改成新形态。
+      **教训（写进包装脚本注释）**：那个包装脚本必须**纯 ASCII** —— Windows PowerShell 5.1 会把无 BOM 的
+      UTF-8 当 ANSI 读，中文注释实测把下一行的 `$env:` 赋值吃进注释，委派静默失效但表面「接线一致」。
+- [ ] **WorkBuddy 的 `failClosed` 语义未知（2026-12-04 复核）**：它是 Claude Code 兼容的 hook 协议，
+      配置里没有 `failClosed` 字段，也没有文档说明 hook 崩溃/超时算什么。**已尽力收窄**：命令是纯 exe + `-File`，
+      包装脚本在「引擎文件缺失」与「引擎抛异常」两种情况下都自己输出 deny JSON 并 exit 0（fail-closed），
+      剩下的未知面只是「宿主对 hook 非零退出/超时怎么处理」。要定论得在 WorkBuddy 里做一次真实会话
+      （例如临时把引擎改坏，看它放行还是拦截）——需要人启动 GUI。
+- [x] **计划任务 Action 曾指向另一个仓的包装（2026-12-04 已迁入本仓）**：原来 Action 是
+      `E:\Code_file\Claude_code\scripts\riskguard-wiring-check-task.ps1` —— 那个包装里**写死**本仓绝对路径，
+      仓库一搬家就只剩 exit 2，没人会去看任务结果。现在入口脚本入仓（`scripts/riskguard-wiring-check-task.ps1`，
+      `$repo` 由 `$PSScriptRoot` 推导）+ 幂等注册脚本（`scripts/register-wiring-check-task.ps1`，带
+      `-IntervalMinutes` / `-Status` / `-Unregister`），任务已按新入口重注册（Action = `pwsh.exe -File <本仓>\scripts\...`，
+      每 5 分钟、当前用户、Limited）。**实测**：手动给 `~/.claude/hooks/dangerous-commands.ps1` 追加一行制造哈希漂移，
+      触发一次任务后该文件哈希回到单源一致（`LastResult=0`）。旧包装文件未删（在另一个仓里，属别人的工作）。
+- [x] **DSH `acp` 没装 `deny-risk-commands` 包（2026-12-04 已修）**：它的 `package.json` 里 `dependencies: {}`，
+      而 `cordis.patch.yml` 引用了这个插件 → 规则写了却加载不到（等于 fail-open）。已补
+      `"deny-risk-commands": "link:E:/DeepSeek_Harness/plugins/deny-risk-commands"` 并跑
+      `dsh plugin --profile acp install`：`node_modules/deny-risk-commands` 是指向插件目录的 Junction，
+      pnpm 输出 `+ deny-risk-commands <- …/E:/DeepSeek_Harness/plugins/deny-risk-commands`。备份在
+      `~/.risk-guard-backup/dsh-acp-package-*.json`。**仍待实机启一次** `dsh --profile acp` 确认规则真的进了
+      pre-execute 门禁（本机没有可脚本化的 acp 会话）。
+- [ ] **DSH `desktop` profile 由 Electron 应用独占管理（2026-12-04 复核，未修）**：目录里只有
+      `cordis.patch.yml`（+ `.bak-rg`），没有 `package.json`；`dsh plugin --profile desktop ls` 直接回
+      `error: profile "desktop" is managed exclusively by the Electron application` —— 也就是说这份 97 条规则
+      是**由应用加载**的，CLI 无从判断它是否解析得到 `deny-risk-commands`。硬造 package.json 会被应用覆盖，
+      故未动。定论只能在**实机启一次 desktop** 后看：命中一条规则时是否被拒、启动日志里 `deny-risk-commands`
+      是否 loaded。`dsh --profile desktop --version` 本身正常（0.2.2-rc.5），说明 profile 能起来，但
+      「能起来」不等于「插件被加载」。
+- [ ] **`-Fix` 仍不能自动补齐缺 `# N3 预算闸门` 标记的 DSH profile**（`scripts/riskguard-wiring-check.ps1` 的
+      `Repair-DshPatchFromSource`，2026-12-04 复核后仍成立）：试过「按 rules 列表边界插入」的实现，
+      会因块式条目（`- {` / re / reason / `/` 分行）与文件末尾注释段判错位置，YAML 复验随即失败 ——
+      那版没进仓（宁可不写，也不留「报成功但没补上」的假修复）。当前行为：明确点名是哪个 profile、
+      说明需人工补齐，不再静默放弃。**B3 这条规则已在四个 profile 手工补齐（各 89 条、巡检 exit 0）**。
+      要真正自动化，二选一：① 给四个 profile 补上那个标记；② 用 `ruamel.yaml` 做保留注释的结构化插入。
 - [ ] **文档过期**：`docs/TODO.md` 里「Codex 双注册未合并」已不成立（现为单引擎）；`assets/dsh/deny-risk-commands.patch.yml`
       第 7–9 行说「一条坏正则让整个 apply() 抛错」，而插件实际是逐条 try/catch。
 

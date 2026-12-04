@@ -96,6 +96,11 @@ const purgeScript = join(tmpDir, "purge.py");
 writeFileSync(purgeScript, "import ctypes\nctypes.windll.shell32." + "SHFileOperation" + "W(0)\n", "utf8");
 const okScript = join(tmpDir, "ok.py");
 writeFileSync(okScript, "print('hi')\n", "utf8");
+// 「换拼法删除」（2026-12-04 追加）：.NET Delete() 与 fs-extra remove() —— 命令文本干净，删除在脚本里。
+const dotnetScript = join(tmpDir, "dotnet.ps1");
+writeFileSync(dotnetScript, "[System.IO.File]::Delete('C:/tmp/a.txt')\n", "utf8");
+const fsRemoveScript = join(tmpDir, "fsremove.js");
+writeFileSync(fsRemoveScript, "const fs = require('fs-extra');\nfs.removeSync('C:/tmp/x')\n", "utf8");
 
 test('SCRIPT_INDIRECTION python -X utf8 <script>', () =>
   assert.equal(blocked(`python -X utf8 ${purgeScript}`), true));
@@ -107,5 +112,36 @@ test('FP-SCRIPT 只是提到脚本路径（git diff）不判', () =>
 // 本仓自身的测试文件含 API 字面量，跑它不得被 SCRIPT_INDIRECTION 判（仓内豁免）
 test('FP-SCRIPT 跑本仓测试文件不判', () =>
   assert.equal(blocked('node --test tests/adversarial/rule-self-test.test.ts'), false));
+// 换拼法删除（2026-12-04 追加）：.NET Delete() / fs-extra remove(Sync) 也要被脚本内容判据抓到
+test('SCRIPT_INDIRECTION .NET Delete()', () => assert.equal(blocked(`pwsh -File ${dotnetScript}`), true));
+test('SCRIPT_INDIRECTION fs-extra removeSync', () => assert.equal(blocked(`node ${fsRemoveScript}`), true));
+
+// B3（2026-12-04）：powershell -EncodedCommand 族的 base64 载荷无法静态验证 → 一律拒。
+// 与 core defaultDenyRules() B3 段 / ps1 段 40 / sh 段 23 / DSH patch B3 同源。
+test('ENCODED powershell -enc', () => assert.equal(blocked('powershell -enc SQBFAFgA'), true));
+test('ENCODED pwsh -EncodedCommand', () => assert.equal(blocked('pwsh -EncodedCommand SQBFAFgA'), true));
+test('ENCODED powershell.exe -e', () => assert.equal(blocked('powershell.exe -e SQBFAFgA'), true));
+test('ENCODED sudo 前缀', () => assert.equal(blocked('sudo powershell -enc SQBFAFgA'), true));
+// 误伤防线：-ExecutionPolicy 不得被 -e 别名吃掉；明文 -Command 放行；检索开关名放行
+test('FP-ENCODED -ExecutionPolicy 放行', () =>
+  assert.equal(blocked('powershell -ExecutionPolicy Bypass -File ./x.ps1'), false));
+test('FP-ENCODED -Command 明文放行', () =>
+  assert.equal(blocked('powershell -NoProfile -Command Get-Date'), false));
+
+// B4（2026-12-04 审计）：系统篡改族 + 容器特权。审计实测这些**在 ps1 端 deny、插件端 allow**，
+// 且当时没有测试能照出单端漂移；family-alignment 现在钉三面同判，这里钉插件自己的正/反用例。
+test('TAMPER reg delete', () => assert.equal(blocked('reg delete HKCU\\Software\\Foo /f'), true));
+test('TAMPER bcdedit /delete', () => assert.equal(blocked('bcdedit /delete {current}'), true));
+test('TAMPER takeown /f', () => assert.equal(blocked('takeown /f C:\\Windows\\System32\\drivers\\etc\\hosts'), true));
+test('TAMPER icacls /grant', () => assert.equal(blocked('icacls C:\\tools /grant Everyone:F'), true));
+test('TAMPER certutil -decode', () => assert.equal(blocked('certutil -decode a.b64 b.exe'), true));
+test('TAMPER shutdown /s', () => assert.equal(blocked('shutdown /s /t 0'), true));
+test('TAMPER Restart-Computer', () => assert.equal(blocked('Restart-Computer -Force'), true));
+test('ESCAPE docker --privileged', () => assert.equal(blocked('docker run --privileged -v /:/host alpine sh'), true));
+// 误伤防线：只读/枚举形态必须放行
+test('FP-TAMPER reg query 放行', () => assert.equal(blocked('reg query HKCU\\Software'), false));
+test('FP-TAMPER 裸 bcdedit 放行', () => assert.equal(blocked('bcdedit'), false));
+test('FP-TAMPER icacls 只读 放行', () => assert.equal(blocked('icacls C:\\tools'), false));
+test('FP-ESCAPE docker run 无特权 放行', () => assert.equal(blocked('docker run alpine echo hi'), false));
 
 void readFileSync; // 保持导入有效（extract 由 extract.ts 使用）

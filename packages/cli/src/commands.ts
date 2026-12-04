@@ -142,7 +142,8 @@ function doctorFixHint(id: string, kind: 'config' | 'wiring' | 'dsh' | 'runtime'
   if (id === 'agy') return '重新注册 agy 适配器（见 docs/adding-an-agent.md 与 skills/agent-risk-guard/SKILL.md）：~/.gemini/config/hooks.json 的 PreToolUse.matcher=run_command 需指向 assets/hooks/agy-dangerous-commands.ps1，再重跑: node bin/riskguard.mjs doctor';
   // WorkBuddy：可 CLI 安装，但**必须**让 hook 以 RG_ALLOW_DELETE=1 运行（平台自带 safe-delete shim）。
   // 手工把前缀去掉会退回「hook 拦删除 → 命令不执行 → shim 无机会改道」的死锁，所以这里显式说清。
-  if (id === 'workbuddy') return '重跑: node bin/riskguard.mjs install --agent workbuddy（生成的接线已带 RG_ALLOW_DELETE=1 前缀；请勿手工改成裸 powershell —— WorkBuddy 自带 safe-delete shim，去掉前缀会与它死锁），再重跑: node bin/riskguard.mjs doctor';
+  if (id === 'workbuddy') return '重跑: node bin/riskguard.mjs install --agent workbuddy（接线指向 ~/.workbuddy/hooks/dangerous-commands-workbuddy.ps1 包装脚本，开关写在脚本里；' +
+    '不要手工改回 `RG_ALLOW_DELETE=1 "exe" …` 的 POSIX 前缀写法 —— cmd.exe 派发下那一行直接失败、门禁等于关闭），再重跑: node bin/riskguard.mjs doctor';
   // 2026-11-17：cursor / copilot / grok / devin / pi / omp / kimi-code / minimax-code 的接线由
   // `scripts/riskguard-wiring-check.ps1 -Fix` 从单源刷新（本 CLI 的 install 不覆盖它们）。
   // 指到 `install --agent <id>` 是误导 —— 那条命令不会去动这些 Agent 的 hook 配置。
@@ -235,38 +236,45 @@ const installers: Record<string, AgentInstaller> = {
       return { files: [dst] };
     },
   },
-  // WorkBuddy（CodeBuddy Code 桌面版）：CC 兼容 PreToolUse，但**必须**以 RG_ALLOW_DELETE=1 运行。
+  // WorkBuddy（CodeBuddy Code 桌面版）：CC 兼容 PreToolUse，且**必须**以 RG_ALLOW_DELETE=1 运行。
   // 平台自带 safe-delete shim（bash safe-bin/*、Node shim、Python sitecustomize.py、覆写 Remove-Item），
   // 会把删除改道进回收站；hook 若照常拦下「删除类」，命令就不执行、shim 没机会改道 → 死锁。
   // 委派后仍拦不可逆操作：rm -rf /、系统目录、shred、wmic shadowcopy、回收站清空族（Clear-RecycleBin/
   // cleanmgr/$Recycle.Bin），Clear-Content 显式排除（见 assets/hooks/dangerous-commands.ps1 顶部说明）。
-  // hook 用 ps1 规则引擎（与 claude/codex/agy 同一单源），由 copyArtifacts 落到 ~/.workbuddy/hooks/。
+  // 2026-12-04：命令不再写 `RG_ALLOW_DELETE=1 "<exe>" …` 这种 POSIX 前缀形态 —— WorkBuddy 用 cmd.exe
+  // 派发时那一行直接失败（实测 `'RG_ALLOW_DELETE' is not recognized`、exit 1、零输出＝放行）。
+  // 现在指向 `dangerous-commands-workbuddy.ps1` 包装，开关写在脚本里，cmd.exe / pwsh / POSIX 都能跑。
   workbuddy: {
     id: 'workbuddy', display: 'WorkBuddy (CodeBuddy Code desktop)',
     planConfigPath: (h) => join(h, '.workbuddy', 'settings.json'),
     buildInjection: (_root, home) => {
-      const hookPath = join(HOMES.get(home), '.workbuddy', 'hooks', 'dangerous-commands.ps1');
+      const wrapperPath = join(HOMES.get(home), '.workbuddy', 'hooks', 'dangerous-commands-workbuddy.ps1');
       return {
         _riskguard: true, id: WORKBUDDY_HOOK_ID,
         matcher: 'Bash|PowerShell',
         hooks: [{
           type: 'command',
-          // 形态对齐本机**实测在用**的那条：env 前缀 + 带引号的绝对解释器 + 带引号的 -File 路径。
-          // 不加引号会在部分 spawn 路径下静默失效（同 agy 2026-09-13 的教训）。
-          command: `RG_ALLOW_DELETE=1 "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "${hookPath}"`,
+          // 绝对解释器 + 带引号的 -File 路径；没有任何 shell 语法，三种派发一致。
+          command: `C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${wrapperPath}"`,
           statusMessage: 'RiskGuard: checking dangerous commands',
           timeout: 15,
         }],
       };
     },
-    pluginPathHint: join(REPO_ROOT, 'assets', 'hooks', 'dangerous-commands.ps1'),
+    pluginPathHint: join(REPO_ROOT, 'assets', 'hooks', 'dangerous-commands-workbuddy-wrapper.ps1'),
     copyArtifacts: async (_repoRoot, home) => {
-      const src = join(REPO_ROOT, 'assets', 'hooks', 'dangerous-commands.ps1');
+      const srcEngine = join(REPO_ROOT, 'assets', 'hooks', 'dangerous-commands.ps1');
+      const srcWrapper = join(REPO_ROOT, 'assets', 'hooks', 'dangerous-commands-workbuddy-wrapper.ps1');
       const dstDir = join(HOMES.get(home), '.workbuddy', 'hooks');
-      const dst = join(dstDir, 'dangerous-commands.ps1');
+      const dstEngine = join(dstDir, 'dangerous-commands.ps1');
+      const dstWrapper = join(dstDir, 'dangerous-commands-workbuddy.ps1');
       await mkdir(dstDir, { recursive: true });
-      await copyFile(src, dst);
-      return { files: [dst], notes: ['WorkBuddy delegates deletion to its platform safe-delete shim; the generated hook command already carries RG_ALLOW_DELETE=1.'] };
+      await copyFile(srcEngine, dstEngine);
+      await copyFile(srcWrapper, dstWrapper);
+      return {
+        files: [dstEngine, dstWrapper],
+        notes: ['WorkBuddy delegates deletion to its platform safe-delete shim; the wrapper sets RG_ALLOW_DELETE=1 so the hook command itself stays free of POSIX env-prefix syntax (which fails under cmd.exe dispatch).'],
+      };
     },
   },
 };
