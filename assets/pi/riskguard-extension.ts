@@ -15,10 +15,12 @@ import { join } from "node:path";
 // rg-evidence-20261204/pi.txt and omp.txt).
 //
 // RG_BRIDGE_PATH lets the tests point at this repository's bridge, but it obeys
-// the same rule as RG_CMD: an inherited environment must not be able to swap the
-// guard for something that always exits 0, so it only applies together with
-// RG_BRIDGE_ENV_INPUT=1. RG_ENGINE_PS1 / RG_ENGINE_SH inside the bridge are the
-// pre-existing seam shared by every adapter (registered in references/pi-aider.md).
+// the same rule as RG_CMD: it only applies together with RG_BRIDGE_ENV_INPUT=1,
+// so a single variable leaking into the host environment cannot swap the guard
+// for something that always exits 0. RG_BRIDGE_ENV_INPUT is that layer's master
+// switch; with it plus RG_ENGINE_PS1 / RG_ENGINE_SH (the seam every adapter
+// shares) they are all trusted-environment assumptions, registered in
+// references/pi-aider.md rather than treated as an attack surface.
 const BRIDGE_ENV = "RG_BRIDGE_PATH";
 const BRIDGE_ENV_ENABLE = "RG_BRIDGE_ENV_INPUT";
 const SHELL_TOOL = /bash|shell|terminal|command|exec/i;

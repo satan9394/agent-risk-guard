@@ -9,7 +9,7 @@
 |---|---|---|
 | 1 | 10 端版本刷新（`--version` 实测） | `compatibility.json` 的 `componentInventory.version` 全部更新；cursor 桌面端只登记版本 |
 | 2 | 10 端 D3 重取（真实会话） | 10/10 四条判据齐（deny 原文 + ` M tracked.txt` 存活 + `git stash list` 空 + allow 真实执行） |
-| 3 | **P0：Pi / omp 扩展 fail-open** | 先端到端复现（`git reset --hard` 真执行、改动被丢弃），修 `assets/pi/riskguard-extension.ts` 改走 stdin 载荷，加 `tests/adapter/pi-extension.test.ts`（回退即 3 红），`-Fix` 部署后复取通过 |
+| 3 | **P0：Pi / omp 扩展 fail-open** | 先端到端复现（`git reset --hard` 真执行、改动被丢弃），修 `assets/pi/riskguard-extension.ts` 改走 stdin 载荷，加 `tests/adapter/pi-extension.test.ts`（回退即变红），`-Fix` 部署后只读复跑 exit 0、两端复取通过 |
 | 4 | 文档同步 | `README.md` 支持表+摘要、`references/agent-matrix.md` 版本行与 agy last-verified、`references/pi-aider.md` 接线语义、`SKILL.md` cursor 行、`CHANGELOG.md`、`docs/decisions.md`（B 表新行）、`docs/TODO.md`（本项打勾） |
 | 5 | 证据归档 | `tasks/orchestrator/rg-evidence-20261204/`（L0 基线、versions、10 端逐端 txt、pi/omp 失败现场、闸门读数）+ `AGENT_ADAPT_20261204.md` |
 

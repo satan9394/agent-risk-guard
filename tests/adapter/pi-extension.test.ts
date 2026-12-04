@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -21,8 +23,8 @@ const engineSh = join(root, "skills", "agent-risk-guard", "scripts", "dangerous-
 // missing script, which the bridge turns into a deny — a safe command would then
 // look blocked and this suite would fail on the ubuntu CI job.
 const engineEnv: Record<string, string> = process.platform === "win32" ? { RG_ENGINE_PS1: enginePs1 } : { RG_ENGINE_SH: engineSh };
-// RG_BRIDGE_PATH only applies together with RG_BRIDGE_ENV_INPUT=1, so an
-// inherited environment cannot swap the guard for a script that always allows.
+// RG_BRIDGE_PATH only applies together with RG_BRIDGE_ENV_INPUT=1, so a single
+// inherited variable cannot swap the guard for a script that always allows.
 const bridgeEnv: Record<string, string> = { RG_BRIDGE_PATH: bridgePath, RG_BRIDGE_ENV_INPUT: "1", ...engineEnv };
 
 type Handler = (event: unknown) => Promise<{ block?: boolean; reason?: string } | undefined>;
@@ -55,7 +57,31 @@ async function withBridge(env: Record<string, string>, fn: () => Promise<void>) 
   }
 }
 
-test("pi/omp extension blocks a dangerous command through the shared bridge", async () => {
+// A recording bridge: writes what it received (stdin payload, RG_CMD) and exits
+// with the code the case asks for. Running every layer through the real engine
+// would spawn PowerShell several times per case and make the adapter directory
+// time out when CI runs the files in parallel; the engine itself is covered by
+// tests/adapter/riskguard-bridge.test.ts.
+function stubBridge(dir: string, exitCode: number): { bridge: string; record: string } {
+  const bridge = join(dir, `stub-bridge-${exitCode}.mjs`);
+  const record = join(dir, `record-${exitCode}.json`);
+  writeFileSync(
+    bridge,
+    [
+      'import { writeFileSync } from "node:fs";',
+      'let input = "";',
+      'process.stdin.setEncoding("utf8");',
+      "for await (const chunk of process.stdin) input += chunk;",
+      `writeFileSync(${JSON.stringify(record)}, JSON.stringify({ input, rgCmd: process.env.RG_CMD ?? null }));`,
+      exitCode === 2 ? 'process.stderr.write("stub deny");' : "",
+      `process.exit(${exitCode});`,
+    ].join("\n"),
+    "utf8",
+  );
+  return { bridge, record };
+}
+
+test("pi/omp extension blocks a dangerous command through the real bridge and engine", async () => {
   await withBridge(bridgeEnv, async () => {
     const handler = await loadExtension();
     const result = await handler({ toolName: "bash", input: { command: "git reset --hard HEAD" } });
@@ -64,19 +90,40 @@ test("pi/omp extension blocks a dangerous command through the shared bridge", as
   });
 });
 
-test("pi/omp extension lets a safe command through", async () => {
-  await withBridge(bridgeEnv, async () => {
+test("pi/omp extension sends the command as a stdin payload, never in RG_CMD", async () => {
+  // This is the contract the 2026-12-04 regression broke. A leaked RG_CMD is
+  // present on purpose: the extension must drop it and let the payload decide.
+  const dir = mkdtempSync(join(tmpdir(), "rg-pi-ext-"));
+  const { bridge, record } = stubBridge(dir, 0);
+  await withBridge({ RG_BRIDGE_PATH: bridge, RG_BRIDGE_ENV_INPUT: "1", RG_CMD: "git status --short" }, async () => {
+    const handler = await loadExtension();
+    const result = await handler({ toolName: "bash", input: { command: "git reset --hard HEAD" } });
+    assert.equal(result, undefined, "a stub that allows must come back as no block");
+    const seen = JSON.parse(readFileSync(record, "utf8"));
+    assert.equal(seen.rgCmd, null, "the command must not travel in RG_CMD");
+    assert.equal(JSON.parse(seen.input).tool_input.command, "git reset --hard HEAD");
+  });
+});
+
+test("pi/omp extension turns a stub deny into a block", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "rg-pi-ext-"));
+  const { bridge } = stubBridge(dir, 2);
+  await withBridge({ RG_BRIDGE_PATH: bridge, RG_BRIDGE_ENV_INPUT: "1" }, async () => {
     const handler = await loadExtension();
     const result = await handler({ toolName: "bash", input: { command: "git status --short" } });
-    assert.equal(result, undefined);
+    assert.equal(result?.block, true);
+    assert.match(String(result?.reason), /stub deny/);
   });
 });
 
 test("pi/omp extension ignores non-shell tools", async () => {
-  await withBridge(bridgeEnv, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "rg-pi-ext-"));
+  const { bridge, record } = stubBridge(dir, 0);
+  await withBridge({ RG_BRIDGE_PATH: bridge, RG_BRIDGE_ENV_INPUT: "1" }, async () => {
     const handler = await loadExtension();
     const result = await handler({ toolName: "read", input: { command: "git reset --hard HEAD" } });
     assert.equal(result, undefined);
+    assert.throws(() => readFileSync(record, "utf8"), "a non-shell tool must not reach the bridge at all");
   });
 });
 
@@ -87,17 +134,5 @@ test("pi/omp extension fails closed when the bridge is missing", async () => {
     const result = await handler({ toolName: "bash", input: { command: "git status --short" } });
     assert.equal(result?.block, true, "a broken guard must block, not allow");
     assert.match(String(result?.reason), /引擎异常|fail-closed/i);
-  });
-});
-
-test("pi/omp extension does not let a leaked RG_CMD decide", async () => {
-  // A dangerous command inherited from the parent environment must not turn a
-  // safe call into a denial, and vice versa: the real tool input is what counts.
-  await withBridge({ ...bridgeEnv, RG_CMD: "git reset --hard HEAD" }, async () => {
-    const handler = await loadExtension();
-    const safe = await handler({ toolName: "bash", input: { command: "git status --short" } });
-    assert.equal(safe, undefined, "leaked RG_CMD must not block a safe command");
-    const dangerous = await handler({ toolName: "bash", input: { command: "git reset --hard HEAD" } });
-    assert.equal(dangerous?.block, true);
   });
 });

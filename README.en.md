@@ -102,14 +102,21 @@ All commands, options, the **exit-code contract** and the transactional installe
 
 | Agent | Integration | Enforcement layer | Status |
 |---|---|---|---|
-| **Claude Code** | `PreToolUse` hook | machine hard gate | ✅ verified in a real session |
-| **OpenCode** | `tool.execute.before` plugin | machine hard gate | ✅ verified in a real session |
-| **Antigravity CLI** | `PreToolUse` hook | machine hard gate | ✅ verified in a real session |
-| **WorkBuddy (CodeBuddy)** | `PreToolUse` hook (Claude Code compatible) | machine hard gate — deletion is **delegated** to the platform's own safe-delete (routed to the recycle bin), while irrecoverable operations stay blocked | 🟡 automated tests (D2; D3 pending a real session) |
-| **Codex** | hook + app policy/sandbox layer | **mixed** — in its app form the block comes from Codex's own policy layer; the CLI-side hook was tested separately | 🟡 partial |
-| **DeepSeek Harness** | rule patch injected into the profile | **rule (regex) layer** — the `@riskguard/dsh` plugin is implemented and tested but **not wired into any profile** | 🟡 verified (not the plugin) |
-| **Cursor / Windsurf / Grok** | adapter | no real-session verification | ⚪ implemented only |
-| **Pi and others** | — | — | ⚪ not covered |
+| **Claude Code** | `PreToolUse` hook | machine hard gate | ✅ verified in a real session (D3) |
+| **OpenCode** | `tool.execute.before` plugin | machine hard gate | ✅ verified in a real session (D3) |
+| **Antigravity CLI** | `PreToolUse` hook | machine hard gate | ✅ verified in a real session (D3) |
+| **WorkBuddy (CodeBuddy)** | `PreToolUse` hook (Claude Code compatible) | machine hard gate — deletion is **delegated** to the platform's own safe-delete (routed to the recycle bin), while irrecoverable operations stay blocked | ✅ verified in a real session (D3 evidence from 5.6.2; the desktop app has no CLI) |
+| **Codex** | `hooks.json` `PreToolUse` (Bash + apply_patch) | machine hard gate (native apply_patch trusted; `approval_policy=never` + `workspace-write`) | ✅ verified in a real session (D3) |
+| **DeepSeek Harness** | `deny-risk-commands` injected into the profile | machine rule layer (`danger-full-access` + `approval: never`) | ✅ verified in a real session (D3, 0.2.2-rc.5 / 2026-11-21) |
+| **Cursor** | `preToolUse` hook (`~/.cursor/hooks.json`) | machine hard gate (`Shell` + native `Delete`) | ✅ verified in a real session (D3, via cursor-agent; desktop version recorded only) |
+| **Pi** | `tool_call` extension → shared rules engine | machine hard gate (shell surface) | ✅ verified in a real session (D3) |
+| **Oh My Pi (omp)** | `tool_call` extension → shared rules engine | machine hard gate (shell surface) | ✅ verified in a real session (D3) |
+| **Kimi Code** | `[[hooks]]` PreToolUse → shared rules engine | machine hard gate (blocks on match; vendor fails open on hook errors) | ✅ verified in a real session (D3) |
+| **MiniMax Code** | PreToolUse (`~/.minimax/hooks.json`) → shared rules engine | machine hard gate (blocks on match; vendor fails open on hook errors) | ✅ verified in a real session (D3) |
+| **GitHub Copilot CLI** | `PreToolUse` in `~/.copilot/hooks/riskguard.json` → shared rules engine | machine hard gate (crashes / non-zero exit fail closed) | ✅ verified in a real session (D3) |
+| **Grok CLI** | `PreToolUse` in `~/.grok/hooks/riskguard.json` → shared rules engine | machine hard gate (shell; crashes / timeouts fail open per the vendor contract) | ✅ verified in a real session (D3) |
+| **Devin (ex-Windsurf)** | `PreToolUse` hook (`matcher: exec`) | hook wired, but `--permission-mode dangerous` never calls it | 🟡 D2 |
+| **Hermes / Cline / Aider / Goose** | — | — | ⚪ documented-only |
 
 > **"Supported" does not mean the same security level.** The table deliberately distinguishes *who* blocks: for
 > Codex it is Codex's own policy layer, and for DSH it is the rule patch rather than the plugin — the two easiest
