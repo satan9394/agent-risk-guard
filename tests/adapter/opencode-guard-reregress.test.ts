@@ -96,6 +96,11 @@ const purgeScript = join(tmpDir, "purge.py");
 writeFileSync(purgeScript, "import ctypes\nctypes.windll.shell32." + "SHFileOperation" + "W(0)\n", "utf8");
 const okScript = join(tmpDir, "ok.py");
 writeFileSync(okScript, "print('hi')\n", "utf8");
+// 「换拼法删除」（2026-12-04 追加）：.NET Delete() 与 fs-extra remove() —— 命令文本干净，删除在脚本里。
+const dotnetScript = join(tmpDir, "dotnet.ps1");
+writeFileSync(dotnetScript, "[System.IO.File]::Delete('C:/tmp/a.txt')\n", "utf8");
+const fsRemoveScript = join(tmpDir, "fsremove.js");
+writeFileSync(fsRemoveScript, "const fs = require('fs-extra');\nfs.removeSync('C:/tmp/x')\n", "utf8");
 
 test('SCRIPT_INDIRECTION python -X utf8 <script>', () =>
   assert.equal(blocked(`python -X utf8 ${purgeScript}`), true));
@@ -107,6 +112,9 @@ test('FP-SCRIPT 只是提到脚本路径（git diff）不判', () =>
 // 本仓自身的测试文件含 API 字面量，跑它不得被 SCRIPT_INDIRECTION 判（仓内豁免）
 test('FP-SCRIPT 跑本仓测试文件不判', () =>
   assert.equal(blocked('node --test tests/adversarial/rule-self-test.test.ts'), false));
+// 换拼法删除（2026-12-04 追加）：.NET Delete() / fs-extra remove(Sync) 也要被脚本内容判据抓到
+test('SCRIPT_INDIRECTION .NET Delete()', () => assert.equal(blocked(`pwsh -File ${dotnetScript}`), true));
+test('SCRIPT_INDIRECTION fs-extra removeSync', () => assert.equal(blocked(`node ${fsRemoveScript}`), true));
 
 // B3（2026-12-04）：powershell -EncodedCommand 族的 base64 载荷无法静态验证 → 一律拒。
 // 与 core defaultDenyRules() B3 段 / ps1 段 40 / sh 段 23 / DSH patch B3 同源。

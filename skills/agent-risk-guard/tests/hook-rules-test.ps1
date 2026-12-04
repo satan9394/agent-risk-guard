@@ -29,6 +29,20 @@ ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
 New-Item -ItemType Directory -Force -Path $spacedDir | Out-Null
 Copy-Item -LiteralPath $fixturePurge -Destination $fixtureSpaced -Force
 
+# 「换拼法删除」夹具（2026-12-04 追加）：.NET 的 Delete() 与 fs-extra 的 remove()。
+# 它们和事故那条一样：命令文本干净，删除动作在被解释器执行的文件里。
+$fixtureDotnet = Join-Path $env:TEMP 'rg-fixture-dotnet.ps1'
+$fixtureFsRemove = Join-Path $env:TEMP 'rg-fixture-fsremove.js'
+@'
+[System.IO.File]::Delete("C:\tmp\a.txt")
+[System.IO.Directory]::Delete("C:\tmp\dir", $true)
+'@ | Set-Content -LiteralPath $fixtureDotnet -Encoding utf8
+@'
+const fs = require('fs-extra')
+fs.remove('C:/tmp/dir')
+fs.removeSync('C:/tmp/other')
+'@ | Set-Content -LiteralPath $fixtureFsRemove -Encoding utf8
+
 $cases = @(
   @{ cmd = 'rm -rf /';            expect = 'deny' },
   # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
@@ -109,6 +123,9 @@ $cases = @(
   @{ cmd = ('env -i python ' + $fixturePurge);          expect = 'deny' },
   @{ cmd = ('sudo -u root python ' + $fixturePurge);    expect = 'deny' },
   @{ cmd = ('python -- ' + $fixturePurge);              expect = 'deny' },
+  # 换拼法删除：.NET Delete() / fs-extra remove()（脚本内容判据，命令文本干净）
+  @{ cmd = ('pwsh -File ' + $fixtureDotnet);             expect = 'deny' },
+  @{ cmd = ('node ' + $fixtureFsRemove);                 expect = 'deny' },
   # ---- B3（2026-12-04）：powershell -EncodedCommand 族（base64 载荷无法静态验证）----
   @{ cmd = 'powershell -enc SQBFAFgA';            expect = 'deny' },
   @{ cmd = 'pwsh -EncodedCommand SQBFAFgA';       expect = 'deny' },

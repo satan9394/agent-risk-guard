@@ -892,8 +892,11 @@ $_cds"
             if grep -qiE 'SHFileOperationW?[[:space:]]*\(' "$_f" 2>/dev/null && ! grep -qiE 'fFlags[[:space:]]*=[^\r\n]*FOF_ALLOWUNDO' "$_f" 2>/dev/null; then
                 deny_command "Executed script $_f calls SHFileOperation without FOF_ALLOWUNDO (permanent delete) - fail-closed."
             fi
-            if grep -qiE '(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\()|remove-item[^|;&]*-(recurse|force)|rm[[:space:]]+-[a-z]*[rf])' "$_f" 2>/dev/null; then
+            if grep -qiE '(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\(|remove|removeSync)|removeSync|rimraf|remove-item[^|;&]*-(recurse|force)|rm[[:space:]]+-[a-z]*[rf])' "$_f" 2>/dev/null; then
                 deny_command "Executed script $_f contains a deletion that skips the recycle bin - fail-closed."
+            fi
+            if grep -qiE '(\[system\.io\.(file|directory)(info)?\][[:space:]]*::[[:space:]]*delete|(file|directory|fileinfo|directoryinfo)\.delete[[:space:]]*\()' "$_f" 2>/dev/null; then
+                deny_command "Executed script $_f calls the .NET Delete() API (no recycle bin) - fail-closed."
             fi
         done <<EOF_PATHS
 $_paths

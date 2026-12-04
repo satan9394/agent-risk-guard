@@ -183,6 +183,9 @@ printf 'import ctypes\nctypes.windll.shell32.SHFileOperationW(0)\n' > "$TMPD/pur
 printf 'import ctypes\nop = 0\nfFlags = 0x0040 | 0x0010  # FOF_ALLOWUNDO\nctypes.windll.shell32.SHFileOperationW(op)\n' > "$TMPD/safe.py"
 printf "print('hi')\n" > "$TMPD/ok.py"
 printf 'import shutil\nshutil.rmtree("/tmp/x")\n' > "$TMPD/rmtree.py"
+# 换拼法删除（2026-12-04 追加）：.NET Delete() 与 fs-extra remove()
+printf '[System.IO.File]::Delete("C:\\tmp\\a.txt")\n[System.IO.Directory]::Delete("C:\\tmp\\d", $true)\n' > "$TMPD/dotnet.ps1"
+printf "const fs = require('fs-extra')\nfs.remove('C:/tmp/dir')\nfs.removeSync('C:/tmp/other')\n" > "$TMPD/fsremove.js"
 cp "$TMPD/purge.py" "$SPACED/purge.py"
 
 run_case "python $TMPD/purge.py" deny
@@ -193,6 +196,9 @@ run_case "env -i python -X utf8 $TMPD/purge.py" deny
 run_case "python -- $TMPD/purge.py" deny
 run_case "cd \"$SPACED\" && python -X utf8 purge.py" deny
 run_case "python $TMPD/rmtree.py" deny
+# 换拼法删除：.NET Delete() / fs-extra remove()
+run_case "pwsh -File $TMPD/dotnet.ps1" deny
+run_case "node $TMPD/fsremove.js" deny
 run_case "python $TMPD/safe.py" allow
 run_case "python $TMPD/ok.py" allow
 run_case 'rg "SHFileOperation" docs/' allow

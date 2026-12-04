@@ -683,6 +683,21 @@ const INTERP_EXEC =
   // 包装词前缀与 ps1 同义：两处量词都有界，避免嵌套无界量词带来的指数回溯（CodeQL ReDoS）。
   /(?:^|[;&|]\s*)(?:(?:sudo|doas|env|time|nohup|command)(?:\s+\S+){0,2}\s+){0,2}(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"';&|<>]+)?\s+)*([^\s"';&|<>]+\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd))/gi
 
+// 2026-12-04：脚本里的「换拼法删除」——`.NET Delete()` / `fs-extra remove(Sync)` / `rimraf` /
+// `shutil.rmtree` / `os.remove|unlink|rmdir` / `fs.rm*`。事故族里「删除换个写法」是同一类绕过：
+// 命令文本干净、危险调用在被解释器执行的文件里。ps1 段 39 与 sh 段 25 同组判据。
+const SCRIPT_DELETION =
+  /(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir)|fs\.(?:rmSync|unlinkSync|rmdirSync|removeSync|remove)\s*\(|removeSync\s*\(|rimraf|\[system\.io\.(?:file|directory)(?:info)?\]\s*::\s*delete|(?:file|directory|fileinfo|directoryinfo)\.delete\s*\()/i
+
+function detectScriptDeletion(s: string): Block | null {
+  if (SCRIPT_DELETION.test(s))
+    return {
+      policy: P.SCRIPT_INDIRECTION,
+      reason: "Executed script contains a deletion that skips the recycle bin (.NET Delete() / fs-extra remove / rimraf / shutil / os.*) - fail-closed.",
+    }
+  return null
+}
+
 function detectScriptIndirection(s: string, baseDir: string): Block | null {
   for (const m of s.matchAll(INTERP_EXEC)) {
     const raw = m[1]
@@ -699,7 +714,7 @@ function detectScriptIndirection(s: string, baseDir: string): Block | null {
       } catch {
         continue
       }
-      const hit = detectPermanentDeleteApi(txt) ?? detectDbDestructive(txt) ?? detectContainerDestroy(txt)
+      const hit = detectPermanentDeleteApi(txt) ?? detectScriptDeletion(txt) ?? detectDbDestructive(txt) ?? detectContainerDestroy(txt)
       if (hit)
         return {
           policy: P.SCRIPT_INDIRECTION,

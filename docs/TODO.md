@@ -110,7 +110,10 @@
       `tests/adversarial/family-alignment.test.ts` 堵住：每族一条代表命令，要求**单源 / ps1 / 插件
       三面同时 deny**，任一面放行即红并点名（改前实测 16 处跨面漏拦，改后 0）。
       仍开放的（脚本内容层，不在该测试范围内）：`.NET 实例 Delete()`、`fs-extra remove` 这类只在
-      被解释器执行的脚本里出现的族 —— 由 ps1 的脚本内容检查与插件 `SCRIPT_INDIRECTION` 覆盖，未单独成族。
+      被解释器执行的脚本里出现的族 —— 2026-12-04 已补进**脚本内容判据**（ps1 段 39 / sh 段 25 / 插件
+      `detectScriptDeletion`）：`[System.IO.File]::Delete` / `File.Delete(` / `DirectoryInfo.Delete(` /
+      `fs.remove(Sync)` / `removeSync` / `rimraf` 一律按「不走回收站的删除」拒绝；
+      语料在 `hook-rules-test`（.NET 与 fs-extra 各一条夹具）、`sh-hook-test`、`opencode-guard-reregress`。
 - [ ] **`shutdown /a` 这类「中止/查询」形态被既有规则一刀切拦掉（2026-12-04 登记，既有过拦）**：
       ps1/sh 早有一条 `shutdown|reboot|halt|poweroff` 的宽判据，`shutdown /a`（中止关机）也被拒；
       B4 新增的是「`/s|/r|/p` 才拒」，但既有宽判据先命中。放松属 D12 敏感方向，需独立一轮 + 五端同步，

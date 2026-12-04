@@ -861,8 +861,13 @@ foreach ($rgS in $rgScripts) {
     }
     # 同一类「脚本内删除」的其它拼法：shutil.rmtree / os.remove / fs.rmSync / Remove-Item -Recurse / rm -rf
     # （2026-12-04 审计：只认 Win32 API 时，换了拼法的等价脚本仍然全放行）
-    if ($rgText -match '(?i)(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\()|remove-item[^|;&]*-(recurse|force)|rm\s+-[a-z]*[rf])') {
+    # 2026-12-04 追加：`.NET 的 Delete()`（`[System.IO.File]::Delete` / `File.Delete(` / `DirectoryInfo.Delete()`）
+    # 与 `fs-extra` 的 `remove(Sync)`、`rimraf` —— 都是同一族「不走回收站的删除」，而且写进脚本后命令文本同样干净。
+    if ($rgText -match '(?i)(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\(|remove|removeSync)|removeSync|rimraf|remove-item[^|;&]*-(recurse|force)|rm\s+-[a-z]*[rf])') {
         Deny-Command "被执行的脚本 $rgPath 里含有不走回收站的删除调用，按 fail-closed 拒绝"
+    }
+    if ($rgText -match '(?i)(\[system\.io\.(file|directory)(info)?\]\s*::\s*delete|(file|directory|fileinfo|directoryinfo)\.delete\s*\()') {
+        Deny-Command "被执行的脚本 $rgPath 里调用了 .NET 的 Delete()（不经回收站），按 fail-closed 拒绝"
     }
 }
 

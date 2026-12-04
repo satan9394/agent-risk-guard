@@ -34,6 +34,9 @@
   所有可能返回非零的 `grep`/`sed` 都带 `|| true`（`set -euo pipefail` 下任何一次无匹配都会让引擎零输出）。
   语料进 `sh-hook-test.sh`（+12 条）：裸路径 / 引号路径（含空格目录）/ `sudo` / `env -i` / `python --` /
   `cd`+相对路径 / `shutil.rmtree` 全部 deny；`FOF_ALLOWUNDO` 对照组、干净脚本、检索、本仓自测全部 allow。
+  同批补上「换拼法删除」：`.NET` 的 `[System.IO.File]::Delete` / `File.Delete(` / `DirectoryInfo.Delete(` 与
+  `fs-extra` 的 `remove(Sync)`、`rimraf` —— ps1 段 39、sh 段 25 与插件 `detectScriptDeletion` 三处同判据
+  （这三种同样是「写进脚本、命令文本干净」的删除实现）。
 
 - **插件缺族 + 没有跨面族对齐测试（2026-12-04，审计指出的结构缺口）**。插件不读规则表，每加一族要手写
   detector；审计实测 `reg delete`、`bcdedit /delete`、`takeown /f`、`icacls /grant`、`certutil`、
