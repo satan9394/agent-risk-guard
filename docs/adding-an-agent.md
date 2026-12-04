@@ -164,8 +164,10 @@ node --test tests/adapter/*.test.ts
 node --test packages/core/test/decision-parity.test.ts
 ```
 
-If you touch a shell hook, the hook suites live in `skills/agent-risk-guard/tests/` and CI runs them too:
-five PowerShell suites (under both Windows PowerShell 5.1 and `pwsh`) and four `sh` suites. 中文要点：
+If you touch a shell hook, the hook suites live in `skills/agent-risk-guard/tests/`. **The list is not repeated here**:
+`ps1-hook` / `sh-hook` jobs in `.github/workflows/ci.yml` hold the authoritative suite arrays (ps1 runs under both
+Windows PowerShell 5.1 and `pwsh` with the two engines' counts required to agree), and `& .\test-all.ps1` runs the
+same suites locally. 中文要点：
 **套件全绿 ≠ 判据有效** —— 改了规则或 hook，请同时证明"回退你的修复会让某个套件变红"，否则那条测试拦不住回归。
 
 > **跨端闸门在哪"真跑"（2026-09-27 新增）**：`decision-parity` / `cross-end identity` 需要**两端同时在场**

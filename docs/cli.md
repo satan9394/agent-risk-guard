@@ -39,8 +39,9 @@ node bin/riskguard.mjs detect          # 人类可读
 node bin/riskguard.mjs detect --json   # 完整布尔表
 ```
 
-覆盖 Claude Code / Codex / OpenCode / DSH / Hermes / AGY / Cursor / Windsurf / Grok /
-Copilot CLI / Cline / Aider / Goose。
+覆盖 `packages/installer/src/discovery.ts` 里 `AGENT_REGISTRY` 的全部条目 —— 名单与端数以
+`node bin/riskguard.mjs detect` 的输出为准（不在此处复述，免得换一版就过期）。只登记机制、
+没有门禁的端（注册表里 `documentedOnly`）会明确标成未支持，不会伪装成已被保护。
 
 ## 2. `status` — Runtime 状态与产品能力等级
 

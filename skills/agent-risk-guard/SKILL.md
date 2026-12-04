@@ -183,8 +183,9 @@ OpenCode 插件：直接单测 `analyzeCommand()` 导出函数（若插件导出
 | MiniMax Code | PreToolUse → 共用桥 | `~/.minimax/hooks.json` |
 | Pi / omp | tool_call 扩展 → 共用桥 | `~/.pi/agent/extensions/` / `~/.omp/agent/hooks/pre/` |
 | WorkBuddy | PreToolUse hook（Claude Code 兼容） | `~/.workbuddy/settings.json` |
-| Cline | auto-approve 规则 + hooks | VS Code 设置 + `.clinerules` |
-| Qwen Code | hooks + permissions | `~/.config/qwen-code/` 或项目 `.qwen/` |
+| Cline | auto-approve 规则 + hooks | VS Code 设置 + `.clinerules`（注册表 `documentedOnly`） |
+| Hermes | 机制待接线（注册表 `documentedOnly`） | 见 `references/` 对应页面 |
+| Goose | 机制待接线（注册表 `documentedOnly`） | `~/.config/goose/` |
 | Aider | 无内建 → 最小攻击面 | `~/.aider.conf.yml` + `.aiderignore` |
 
 > 上面这张表**同一份事实**也在 `packages/installer/src/discovery.ts`（注册表）与
@@ -201,27 +202,30 @@ OpenCode 插件：直接单测 `analyzeCommand()` 导出函数（若插件导出
 
 ## 输出格式验证状态（诚实标注）
 
-hook 脚本的输出 JSON 格式是否被各 Agent 正确识别，取决于各家 hooks 实现。以下为截至 2026-08-21 的验证状态：
+hook 脚本的输出 JSON 格式是否被各 Agent 正确识别，取决于各家 hooks 实现。**状态列只写「输出形状 + D 级」**；
+D 级与版本以 `packages/installer/compatibility.json` 为准（此处不写死，升一版就会腐烂），
+本机运行时状态看 `node bin/riskguard.mjs status`，接线是否在位看 `doctor` 与 `scripts\riskguard-wiring-check.ps1`。
 
 | Agent | 输出格式 | 验证状态 | 说明 |
 | --- | --- | --- | --- |
-| Claude Code | `hookSpecificOutput.permissionDecision` | ✅ 已实测 | hook 规则集：**条数以单源为准**（`assets/hooks/dangerous-commands.ps1`；`riskguard-wiring-check.ps1` 每次巡检会打印实际条数），ps1 六套用例全绿；⚠️ 本机 settings.json 未注册 PreToolUse（需接线） |
-| Codex | `hookSpecificOutput.permissionDecision` | ✅ 已实测 | 同上；`hook-calls.log` 有真实 deny 记录（2026-08-23 rm -rf） |
+| Claude Code | `hookSpecificOutput.permissionDecision` | ✅ 已实测（D3） | hook 规则集**条数以单源为准**（`assets/hooks/dangerous-commands.ps1`；巡检会打印实际条数），ps1 套件全绿；本机接线以 `doctor` 为准 |
+| Codex | `hookSpecificOutput.permissionDecision` | ✅ 已实测（D3） | 同上；`hook-calls.log` 留有真实 deny 记录（2026-08-23 rm -rf） |
 | Antigravity CLI (agy) | PreToolUse run_command → agy 适配器 `{decision:allow\|deny}` | ✅ 已实测（Windows；**版本以 `packages/installer/compatibility.json` 的 `verification` 与 `notes` 为准**，此处不写死） | `scripts/agy-dangerous-commands.ps1`（BOM+fail-closed）翻译 hook 协议并复用同目录规则引擎；`git reset --hard` 被拦、未提交修改保留、deny 文案中文可读；规则引擎缺失时 fail-closed deny |
-| OpenCode | 插件自有格式（`tool.execute.before`） | ✅ 已实测（完整） | 520 行插件（R16 四轮修复后），真实会话验证：模型拒绝 rm/Remove-Item、调用 trash 工具进 Windows 回收站确认收到；⚠️ 需 `opencode.json` plugin 声明才加载（见 `references/opencode-wiring.md`） |
-| DeepSeek Harness | pre-execute 门禁规则 | ✅ 已实测 | patch 热加载生效（**条数以单源为准**：`assets/dsh/deny-risk-commands.patch.yml`，与 `defaultDenyRules()` 逐条一致由 `rule-alignment` 守住；巡线每次打印实际条数）（R3 生态融合：解释器 one-liner / git 破坏清单 / Windows wrapper）；`@riskguard/dsh` 插件（pre-execute+单调 guard）经 dsh-tools 源码实证 |
-| Cursor | `hookSpecificOutput.permissionDecision`（CC 兼容）与原生 `{"permission":"deny"}` 均可 | ✅ 已实测（cursor-agent 2026.11.19-f005e9d；桌面端 3.32.24 仅登记版本、桌面会话未取） | 硬拦走 `preToolUse`，`matcher: "Shell"`；`~/.cursor/hooks.json` + `~/.cursor/hooks/dangerous-commands.ps1`，由 `riskguard-wiring-check.ps1 -Fix` 维护。⚠️ `beforeShellExecution` 只是审批层（`--force` 可绕过）；`failClosed` 不能开（引擎空输出=放行） |
-| Goose | `hookSpecificOutput.permissionDecision` | ⚠️ 待验证 | 需真实会话确认 |
-| Grok | `hookSpecificOutput.permissionDecision` | ⚠️ 待验证 | 需真实会话确认 |
-| Hermes | `hookSpecificOutput.permissionDecision` | ⚠️ 待验证 | 需真实会话确认 |
-| Copilot CLI | `hookSpecificOutput.permissionDecision` | ⚠️ 待验证 | 需真实会话确认 |
-| Cline v3.36+ | `hookSpecificOutput.permissionDecision` | ⚠️ 待验证 | hooks 格式兼容 CC，需真实会话确认 |
-| Qwen Code | `hookSpecificOutput.permissionDecision` | ⚠️ 待验证 | hooks 格式兼容 CC，需真实会话确认 |
-| Windsurf | rules-only，无 hooks | ❌ 不支持 | 只能加 rules 文档（模型级），无机器级拦截 |
-| Pi | 无内建 | ❌ 不支持 | 需容器化隔离 |
-| Aider | 无内建 | ❌ 不支持 | 只能 .aiderignore 覆盖路径 |
+| OpenCode | 插件自有格式（`tool.execute.before`） | ✅ 已实测（D3） | 插件行数以文件为准；真实会话验证：危险命令被 `BLOCKED_BY_GLOBAL_SAFETY_GUARD` 拒绝、`trash` 工具把文件送进 Windows 回收站。加载方式：V2（`@opencode/cli` >= 2.0）放 `~/.config/opencode/plugins/` 即自动发现，V1 1.18.x 才需在 `opencode.json` 的 `plugin` 数组显式注册（见 `references/opencode-wiring.md`）；2.4.3 起 `plugin list` 不再列本地插件，判接线看运行时 |
+| DeepSeek Harness | pre-execute 门禁规则 | ✅ 已实测（D3） | patch 热加载生效（**条数以单源为准**：`assets/dsh/deny-risk-commands.patch.yml`，与 `defaultDenyRules()` 逐条一致由 `rule-alignment` 守住；巡线每次打印实际条数）（R3 生态融合：解释器 one-liner / git 破坏清单 / Windows wrapper）；`@riskguard/dsh` 插件（pre-execute+单调 guard）经 dsh-tools 源码实证 |
+| Cursor | `hookSpecificOutput.permissionDecision`（CC 兼容）与原生 `{"permission":"deny"}` 均可 | ✅ 已实测（D3，经 cursor-agent；桌面端版本只登记、桌面会话未取） | 硬拦走 `preToolUse`，`matcher: "Shell|Delete"`；`~/.cursor/hooks.json` + `~/.cursor/hooks/dangerous-commands.ps1`，由 `riskguard-wiring-check.ps1 -Fix` 维护；版本见 `compatibility.json` 的 `cursor` 条。⚠️ `beforeShellExecution` 只是审批层（`--force` 可绕过）；`failClosed` 不能开（引擎空输出=放行） |
+| Grok | `hookSpecificOutput.permissionDecision` | ✅ 已实测（D3；enforcement soft —— deny 路径实测，vendor 崩溃/超时 fail-open） | 适配器把「引擎非零退出且无输出」「非空但无 decision」判 deny；依据 `compatibility.json` 的 `grok` 条 |
+| Copilot CLI | `hookSpecificOutput.permissionDecision` | ✅ 已实测（D3，hard，shell 面） | `~/.copilot/hooks/riskguard.json` 的 PascalCase PreToolUse → 适配器；hook 崩溃/非零退出 fail-closed；依据 `compatibility.json` 的 `copilot` 条 |
+| Pi | `{block:true, reason}`（`pi.on("tool_call")` 返回值） | ✅ 已实测（D3；只覆盖 shell） | `~/.pi/agent/extensions/riskguard.ts` → 共用桥；write/MCP 不在门禁内；依据 `compatibility.json` 的 `pi` 条 |
+| Oh My Pi (omp) | 同 Pi（共用同一份扩展） | ✅ 已实测（D3；只覆盖 shell） | `~/.omp/agent/hooks/pre/riskguard.ts`；`-p` 需 `--auto-approve`；依据 `compatibility.json` 的 `omp` 条 |
+| Kimi Code | PreToolUse `{decision}` / exit 2 | ✅ 已实测（D3；官方语义 fail-open —— hook 崩溃/超时/非 0·2 退出码都放行） | `~/.kimi-code/config.toml` 的 `[[hooks]]` → 共用桥；依据 `compatibility.json` 的 `kimi-code` 条 |
+| MiniMax Code | 同 Kimi（stderr 作拒绝原因） | ✅ 已实测（D3；官方语义 fail-open） | `~/.minimax/hooks.json` → 共用桥；CLI 名是 `mcode`；依据 `compatibility.json` 的 `minimax-code` 条 |
+| WorkBuddy | `hookSpecificOutput.permissionDecision` | ✅ 已实测（D3，soft：删除**委派**给平台 safe-delete，不可逆操作仍拦） | `~/.workbuddy/settings.json`（Claude Code 兼容）；D3 证据版本见 `compatibility.json` 的 `workbuddy` 条 |
+| Devin (ex-Windsurf) | `hookSpecificOutput.permissionDecision`（matcher `exec`） | 🟡 D2：`--permission-mode dangerous` 下 hook 不被调用 | 接线已在位；等 vendor 修复或桌面交互取证；依据 `compatibility.json` 的 `windsurf` 条 |
+| Aider | 无内建 | ❌ 无门禁 | 只能 `.aiderignore` + 外部隔离 |
+| Goose / Hermes / Cline | `hookSpecificOutput.permissionDecision`（vendor 形式） | ⚠️ 未取 D 级 | 注册表里标 `documentedOnly`、`compatibility.json` 无对应条目；机制参考 `references/` 下各自页面，**不要写成已保护** |
 
-**验证方法**：对 ⚠️ 待验证的 Agent，在真实会话中执行 `Remove-Item test.txt` 确认被拦，执行 `git status` 确认不误伤。
+**验证方法**：对尚无 D 级的端，在真实会话中执行 `Remove-Item test.txt` 确认被拦，执行 `git status` 确认不误伤。
 
 ## 陷阱提醒
 
@@ -237,7 +241,7 @@ hook 脚本的输出 JSON 格式是否被各 Agent 正确识别，取决于各�
 
 ### 脚本类（自动配置）
 
-- `scripts/dangerous-commands.ps1` — Claude Code / Codex 共用 PreToolUse hook 脚本（Windows 版，规则含 rm 全家桶/PowerShell 删除类/git 破坏整类（含 push -f/switch -C/worktree）/管道到 shell/子展开/docker/truncate/wmic 等 **规则集见单一事实源**（**条数不在此处硬编码** —— 巡线每次打印实际值；硬编码的数字已经飘过一次，见 2026-09-27 记录），GAN 修复覆盖大小写/fail-closed/落盘链/插词/包装变体，四轮 GAN 审查加固至 8/10，ps1 89 条验证用例 + sh 侧 122 条全绿）
+- `scripts/dangerous-commands.ps1` — Claude Code / Codex 共用 PreToolUse hook 脚本（Windows 版，规则含 rm 全家桶/PowerShell 删除类/git 破坏整类（含 push -f/switch -C/worktree）/管道到 shell/子展开/docker/truncate/wmic 等 **规则集见单一事实源**（**条数不在此处硬编码** —— 巡线每次打印实际值；硬编码的数字已经飘过一次，见 2026-09-27 记录），GAN 修复覆盖大小写/fail-closed/落盘链/插词/包装变体，四轮 GAN 审查加固至 8/10，ps1 与 sh 两侧验证用例全绿（**用例条数以套件自身输出为准**，不在此处硬编码））
 - `scripts/agy-dangerous-commands.ps1` — Antigravity CLI (agy) PreToolUse hook 适配器（BOM + fail-closed + **UTF-8 输出**，4522B→含 BOM 4525B），把 agy 的 run_command 协议翻译成规则引擎能识别的格式；2026-09-06 真实会话验证。2026-09-20 补 `[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)`：Windows 下 `Write-Output` 按控制台代码页（chcp=936/GBK）写 stdout、而 agy 按 UTF-8 解析，导致中文 reason 乱码（**判定逻辑零改动**，只修文案）。2026-09-21 规则引擎改为**按优先级探测**（`RISKGUARD_AGY_ENGINE` → 同目录 `dangerous-commands.ps1` → `~/.codex/hooks/`），不再硬编码 codex 路径：此前「装了 agy 没装 codex」的机器上引擎必然缺失 → 适配器对任何命令都回 fail-closed deny（把 agy 整个锁死），且测试无法密闭
 - `scripts/dangerous-commands-universal.ps1` — **旧代次**：跨 7 家 Agent 的通用 hook。现网已改为各家适配器（cursor / copilot / grok / devin）与共用桥（kimi / mcode / pi / omp）；本文件留作历史参考，**不要照它部署**（2026-11-29 才修掉它的 fail-open）
 - `scripts/opencode/agent-risk-guard.ts` — OpenCode 完整插件（**V1+V2 双入口**；行数以文件本身为准，不在文档里写死。V2 接 `ctx.tool.hook("execute.before")`（**唯一硬闸门**）/ `ctx.shell.hook("create.before")`（辅助层，shell 域是 `never` 失败通道，拦不住）/ `ctx.permission.hook("evaluate")`，V1 走 `server(ctx)`；含检测器 + wrapper 解包 + 受保护路径 + trash 工具 + 日志。与单源 `assets/opencode/agent-risk-guard.ts` 逐字节一致，文件名为 `agent-risk-guard.ts`——**旧名 `destructive-operation-guard.ts` 是 v0.1 快照，在 V2 上注册不上任何 hook，已删除**）

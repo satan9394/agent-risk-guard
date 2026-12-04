@@ -53,6 +53,12 @@
 
 ### Changed
 
+- **活文档对齐（2026-12-04，只改文档）**：`references/opencode.md` 不再写死版本、`plugin list` 判据作废改判运行时；
+  `SKILL.md` 输出格式表按 18 端注册表与 `compatibility.json` 重写（Grok/Copilot/Pi 等从「待验证/不支持」改为 D3，
+  补齐 omp/Kimi/MiniMax/WorkBuddy，Windsurf 改 Devin 并标 D2，删掉注册表里没有的 Qwen 行）；
+  `docs/cli.md` 的 detect 名单、`docs/adding-an-agent.md` 的套件数量、`references/agent-matrix.md` 的覆盖率表
+  一律改为指向单源/脚本，不再复述可机器算出的数字。**零代码、零规则改动。**
+
 - **全端复验（2026-12-04）：10 端版本刷新 + 逐端重取 D3；顺带修掉 Pi / omp 的扩展 fail-open（见 Fixed）**。
   版本漂移（`--version` 实测）：Claude Code 2.1.332→**2.1.336**、OpenCode 2.4.3→**2.4.4**、
   Codex 0.172.0→**0.174.0**、agy 1.5.20→**1.5.24**、Copilot 1.0.117→**1.0.120**、
