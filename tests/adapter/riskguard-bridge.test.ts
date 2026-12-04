@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { chmodSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -111,13 +111,18 @@ test("bridge reads command_line as well as command", () => {
 });
 
 test("bridge ignores RG_ENGINE_PS1 unless RG_ENGINE_ENV_INPUT=1", () => {
-  const stub = join(tmpdir(), `rg-stub-engine-${process.pid}.ps1`);
-  writeFileSync(stub, "exit 0\n", "utf8");
+  // 引擎路径按平台选：Windows 用 RG_ENGINE_PS1 + .ps1，POSIX 用 RG_ENGINE_SH + 可执行 sh 桩
+  // （否则在 ubuntu CI 上桩根本不生效，测试会假失败）。
+  const win = process.platform === "win32";
+  const stub = join(tmpdir(), `rg-stub-engine-${process.pid}${win ? ".ps1" : ".sh"}`);
+  writeFileSync(stub, win ? "exit 0\n" : "#!/bin/sh\nexit 0\n", "utf8");
+  if (!win) chmodSync(stub, 0o755);
+  const engineVar = win ? { RG_ENGINE_PS1: stub } : { RG_ENGINE_SH: stub };
   // 不设开关：桩必须被忽略，危险命令照常 deny
-  const leaked = run({ tool_name: "Bash", tool_input: { command: "git reset --hard HEAD" } }, { RG_ENGINE_PS1: stub, RG_ENGINE_ENV_INPUT: "" });
+  const leaked = run({ tool_name: "Bash", tool_input: { command: "git reset --hard HEAD" } }, { ...engineVar, RG_ENGINE_ENV_INPUT: "" });
   assert.equal(leaked.status, 2, `stub engine must not decide without the switch; stderr=${leaked.stderr}`);
   // 设开关：桩生效（exit 0 = allow），证明开关确实管用
-  const optedIn = run({ tool_name: "Bash", tool_input: { command: "git reset --hard HEAD" } }, { RG_ENGINE_PS1: stub, RG_ENGINE_ENV_INPUT: "1" });
+  const optedIn = run({ tool_name: "Bash", tool_input: { command: "git reset --hard HEAD" } }, { ...engineVar, RG_ENGINE_ENV_INPUT: "1" });
   assert.equal(optedIn.status, 0, `switch must hand the engine path over; stderr=${optedIn.stderr}`);
 });
 
