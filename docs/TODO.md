@@ -85,10 +85,15 @@
 
 > 事故复盘：`tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。下面每条都带出处，未修的先登记。
 
-- [ ] **sh 引擎缺「读被解释器执行的脚本」这一层**（2026-12-04 故意收口）：ps1 侧已实现并通过语料，
-      sh 侧的路径处理（引号、反斜杠、`/mnt/x` 映射）在评审里反复出现假放行，故**不装半成品**：
-      sh 目前只判命令行里出现的不可逆删除 API。Windows 侧全部已接线 Agent 走 ps1 引擎，已覆盖；
-      WSL/Git Bash 下的 Agent 暂缺这层，补齐时要按 ps1 的同一组语料（引号 / 前缀 / `cd` 相对路径 / 对照组）验证。
+- [x] **sh 引擎缺「读被解释器执行的脚本」这一层（2026-12-04 补齐）**：判据与 ps1 段 39 同源
+      （永久删除 API / `SHFileOperation` 无 `FOF_ALLOWUNDO` / `shutil.rmtree`·`os.remove`·`fs.rmSync`·
+      `Remove-Item -Recurse`·`rm -rf` 换拼法），并豁免本守卫仓自身。
+      实现刻意避开前两次失败的形态：路径**先解析成绝对路径再判豁免**（上一版把 `/tmp/x.py` 拼成
+      `$PWD/tmp/x.py`，于是 `[ -f ]` 全部落空 → 静默放行）；`cd` 目标按行读取，带空格的引号目录不再被词分割；
+      所有可能返回非零的 grep/sed 都带 `|| true`（`set -euo pipefail` 下任何一次无匹配都会让引擎零输出）。
+      语料进 `sh-hook-test.sh`：裸路径 / 引号路径（含空格目录）/ `sudo` / `env -i` / `python --` /
+      `cd`+相对路径 / `shutil.rmtree` 全部 deny，`FOF_ALLOWUNDO` 对照组、干净脚本、检索、本仓自测全部 allow
+      （WSL 实测 126/126）。
 - [x] **`powershell -EncodedCommand` / `-enc` 无任何判据**（2026-12-04 已修，G-4）：`-enc` 不经过 `iex`，
       所以 R18 那条拦不住；ps1 与 sh 双端实测放行，插件只在语句以 `powershell` 开头且写成 `-ec`/`-encodedcommand` 时才认。
       现五面同源判据：「解释器 + 编码命令开关」即拒（fail-closed），别名按 PowerShell 的无歧义前缀枚举，

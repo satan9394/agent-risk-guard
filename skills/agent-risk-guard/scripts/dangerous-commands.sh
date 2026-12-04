@@ -821,5 +821,78 @@ if printf '%s' "$cmd" | grep -qiE 'docker[[:space:]]+(run|create)[^|;&]{0,160}--
     deny_command "docker --privileged hands the host to the container."
 fi
 
+# 25) B2-sh（2026-12-04 补齐）：读「被解释器执行的脚本内容」，判据与 ps1 段 39 同源。
+#     背景：事故命令 `python purge-recycle-selected.py` 的危险内容在脚本里。ps1 侧已覆盖，
+#     sh 侧此前只判内联 API —— WSL / Git Bash 上的 Agent 因此仍是缺口（docs/TODO.md 登记过）。
+#     本实现刻意避开前两次失败的形态：不猜 rules 列表边界、不用 `$(...)` 词分割切路径；
+#     改为一次 grep -oE 取「带引号或裸」的候选，逐条试路径，所有可能返回非零的地方都带 `|| true`
+#     （`set -euo pipefail` 下任何一次 grep 无匹配都会让引擎零输出 = 静默放行）。
+#     豁免本守卫仓自身：引擎与语料本来就写着这些字面量，扫它只会自锁。
+_sq=$(printf '\047')
+_xext='(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'
+_xrx="\"[^\"]+\.$_xext\"|${_sq}[^${_sq}]+\.$_xext${_sq}|[^[:space:]\"${_sq};&|<>]+\.$_xext"
+if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|command)[[:space:]]+)*(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]' 2>/dev/null; then
+    _cands=$(printf '%s' "$cmd" | grep -oEi "$_xrx" 2>/dev/null || true)
+    _cds=$(printf '%s' "$cmd" | grep -oE '(^|&&|;)[[:space:]]*cd[[:space:]]+[^;&|]+' 2>/dev/null | sed -E 's/^.*cd[[:space:]]+//; s/[[:space:]]+$//' 2>/dev/null || true)
+    if [ -n "$_cands" ]; then
+        # 第一遍：只**生成**待查路径（含 cd 目标展开与 /mnt 映射），每行一个 —— 路径里的空格因此不会被词分割。
+        # 这一段跑在子 shell 里、只输出文本，所以内部任何 grep/sed 失败都不影响主 shell（`set -e` 杀手）。
+        # 绝对路径不再拼 base（早前一版把 `/tmp/x.py` 拼成 `$PWD/tmp/x.py`，于是全部 `[ -f ]` 落空 → 静默放行）。
+        _paths=$(
+            set +e
+            while IFS= read -r _raw; do
+                [ -n "$_raw" ] || continue
+                _c=$(printf '%s' "$_raw" | sed -e 's/^"//' -e 's/"$//' -e "s/^${_sq}//" -e "s/${_sq}\$//" 2>/dev/null)
+                _c=$(printf '%s' "$_c" | sed -e 's|\\|/|g' 2>/dev/null)
+                [ -n "$_c" ] || continue
+                case "$_c" in
+                    /*)
+                        printf '%s\n' "$_c"
+                        printf '%s\n' "$_c" | sed -E 's#^/([a-zA-Z])/#/mnt/\1/#'
+                        ;;
+                    [A-Za-z]:/*)
+                        _d=$(printf '%s' "$_c" | cut -c1 | tr 'A-Z' 'a-z')
+                        printf '%s\n' "/mnt/$_d/${_c#??}"
+                        ;;
+                    *)
+                        while IFS= read -r _cb; do
+                            [ -n "$_cb" ] || continue
+                            _cb=$(printf '%s' "$_cb" | sed -e 's/^"//' -e 's/"$//' -e "s/^${_sq}//" -e "s/${_sq}\$//" 2>/dev/null)
+                            [ -n "$_cb" ] || continue
+                            printf '%s\n' "$_cb/$_c"
+                            printf '%s\n' "$_cb/$_c" | sed -E 's#^/([a-zA-Z])/#/mnt/\1/#'
+                        done <<EOF_CD
+${_cds:-$PWD}
+EOF_CD
+                        ;;
+                esac
+            done <<EOF_CANDS
+$_cands
+EOF_CANDS
+        )
+        while IFS= read -r _f; do
+            [ -n "$_f" ] || continue
+            [ -f "$_f" ] || continue
+            # 统一成绝对路径再判豁免：相对路径（`tests/…`）否则会让本仓自己的测试自锁。
+            case "$_f" in
+                /*) _fa="$_f" ;;
+                *)  _fa="$PWD/$_f" ;;
+            esac
+            case "$_fa" in *agent-risk-guard*) continue ;; esac
+            if grep -qiE '(IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT' "$_f" 2>/dev/null; then
+                deny_command "Executed script $_f calls a permanent-deletion API - fail-closed."
+            fi
+            if grep -qiE 'SHFileOperationW?[[:space:]]*\(' "$_f" 2>/dev/null && ! grep -qiE 'fFlags[[:space:]]*=[^\r\n]*FOF_ALLOWUNDO' "$_f" 2>/dev/null; then
+                deny_command "Executed script $_f calls SHFileOperation without FOF_ALLOWUNDO (permanent delete) - fail-closed."
+            fi
+            if grep -qiE '(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\()|remove-item[^|;&]*-(recurse|force)|rm[[:space:]]+-[a-z]*[rf])' "$_f" 2>/dev/null; then
+                deny_command "Executed script $_f contains a deletion that skips the recycle bin - fail-closed."
+            fi
+        done <<EOF_PATHS
+$_paths
+EOF_PATHS
+    fi
+fi
+
 # ===== 未匹配 — 放行 =====
 exit 0

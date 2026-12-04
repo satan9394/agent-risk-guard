@@ -27,6 +27,14 @@
   对照组 `safe-bulk-delete.py` 仍放行。复盘见 `tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。
   **sh 引擎这一层故意不做**（路径形态在评审里反复产生假放行），只保留内联 API 判据，缺口见 `docs/TODO.md`。
 
+- **sh 引擎补齐「读被执行脚本内容」层（2026-12-04）**。事故那类绕过的根在「危险内容写在脚本里」：
+  ps1 侧上一轮已覆盖，sh 侧只判内联 API —— WSL / Git Bash 上的 Agent 一直是缺口。
+  这次重做而不是照抄：**先把候选路径解析成绝对路径再判「是否本守卫仓」**（上一版把 `/tmp/x.py` 拼成
+  `$PWD/tmp/x.py`，`[ -f ]` 全部落空 → 静默放行）；`cd` 目标逐行读取，带空格的引号目录不再被词分割；
+  所有可能返回非零的 `grep`/`sed` 都带 `|| true`（`set -euo pipefail` 下任何一次无匹配都会让引擎零输出）。
+  语料进 `sh-hook-test.sh`（+12 条）：裸路径 / 引号路径（含空格目录）/ `sudo` / `env -i` / `python --` /
+  `cd`+相对路径 / `shutil.rmtree` 全部 deny；`FOF_ALLOWUNDO` 对照组、干净脚本、检索、本仓自测全部 allow。
+
 - **插件缺族 + 没有跨面族对齐测试（2026-12-04，审计指出的结构缺口）**。插件不读规则表，每加一族要手写
   detector；审计实测 `reg delete`、`bcdedit /delete`、`takeown /f`、`icacls /grant`、`certutil`、
   `shutdown`、`docker --privileged` 这些**在 ps1 端 deny、插件端 allow**，而当时没有任何测试能照出来。

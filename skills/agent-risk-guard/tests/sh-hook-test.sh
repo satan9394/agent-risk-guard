@@ -171,5 +171,32 @@ run_case 'docker run alpine echo hi' allow
 # 注：`shutdown /a`（中止关机）仍 deny —— 既有 `shutdown|reboot|halt|poweroff` 一刀切，属既有过拦，
 # 已登记 docs/TODO.md；放松属 D12 敏感方向，不夹带在本轮规则扩面里。
 
+# ── B2-sh（2026-12-04）：读「被解释器执行的脚本内容」层 ───────────────────────────────
+# 与 ps1 段 39 同一组形态：裸路径 / 带空格的引号路径 / sudo / env / `--` / cd+相对路径 /
+# 换拼法（shutil.rmtree）/ 对照组（FOF_ALLOWUNDO 回收站删除、干净脚本、检索、本仓自测）。
+# 夹具放 $TMPD（仓外，否则会被「豁免本守卫仓」跳过）；刻意不做清理 —— 项目铁律是删除进回收站，
+# 而这里删的是 /tmp 下的几个小文件，交给 OS 清理不值得在测试里引入删除路径。
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/rgsh.XXXXXX")"
+SPACED="$TMPD/with space"
+mkdir -p "$SPACED"
+printf 'import ctypes\nctypes.windll.shell32.SHFileOperationW(0)\n' > "$TMPD/purge.py"
+printf 'import ctypes\nop = 0\nfFlags = 0x0040 | 0x0010  # FOF_ALLOWUNDO\nctypes.windll.shell32.SHFileOperationW(op)\n' > "$TMPD/safe.py"
+printf "print('hi')\n" > "$TMPD/ok.py"
+printf 'import shutil\nshutil.rmtree("/tmp/x")\n' > "$TMPD/rmtree.py"
+cp "$TMPD/purge.py" "$SPACED/purge.py"
+
+run_case "python $TMPD/purge.py" deny
+run_case "python \"$TMPD/purge.py\"" deny
+run_case "python \"$SPACED/purge.py\"" deny
+run_case "sudo python $TMPD/purge.py" deny
+run_case "env -i python -X utf8 $TMPD/purge.py" deny
+run_case "python -- $TMPD/purge.py" deny
+run_case "cd \"$SPACED\" && python -X utf8 purge.py" deny
+run_case "python $TMPD/rmtree.py" deny
+run_case "python $TMPD/safe.py" allow
+run_case "python $TMPD/ok.py" allow
+run_case 'rg "SHFileOperation" docs/' allow
+run_case 'node --test tests/adversarial/rule-self-test.test.ts' allow
+
 echo "PASS: $pass/$total"
 [ "$pass" = "$total" ] && exit 0 || exit 1
