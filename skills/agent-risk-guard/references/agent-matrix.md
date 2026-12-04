@@ -43,7 +43,7 @@
 
 ## 高价值结论
 
-1. **有 hooks 的**（Claude Code/OpenCode/Codex/Copilot/Goose/Grok/Hermes/Cursor/Cline/Qwen/AugmentCode/Amp/Roo Code/OpenClaw）：用 PreToolUse 类钩子做"自动拒绝"黑名单命令，最可靠。落地上**不要照抄旧代次的 `dangerous-commands-universal.ps1`**（2026-11-29 才修掉它的 fail-open）：现网是各端适配器 + 共用桥 `assets/shared/riskguard-bridge.mjs`，规则仍只有单源一份。
+1. **有 hooks 的**（Claude Code/OpenCode/Codex/Copilot/Grok/Cursor，以及文档页里的 AugmentCode/Amp/Roo Code/OpenClaw）：用 PreToolUse 类钩子做"自动拒绝"黑名单命令，最可靠。落地上**不要照抄旧代次的 `dangerous-commands-universal.ps1`**（2026-11-29 才修掉它的 fail-open）：现网是各端适配器 + 共用桥 `assets/shared/riskguard-bridge.mjs`，规则仍只有单源一份。**Goose / Hermes / Cline 在注册表里是 `documentedOnly`（无门禁证据）、Qwen 未登记**，不计入「已有 hooks」的端（机制见各自 references 页）。
 2. **只有 permissions 的**（Zed/Warp/Takt 等）：用 deny 规则硬拦删除类命令。
 3. **只有 rules/ignore 的**（Aider/Claude Desktop 等）：只能 rules 提示 + ignore 保护敏感路径，**无法机器级拦截**，需外部包装（容器/包装脚本）。Claude Desktop 主要靠 MCP 插件生态，无内建命令拦截。（Windsurf 已更名 Devin，已有 PreToolUse hook，D2：`--permission-mode dangerous` 下 hook 不被调用，见 `compatibility.json` 的 `windsurf` 条。）
 4. **内建无权限、但有 pre-tool 扩展点的**（Pi / omp / Kimi Code / MiniMax Code）：RiskGuard 已用扩展或 hook 接硬拒（D3 2026-11-11），但这些 hook 只管 Agent 的工具调用、不是沙箱；文件写入/MCP/网络与用户手敲命令仍需容器化或包装。Aider 没有此挂点，只能外部隔离。

@@ -54,7 +54,7 @@
 ### Changed
 
 - **活文档对齐（2026-12-04，只改文档）**：`references/opencode.md` 不再写死版本、`plugin list` 判据作废改判运行时；
-  `SKILL.md` 输出格式表按 18 端注册表与 `compatibility.json` 重写（Grok/Copilot/Pi 等从「待验证/不支持」改为 D3，
+  `SKILL.md` 输出格式表按 `discovery.ts` 的 `AGENT_REGISTRY` 与 `compatibility.json` 重写（Grok/Copilot/Pi 等从「待验证/不支持」改为 D3，
   补齐 omp/Kimi/MiniMax/WorkBuddy，Windsurf 改 Devin 并标 D2，删掉注册表里没有的 Qwen 行）；
   `docs/cli.md` 的 detect 名单、`docs/adding-an-agent.md` 的套件数量、`references/agent-matrix.md` 的覆盖率表
   一律改为指向单源/脚本，不再复述可机器算出的数字。**零代码、零规则改动。**

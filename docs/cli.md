@@ -40,8 +40,9 @@ node bin/riskguard.mjs detect --json   # 完整布尔表
 ```
 
 覆盖 `packages/installer/src/discovery.ts` 里 `AGENT_REGISTRY` 的全部条目 —— 名单与端数以
-`node bin/riskguard.mjs detect` 的输出为准（不在此处复述，免得换一版就过期）。只登记机制、
-没有门禁的端（注册表里 `documentedOnly`）会明确标成未支持，不会伪装成已被保护。
+`node bin/riskguard.mjs detect` 的输出为准（不在此处复述，免得换一版就过期）。注意这一条**只回答「装没装」**：
+只登记机制、没有门禁的端（注册表里 `documentedOnly`）在这里同样显示 `detected`，
+要判断它有没有门禁请用 `doctor`（那里会明确报 SKIP 并注明 documented-only）。
 
 ## 2. `status` — Runtime 状态与产品能力等级
 

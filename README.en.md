@@ -114,7 +114,7 @@ All commands, options, the **exit-code contract** and the transactional installe
 | **Kimi Code** | `[[hooks]]` PreToolUse → shared rules engine | machine hard gate (blocks on match; vendor fails open on hook errors) | ✅ verified in a real session (D3) |
 | **MiniMax Code** | PreToolUse (`~/.minimax/hooks.json`) → shared rules engine | machine hard gate (blocks on match; vendor fails open on hook errors) | ✅ verified in a real session (D3) |
 | **GitHub Copilot CLI** | `PreToolUse` in `~/.copilot/hooks/riskguard.json` → shared rules engine | machine hard gate (crashes / non-zero exit fail closed) | ✅ verified in a real session (D3) |
-| **Grok CLI** | `PreToolUse` in `~/.grok/hooks/riskguard.json` → shared rules engine | machine hard gate (shell; crashes / timeouts fail open per the vendor contract) | ✅ verified in a real session (D3) |
+| **Grok CLI** | `PreToolUse` in `~/.grok/hooks/riskguard.json` → shared rules engine | machine hard gate (shell; hook failures fail closed — see `hookFailureSemantics` in `compatibility.json`) | ✅ verified in a real session (D3) |
 | **Devin (ex-Windsurf)** | `PreToolUse` hook (`matcher: exec`) | hook wired, but `--permission-mode dangerous` never calls it | 🟡 D2 |
 | **Hermes / Cline / Aider / Goose** | — | — | ⚪ documented-only |
 
