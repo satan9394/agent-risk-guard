@@ -1,0 +1,380 @@
+diff --git a/assets/hooks/copilot-riskguard-adapter.ps1 b/assets/hooks/copilot-riskguard-adapter.ps1
+index c8329a0..51c089b 100644
+--- a/assets/hooks/copilot-riskguard-adapter.ps1
++++ b/assets/hooks/copilot-riskguard-adapter.ps1
+@@ -65,14 +65,24 @@ $payload = @{ tool_name = 'Bash'; tool_input = @{ command = $cmd } } | ConvertTo
+ # inheriting the console code page (GBK here), which used to break ConvertFrom-Json.
+ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+ $engineOut = $null
++$engineExit = 0
+ try {
+     $engineOut = ($payload | & $hostExe -NoProfile -ExecutionPolicy Bypass -File $Engine 2>$null | Out-String).Trim()
++    $engineExit = $LASTEXITCODE
+ } catch {
+     Deny 'rules engine failed (fail-closed)'
+ }
+ 
+ $decision = $null
+ $reason = 'blocked by RiskGuard'
++# 2026-12-03：空输出必须在解析前判 —— `'' | ConvertFrom-Json` 不会抛异常（空管道不调用
++# cmdlet），旧写法因此永远落到"放行"。引擎退出码非 0 且无决策 = 崩溃，按 deny 处理。
++if ([string]::IsNullOrWhiteSpace($engineOut)) {
++    if ($engineExit -ne 0) { Deny "rules engine exited $engineExit with no decision (fail-closed)" }
++    Write-GateLog 'allow' $cmd
++    '{}'
++    exit 0
++}
+ try {
+     $parsed = $engineOut | ConvertFrom-Json -ErrorAction Stop
+     if ($parsed.hookSpecificOutput) {
+@@ -82,13 +92,8 @@ try {
+         }
+     }
+ } catch {
+-    # Fail-closed: the engine prints JSON only when it denies, so any unparseable
+-    # non-empty output is still a denial — keep its text as the reason for the agent.
+-    if ([string]::IsNullOrWhiteSpace($engineOut)) {
+-        Write-GateLog 'allow' $cmd
+-        '{}'
+-        exit 0
+-    }
++    # The engine prints JSON only when it denies, so unparseable non-empty output is
++    # still a denial — keep its text as the reason for the agent.
+     Deny ("rules engine output not parseable (fail-closed): " + $engineOut)
+ }
+ 
+diff --git a/assets/hooks/cursor-riskguard-adapter.ps1 b/assets/hooks/cursor-riskguard-adapter.ps1
+index 4658988..fbd9186 100644
+--- a/assets/hooks/cursor-riskguard-adapter.ps1
++++ b/assets/hooks/cursor-riskguard-adapter.ps1
+@@ -50,13 +50,22 @@ $tool = [string]$data.tool_name
+ if ($tool -eq 'Delete') {
+     Deny 'the native Delete tool cannot use the recycle bin; delete through a shell command that sends the file to the recycle bin'
+ }
+-if ($tool -notmatch '^(Shell|Bash)$') {
+-    exit 0
++# 2026-12-03：判定不再依赖工具名白名单。原来的 `^(Shell|Bash)$` 会让 Cursor 一改工具名
++# 就 `exit 0`（静默失守）。改为「带 command 字符串即按执行器处理」，与 grok / devin 适配器
++# 和 dsh 插件的 `arguments.command` 判据一致；已知 shell 工具名但缺 command 仍 deny。
++$cmd = ''
++$inputObj = $data.tool_input
++if ($inputObj) {
++    foreach ($field in @('command', 'cmd', 'script', 'commandLine', 'command_line')) {
++        $value = $inputObj.$field
++        if ($value -is [string] -and -not [string]::IsNullOrWhiteSpace($value)) { $cmd = [string]$value; break }
++    }
+ }
+-
+-$cmd = [string]$data.tool_input.command
+ if ([string]::IsNullOrWhiteSpace($cmd)) {
+-    Deny 'shell call has no command (fail-closed)'
++    if ($tool -match '^(?i)(shell|bash|powershell|pwsh|cmd|exec|terminal|command|sh|zsh)$') {
++        Deny 'shell call has no command (fail-closed)'
++    }
++    exit 0
+ }
+ 
+ if (-not $Engine) { $Engine = Join-Path $PSScriptRoot 'dangerous-commands.ps1' }
+@@ -67,14 +76,23 @@ if (-not (Test-Path -LiteralPath $Engine)) {
+ $psExe = Join-Path $PSHOME 'powershell.exe'
+ $payload = @{ tool_name = 'Bash'; tool_input = @{ command = $cmd } } | ConvertTo-Json -Compress
+ $engineOut = $null
++$engineExit = 0
+ try {
+     $engineOut = $payload | & $psExe -NoProfile -ExecutionPolicy Bypass -File $Engine 2>$null
++    $engineExit = $LASTEXITCODE
+ } catch {
+     Deny 'rules engine failed (fail-closed)'
+ }
+ 
+ $decision = $null
+ $reason = 'blocked by RiskGuard'
++# 2026-12-03：空输出要在解析前判 —— `'' | ConvertFrom-Json` 不抛异常（空管道不调用 cmdlet），
++# 旧写法于是把"引擎 exit 1 且无输出"当成放行。引擎非 0 且无决策 = 崩溃，必须 deny。
++if ([string]::IsNullOrWhiteSpace([string]($engineOut | Out-String))) {
++    if ($engineExit -ne 0) { Deny "rules engine exited $engineExit with no decision (fail-closed)" }
++    Write-GateLog 'allow' $cmd
++    exit 0
++}
+ try {
+     $parsed = ($engineOut | Out-String) | ConvertFrom-Json -ErrorAction Stop
+     if ($parsed.hookSpecificOutput) {
+diff --git a/assets/hooks/devin-riskguard-adapter.ps1 b/assets/hooks/devin-riskguard-adapter.ps1
+index ad5822c..8682f1d 100644
+--- a/assets/hooks/devin-riskguard-adapter.ps1
++++ b/assets/hooks/devin-riskguard-adapter.ps1
+@@ -70,14 +70,24 @@ $hostExe = (Get-Process -Id $PID).Path
+ $payload = @{ tool_name = 'Bash'; tool_input = @{ command = $cmd } } | ConvertTo-Json -Compress
+ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
+ $engineOut = $null
++$engineExit = 0
+ try {
+     $engineOut = ($payload | & $hostExe -NoProfile -ExecutionPolicy Bypass -File $Engine 2>$null | Out-String).Trim()
++    $engineExit = $LASTEXITCODE
+ } catch {
+     Deny 'rules engine failed (fail-closed)'
+ }
+ 
+ $decision = $null
+ $reason = 'blocked by RiskGuard'
++# 2026-12-03：空输出必须在解析前判 —— `'' | ConvertFrom-Json` 不会抛异常（空管道不调用
++# cmdlet），旧写法因此永远落到"放行"。引擎退出码非 0 且无决策 = 崩溃，按 deny 处理。
++if ([string]::IsNullOrWhiteSpace($engineOut)) {
++    if ($engineExit -ne 0) { Deny "rules engine exited $engineExit with no decision (fail-closed)" }
++    Write-GateLog 'allow' $cmd
++    '{}'
++    exit 0
++}
+ try {
+     $parsed = $engineOut | ConvertFrom-Json -ErrorAction Stop
+     if ($parsed.hookSpecificOutput) {
+@@ -87,11 +97,6 @@ try {
+         }
+     }
+ } catch {
+-    if ([string]::IsNullOrWhiteSpace($engineOut)) {
+-        Write-GateLog 'allow' $cmd
+-        '{}'
+-        exit 0
+-    }
+     Deny ('rules engine output not parseable (fail-closed): ' + $engineOut)
+ }
+ 
+diff --git a/assets/shared/riskguard-bridge.mjs b/assets/shared/riskguard-bridge.mjs
+index a5c586d..5c6d4cb 100644
+--- a/assets/shared/riskguard-bridge.mjs
++++ b/assets/shared/riskguard-bridge.mjs
+@@ -4,8 +4,11 @@
+ // skills/agent-risk-guard/scripts/dangerous-commands.sh (POSIX). This file
+ // only translates payloads and exit codes; it never embeds a rule.
+ //
+-// Exit 0 = allow, 2 = deny (reason on stderr), 1 = bridge failure (agents that
+-// are fail-open will allow; callers that can fail-closed must treat 1 as deny).
++// Exit 0 = allow, 2 = deny (reason on stderr). There is deliberately no third
++// "failure" code: every consumer of this bridge (Kimi, MiniMax, Pi, omp) either
++// treats non-zero as a block or treats *everything except* 2 as fail-open, so a
++// separate failure code would silently allow whatever it was meant to signal.
++// Undecidable states therefore map to deny — see "UNDECIDABLE => DENY" below.
+ 
+ import { spawnSync } from "node:child_process";
+ import { appendFileSync, existsSync } from "node:fs";
+@@ -18,6 +21,21 @@ const ENGINE_PS1 = process.env.RG_ENGINE_PS1 || join(HERE, "dangerous-commands.p
+ const ENGINE_SH = process.env.RG_ENGINE_SH || join(HERE, "dangerous-commands.sh");
+ const LOG = join(tmpdir(), "riskguard-bridge.log");
+ 
++// Tools whose `command` field is NOT a shell command (they name an action).
++// Anything else that carries a string command is treated as an executor:
++// same judgement as the dsh plugin's `arguments.command` rule (2026-11-12),
++// so a renamed or newly added executor cannot slip past by changing its name.
++const NON_EXECUTOR_TOOLS = new Set([
++  "read", "readfile", "read_file", "write", "writefile", "write_file", "edit", "multiedit",
++  "edit_file", "multiedit_file", "notebookedit", "notebookread", "glob", "grep", "ls", "find",
++  "list", "view", "webfetch", "websearch", "fetch", "search", "todo", "todowrite", "think",
++  "plan", "ask", "task", "agent", "skill", "screenshot", "browser", "memory",
++  "str_replace_editor",
++]);
++
++// Field names that carry a command across the agent payload dialects we have seen.
++const COMMAND_FIELDS = ["command", "cmd", "script", "commandLine", "command_line"];
++
+ function log(line) {
+   try {
+     appendFileSync(LOG, `${new Date().toISOString()} ${line}\n`, "utf8");
+@@ -45,13 +63,21 @@ function readStdin(idleMs = 1500) {
+   });
+ }
+ 
++// UNDECIDABLE => DENY. Every "we could not decide" path goes through here.
++function deny(reason) {
++  log(`deny(undecidable) ${reason}`);
++  process.stderr.write(reason.endsWith("\n") ? reason : `${reason}\n`);
++  process.exit(2);
++}
++
+ function commandOf(payload) {
+-  if (!payload || typeof payload !== "object") return "";
+-  const tool = String(payload.tool_name ?? payload.toolName ?? payload.tool ?? "");
++  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return "";
++  const tool = String(payload.tool_name ?? payload.toolName ?? payload.tool ?? "").trim();
+   const input = payload.tool_input ?? payload.input ?? payload.arguments ?? {};
+-  const cmd = input && typeof input === "object" ? input.command ?? input.cmd ?? input.script : "";
+-  if (typeof cmd !== "string") return "";
+-  if (tool && !/bash|shell|terminal|command|exec/i.test(tool)) return "";
++  if (!input || typeof input !== "object") return "";
++  const cmd = COMMAND_FIELDS.map((k) => input[k]).find((v) => typeof v === "string" && v.trim() !== "");
++  if (!cmd) return "";
++  if (tool && NON_EXECUTOR_TOOLS.has(tool.toLowerCase())) return "";
+   return cmd;
+ }
+ 
+@@ -72,6 +98,10 @@ function runEngine(cmd) {
+     log("no powershell executable found");
+     return { error: new Error("powershell not found"), status: null };
+   }
++  if (process.platform !== "win32" && !existsSync(ENGINE_SH)) {
++    log(`engine missing: ${ENGINE_SH}`);
++    return { error: new Error(`engine missing: ${ENGINE_SH}`), status: null };
++  }
+   // Both engines read the Claude-shaped payload from stdin; spawnSync closes
+   // the pipe, so engines that wait for EOF can never hang here.
+   const input = JSON.stringify({ tool_name: "Bash", tool_input: { command: cmd } });
+@@ -94,40 +124,54 @@ function decision(out, status) {
+     if (d === "deny") {
+       return { deny: true, reason: j?.hookSpecificOutput?.permissionDecisionReason ?? j?.permissionDecisionReason ?? "blocked by RiskGuard" };
+     }
+-  } catch {}
++  } catch {
++    // A non-empty, unparseable stdout is not an allow: it means the engine did
++    // not produce a judgement we can read.
++    return { deny: true, reason: "RiskGuard: rules engine output was not parseable; refusing to run unguarded" };
++  }
+   return { deny: false };
+ }
+ 
+-const envCmd = process.env.RG_CMD;
++// RG_CMD exists for harnesses that drive the bridge directly (tests, probes).
++// It must never beat the real payload just because a parent process leaked it:
++// that turns a dirty environment into a wrong decision (2026-12-03 finding).
++const envCmdAllowed = process.env.RG_BRIDGE_ENV_INPUT === "1";
++const envCmd = envCmdAllowed ? process.env.RG_CMD : undefined;
+ let payloadText = "";
+ let payload = null;
+-let cmd = typeof envCmd === "string" ? envCmd : "";
++let cmd = typeof envCmd === "string" && envCmd.trim() !== "" ? envCmd : "";
+ 
+ if (!cmd) {
+   payloadText = await readStdin();
+-  try {
+-    payload = payloadText.trim() ? JSON.parse(payloadText) : null;
+-  } catch {
+-    log(`payload parse failed len=${payloadText.length} text=${JSON.stringify(payloadText.slice(0, 2000))}`);
+-    process.stderr.write("RiskGuard: hook payload was not valid JSON; refusing to guess.\n");
+-    process.exit(1);
++  if (payloadText.trim()) {
++    try {
++      payload = JSON.parse(payloadText);
++    } catch {
++      deny("RiskGuard: hook payload was not valid JSON; refusing to run unguarded.");
++    }
++    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
++      deny("RiskGuard: hook payload is not a JSON object; refusing to run unguarded.");
++    }
+   }
+   cmd = commandOf(payload);
+ }
+ 
+ if (!cmd) {
+-  log(`no command tool=${payload?.tool_name ?? payload?.toolName ?? "?"}`);
++  const tool = payload?.tool_name ?? payload?.toolName ?? "?";
++  log(`allow(no-command) tool=${tool}`);
+   process.exit(0);
+ }
+ 
+ const out = runEngine(cmd);
+ if (out.error || out.status === null) {
+-  log(`engine failed cmd=${JSON.stringify(cmd)} err=${out.error?.message ?? "no exit status"} stderr=${JSON.stringify((out.stderr ?? "").slice(0, 500))}`);
+-  process.stderr.write(`RiskGuard: rules engine failed (${out.error?.message ?? "no exit status"}).\n`);
+-  process.exit(1);
++  deny(`RiskGuard: rules engine failed (${out.error?.message ?? "no exit status"}); refusing to run unguarded.`);
++}
++if (out.status !== 0 && out.status !== 2) {
++  deny(`RiskGuard: rules engine exited ${out.status} without a decision; refusing to run unguarded.`);
+ }
+ const verdict = decision(out, out.status);
+ if (verdict.deny) {
++  log(`deny(reason=${JSON.stringify(verdict.reason.slice(0, 200))})`);
+   process.stderr.write(verdict.reason + "\n");
+   process.exit(2);
+ }
+diff --git a/tests/adapter/riskguard-bridge.test.ts b/tests/adapter/riskguard-bridge.test.ts
+index d139596..fc21596 100644
+--- a/tests/adapter/riskguard-bridge.test.ts
++++ b/tests/adapter/riskguard-bridge.test.ts
+@@ -5,18 +5,23 @@ import { test } from "node:test";
+ import { fileURLToPath } from "node:url";
+ 
+ // The bridge is the only new code path between an agent hook and the shared
+-// rules engine. These tests pin its translation contract: deny -> exit 2,
+-// allow -> exit 0, non-shell tools ignored, malformed payload -> exit 1
+-// (callers that can fail closed treat 1 as deny).
++// rules engine. These tests pin its translation contract:
++//   deny -> exit 2 (reason on stderr), allow -> exit 0,
++//   *undecidable* (bad payload, engine crash, engine missing, timeout,
++//   unreadable engine output) -> exit 2 as well.
++// There is no separate "bridge failure" code on purpose: every consumer is
++// either fail-open on non-2 codes (Kimi / MiniMax) or blocks on non-zero
++// (Pi / omp), so a third code would mean "silently allow" for half of them.
++// 2026-12-03: this contract replaced the old "exit 1 on failure" wording.
+ const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+ const bridge = join(root, "assets", "shared", "riskguard-bridge.mjs");
+ const enginePs1 = join(root, "assets", "hooks", "dangerous-commands.ps1");
+ const engineSh = join(root, "skills", "agent-risk-guard", "scripts", "dangerous-commands.sh");
+ 
+-function run(payload: unknown) {
++function run(payload: unknown, extraEnv: Record<string, string> = {}) {
+   return spawnSync(process.execPath, [bridge], {
+     input: typeof payload === "string" ? payload : JSON.stringify(payload),
+-    env: { ...process.env, RG_ENGINE_PS1: enginePs1, RG_ENGINE_SH: engineSh },
++    env: { ...process.env, RG_ENGINE_PS1: enginePs1, RG_ENGINE_SH: engineSh, ...extraEnv },
+     encoding: "utf8",
+     timeout: 30000,
+     windowsHide: true,
+@@ -57,10 +62,57 @@ test("bridge ignores tools that are not shell commands", () => {
+ 
+ test("bridge fails closed on a malformed payload", () => {
+   const r = run("{not-json");
+-  assert.equal(r.status, 1);
++  assert.equal(r.status, 2, `stderr=${r.stderr}`);
++});
++
++test("bridge fails closed when the payload is not a JSON object", () => {
++  for (const raw of ["[]", "42", '"x"', "null"]) {
++    const r = run(raw);
++    assert.equal(r.status, 2, `payload=${raw} stderr=${r.stderr}`);
++  }
+ });
+ 
+ test("bridge accepts the Pi/omp event shape (toolName/input)", () => {
+   const r = run({ toolName: "bash", input: { command: "git reset --hard HEAD" } });
+   assert.equal(r.status, 2, `stderr=${r.stderr}`);
+ });
++
++// --- 2026-12-03 P0 regression: undecidable engine states must deny ---------
++
++test("bridge fails closed when the rules engine exists but cannot run", () => {
++  // A non-PowerShell file makes `powershell -File <it>` exit non-zero with no
++  // JSON decision — the exact shape that used to be read as "allow".
++  const broken = join(root, "tests", "adapter", "riskguard-bridge.test.ts");
++  const r = run({ tool_name: "Bash", tool_input: { command: "git status --short" } }, { RG_ENGINE_PS1: broken });
++  assert.equal(r.status, 2, `engine crash should deny; stderr=${r.stderr}`);
++});
++
++test("bridge fails closed when the rules engine script is missing", () => {
++  const r = run(
++    { tool_name: "Bash", tool_input: { command: "git status --short" } },
++    { RG_ENGINE_PS1: join(root, "tasks", ".tmp", "bridge-test", "no-such-engine.ps1") },
++  );
++  assert.equal(r.status, 2, `stderr=${r.stderr}`);
++});
++
++test("bridge treats an unknown tool that carries a command as an executor", () => {
++  const r = run({ tool_name: "Run", tool_input: { command: "git reset --hard HEAD" } });
++  assert.equal(r.status, 2, `stderr=${r.stderr}`);
++});
++
++test("bridge reads command_line as well as command", () => {
++  const r = run({ tool_name: "Bash", tool_input: { command_line: "git reset --hard HEAD" } });
++  assert.equal(r.status, 2, `stderr=${r.stderr}`);
++});
++
++test("bridge ignores RG_CMD unless RG_BRIDGE_ENV_INPUT=1", () => {
++  const safe = run({ tool_name: "Bash", tool_input: { command: "git status --short" } }, { RG_CMD: "git reset --hard HEAD" });
++  assert.equal(safe.status, 0, `leaked RG_CMD must not decide; stderr=${safe.stderr}`);
++  const dangerous = run({ tool_name: "Bash", tool_input: { command: "git reset --hard HEAD" } }, { RG_CMD: "git status --short" });
++  assert.equal(dangerous.status, 2, `stdin must win; stderr=${dangerous.stderr}`);
++  const optedIn = run({ tool_name: "Bash", tool_input: { command: "git status --short" } }, {
++    RG_CMD: "git reset --hard HEAD",
++    RG_BRIDGE_ENV_INPUT: "1",
++  });
++  assert.equal(optedIn.status, 2, `opt-in must restore the old behaviour; stderr=${optedIn.stderr}`);
++});

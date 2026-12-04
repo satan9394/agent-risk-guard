@@ -1,0 +1,12 @@
+✔ decision parity: ps1 与 sh 对同一语料的 permissionDecision 必须逐条一致且等于应然 (543644.1357ms)
+ℹ ends: ps1 via powershell.exe + sh via wsl.exe -e bash
+✔ cross-end identity: 命令位/非命令位语料两端 decision 必须逐条一致 (41208.4824ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 585096.0123
+exit=0

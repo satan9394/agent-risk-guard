@@ -713,7 +713,11 @@
       },
       "hookFailureSemantics": "fail-closed",
       "conditionalAvailability": [
-        "RG_ALLOW_DELETE=1 changes what is denied: file/directory deletion is delegated to the platform safe-delete shim (which routes to the recycle bin), while irrecoverable operations (rm -rf /, system directories, shred, wmic shadowcopy, recycle-bin emptying) stay denied"
+        {
+          "feature": "filesystem.delete",
+          "condition": "RG_ALLOW_DELETE=1（删除委派给平台 safe-delete/recycle bin；不可恢复操作仍 deny）",
+          "state": "supported"
+        }
       ],
       "securityBoundaries": [
         "L2"

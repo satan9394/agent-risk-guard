@@ -44,6 +44,25 @@
   而 web profile 的 ops-ptc 只能从 GUI 驱动；结论基于 0.2.2-rc.2 安装包源码。真实 PTC 会话复验仍待一次
   「web profile + ops-ptc」的会话。
 
+## 本地 Agent 适配审计遗留（2026-12-03）
+
+> A 段报告：`tasks/orchestrator/LOCAL_AGENT_AUDIT_REPORT_20261203.md`；已落地的六条 P0 见 `CHANGELOG.md` 同日条目。
+
+- [ ] **版本刷新 + 10 端 D3 重取（本轮决定延后）**：`compatibility.json` 记录的版本已落后本机实测 10 端
+  （claude 2.1.336 / codex 0.174.0 / opencode 2.4.4 / copilot 1.0.120 / grok 1.0.100 / kimi 2.9.0 /
+  mcode 0.8.2 / omp 19.4.3 / pi 1.8.0 / agy 1.5.24；dsh 0.2.2-rc.5 / cursor 2026.11.19 / devin 3000.14.30821 未变）。
+  **不得只改版本号**：硬约束 5 要求 D3 有真实会话，改版本必须逐端重取（约 10 次会话）。
+  本轮只做的一件事：用真实会话复验了 4 端（claude / kimi / mcode / opencode）在新版本上 deny + allow 仍成立，
+  证据 `tasks/orchestrator/rg-evidence-20261203/R2-real-agents.txt`。
+- [ ] **`check-compatibility-docs` 的名字比职责大（P2，只登记不改）**：它只校验 D0–D4 措辞与遗留术语，
+  不校验「文档与 `compatibility.json` 一致」。本轮反向证伪：把 `claude-code.enforcement` 改成 `soft`，
+  matrix 闸门变红而它**仍绿**。改名或扩权的收益低于破坏面，维持现状并在文档里写清。
+- [ ] **Git Bash 下 sh 引擎单次 10.4–11.6 s**（2026-12-03 实测三次，替换本节早先登记的 4–5 s）：
+  走 sh 引擎的端每次工具调用要等十秒。与"合并 hook 内多次 python3 spawn"是同一条线，但严重度此前被低估。
+- [ ] **cursor 的 deny 文案在部分环境退化为通用提示**：引擎的中文 deny JSON 在 PowerShell 5.1 下可能解不出来，
+  适配器按 fail-closed 返回"rules engine returned no decision"。**安全性无损**（仍拒绝），只是丢了原因文案；
+  修它要动编码链，独立切片。
+
 ## 已知过拦（登记延后，不开新轮）
 
 > 项目停止规则：**只有安全方向（放松 / fail-open / 丢拦截）才开新轮，过拦与边角一律登记延后。**

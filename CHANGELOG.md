@@ -13,6 +13,29 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **本地 Agent 适配审计（A 段）暴露的六条 P0 静默放行，已全部收口（2026-12-03）**。
+  A 段产出见 `tasks/orchestrator/LOCAL_AGENT_AUDIT_REPORT_20261203.md`，
+  三轮对抗裁决见 `tasks/orchestrator/EVALUATION_RESULT_LA1..LA3.md`，原始证据在 `tasks/orchestrator/rg-evidence-20261203/`。
+  ① **共用桥取消"第三个失败码"**（`assets/shared/riskguard-bridge.mjs`）：payload 解析失败、引擎非 0/2 退出、
+  引擎缺失、超时、输出不可解析，一律 deny（exit 2 + 原因 + 日志）。旧实现只有 spawn 失败才 `exit 1`，
+  而 kimi / mcode 的官方语义是"非 0/2 即放行"——四端（kimi / mcode / pi / omp）在引擎崩溃时**静默放行**；
+  端到端故障注入已复现（引擎改坏后 `git branch -d scratch` 真执行、分支真被删）。② 桥的工具名判据由
+  `bash|shell|terminal|command|exec` 正则改为「payload 带 `command` 字符串即按执行器处理」，例外表默认只有
+  编辑类工具（与 dsh 插件的 `arguments.command` 同一判据）；字段兼容 `command/cmd/script/commandLine/command_line`。
+  ③ `RG_CMD` 需 `RG_BRIDGE_ENV_INPUT=1` 才生效 —— 否则父进程环境泄漏会让门禁去判另一条命令
+  （实测 env 安全 + stdin 危险 → 放行）。④ **cursor / copilot / devin 三个适配器同型缺陷**：`'' | ConvertFrom-Json`
+  不抛异常（空管道不调用 cmdlet），于是「引擎 exit 1 且无输出」一直被当成放行；现统一在解析前判
+  `$LASTEXITCODE`，非 0 即 deny。cursor 另去掉 `^(Shell|Bash)$` 工具名白名单（改名即失守）。
+  ⑤ `workbuddy.conditionalAvailability` 由字符串数组规范为对象数组，`parseCompatibility()` 增加**加载期形状断言** ——
+  此前形状错会导致 matrix 打印 `undefined:undefined@undefined`、risk-card 静默丢一条提醒，而四道具闸门全绿。
+  ⑥ `skills/agent-risk-guard/SKILL.md` 的扫描表 / 下发表 / 机制矩阵与 `discovery.ts` 的 18 端注册表对齐
+  （原文缺 agy/omp/kimi-code/minimax-code/workbuddy，Windsurf 仍指 `~/.windsurf`，Pi 被写成"无脚本"）。
+  同批修掉主干上一条**既有红**：`tests/compatibility/compatibility-v2.test.ts` 两条仍断言 grok `fail-open` 的用例
+  （`565969c` 改数据与适配器时漏改测试）。
+  **规则单源 `defaultDenyRules()` 与四个引擎文件零改动**；不打 tag、不发 Release。
+
 ### Changed
 
 - **全端复验（2026-11-29）：9 端版本刷新 + 10 端重取 D3；agy 1.5.20 暴露并修掉一个「中文会话全拒」的 P0**。

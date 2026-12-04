@@ -25,7 +25,7 @@
 | windsurf | soft | fail-open | user | supported | unknown | fail-open | L0,L2 | hook:supported@Restricted Mode disabled |
 | copilot | hard | fail-closed | user,machine | supported | unknown | fail-closed | L0,L2 | — |
 | agy | hard | fail-closed | user | supported | unknown | fail-closed | L0,L2 | — |
-| workbuddy | soft | fail-closed | user | supported | unknown | fail-closed | L2 | undefined:undefined@undefined |
+| workbuddy | soft | fail-closed | user | supported | unknown | fail-closed | L2 | filesystem.delete:supported@RG_ALLOW_DELETE=1（删除委派给平台 safe-delete/recycle bin；不可恢复操作仍 deny） |
 | grok | soft | fail-closed | user | supported | unknown | fail-closed | L0 | — |
 | pi | hard | fail-closed | user | supported | unknown | fail-closed | L0,L1,L2 | — |
 | omp | hard | fail-closed | user | supported | unknown | fail-closed | L0,L1,L2 | — |

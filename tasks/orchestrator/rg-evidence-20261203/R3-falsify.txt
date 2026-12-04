@@ -1,0 +1,32 @@
+# R3 反向证伪（隔离副本，不触生产）
+
+## 1 rule-alignment 基线
+[baseline] exit=0 (green)
+ℹ todo 0
+ℹ duration_ms 212.044
+
+
+## 2 在 dsh patch 里多加一条规则（单源不一致）
+[patch+1] exit=1 (red)
+  AssertionError [ERR_ASSERTION]: skill 与 monorepo 规则数不一致（skill=77, mono=76）
+
+## 3 compatibility 里改一端的 enforcement（元数据漂移）
+FAIL: E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\tasks\.tmp\falsify\docs\generated\agent-security-matrix.md drifted from compatibility.json — run 'node scripts/generate-agent-security-matrix.ts'
+[compat-mutated] exit=1 (red)
+FAIL: E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\tasks\.tmp\falsify\docs\generated\agent-security-matrix.md drifted from compatibility.json — run 'node scripts/generate-agent-security-matrix.ts'
+
+[compat-docs] exit=0 (green)
+OK: compatibility.json defines D0=Unsupported | D1=Implementation exists | D2=Automated test verified | D3=Real agent execution verified | D4=Repeated / production verified
+OK: no legacy D0–D4 wording in 41 doc(s).
+
+
+## 4 复原后复跑（证伪不是永久破坏）
+[restored] exit=0 (green)
+ℹ todo 0
+ℹ duration_ms 194.1269
+
+
+[restored-matrix] exit=0 (green)
+OK: E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\tasks\.tmp\falsify\docs\generated\agent-security-matrix.md up to date
+
+

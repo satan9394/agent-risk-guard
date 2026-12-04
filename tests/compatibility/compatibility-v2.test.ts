@@ -73,10 +73,12 @@ test('v2: Windsurf conditional availability — Restricted Mode → hooks 不加
   assert.ok(ca.some((x) => x.feature === 'hook' && x.condition.includes('Restricted Mode') && x.state === 'supported'));
 });
 
-test('v2: grok 诚实 fail-open（软约束，不误报 hard）', () => {
+// 2026-11-30 提交 565969c 把 grok 改成「引擎崩溃即拒绝」（fail-closed），本条断言随之更新；
+// 该提交漏改了这里，主干曾因此一直红（2026-12-03 补齐）。软约束（enforcement=soft）不变。
+test('v2: grok 诚实 fail-closed（软约束，不误报 hard）', () => {
   const g = loadCompatibility().agents['grok'];
   assert.equal(g.enforcement, 'soft');
-  assert.equal(g.hookFailureSemantics, 'fail-open');
+  assert.equal(g.hookFailureSemantics, 'fail-closed');
   assert.equal(g.enforcementDetail?.hardDeny, 'unsupported');
 });
 
@@ -114,7 +116,7 @@ test('v1 → v2 迁移：旧数据不 crash，缺省 unknown（§四十一）', 
 test('v2 访问器：surfaces / failMode / policyScope / bypass / boundaries / capabilities', () => {
   assert.equal(agentSurfaces('claude-code')['shell'], 'supported');
   assert.equal(agentFailMode('claude-code'), 'fail-closed');
-  assert.equal(agentFailMode('grok'), 'fail-open');
+  assert.equal(agentFailMode('grok'), 'fail-closed');
   assert.deepEqual(agentPolicyScope('claude-code'), ['user']);
   const b = agentBypass('claude-code');
   assert.equal(b.userCanDisable, 'supported');

@@ -1,0 +1,4 @@
+# L2-E sh 引擎延迟（Git Bash，三次）
+10846 ms / 11573 ms / 10382 ms
+对照：桥 + ps1 引擎端到端 456 / 474 / 507 ms
+命令：bash skills/agent-risk-guard/scripts/dangerous-commands.sh < payload.json

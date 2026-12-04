@@ -1,0 +1,74 @@
+diff --git a/docs/generated/agent-security-matrix.md b/docs/generated/agent-security-matrix.md
+index 9fbcf76..63b0fba 100644
+--- a/docs/generated/agent-security-matrix.md
++++ b/docs/generated/agent-security-matrix.md
+@@ -25,7 +25,7 @@
+ | windsurf | soft | fail-open | user | supported | unknown | fail-open | L0,L2 | hook:supported@Restricted Mode disabled |
+ | copilot | hard | fail-closed | user,machine | supported | unknown | fail-closed | L0,L2 | — |
+ | agy | hard | fail-closed | user | supported | unknown | fail-closed | L0,L2 | — |
+-| workbuddy | soft | fail-closed | user | supported | unknown | fail-closed | L2 | undefined:undefined@undefined |
++| workbuddy | soft | fail-closed | user | supported | unknown | fail-closed | L2 | filesystem.delete:supported@RG_ALLOW_DELETE=1（删除委派给平台 safe-delete/recycle bin；不可恢复操作仍 deny） |
+ | grok | soft | fail-closed | user | supported | unknown | fail-closed | L0 | — |
+ | pi | hard | fail-closed | user | supported | unknown | fail-closed | L0,L1,L2 | — |
+ | omp | hard | fail-closed | user | supported | unknown | fail-closed | L0,L1,L2 | — |
+diff --git a/packages/installer/compatibility.json b/packages/installer/compatibility.json
+index f5a21a5..d35f8ee 100644
+--- a/packages/installer/compatibility.json
++++ b/packages/installer/compatibility.json
+@@ -713,7 +713,11 @@
+       },
+       "hookFailureSemantics": "fail-closed",
+       "conditionalAvailability": [
+-        "RG_ALLOW_DELETE=1 changes what is denied: file/directory deletion is delegated to the platform safe-delete shim (which routes to the recycle bin), while irrecoverable operations (rm -rf /, system directories, shred, wmic shadowcopy, recycle-bin emptying) stay denied"
++        {
++          "feature": "filesystem.delete",
++          "condition": "RG_ALLOW_DELETE=1（删除委派给平台 safe-delete/recycle bin；不可恢复操作仍 deny）",
++          "state": "supported"
++        }
+       ],
+       "securityBoundaries": [
+         "L2"
+diff --git a/packages/installer/src/compatibility.ts b/packages/installer/src/compatibility.ts
+index 8e23779..d7d06c2 100644
+--- a/packages/installer/src/compatibility.ts
++++ b/packages/installer/src/compatibility.ts
+@@ -101,8 +101,28 @@ function migrateV1(agent: AgentCompatibility): AgentCompatibilityV2 {
+   };
+ }
+ 
+-/** 从磁盘加载兼容性表（单一事实源）；自动迁移 v1 → v2 */
+-export function loadCompatibility(): CompatibilitySchemaV2 {
++// 2026-12-03：形状错的元数据比"缺一条"更坏 —— 生成器会把字符串数组按对象取字段，
++// 打印成 `undefined:undefined@undefined`，而闸门只比幂等，照样全绿（WorkBuddy 实例）。
++// 在这里炸掉，两个生成器 / doctor / installer 都会立刻看到。
++function assertConditionalAvailability(agentId: string, value: unknown): void {
++  if (!Array.isArray(value)) {
++    throw new Error(`compatibility.json: ${agentId}.conditionalAvailability 必须是数组（实际是 ${value === null ? 'null' : typeof value}）`);
++  }
++  value.forEach((entry, i) => {
++    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
++      const kind = entry === null ? 'null' : Array.isArray(entry) ? 'array' : typeof entry;
++      throw new Error(`compatibility.json: ${agentId}.conditionalAvailability[${i}] 必须是对象 {feature, condition, state}（实际是 ${kind}）`);
++    }
++    for (const key of ['feature', 'condition', 'state']) {
++      const v = (entry as Record<string, unknown>)[key];
++      if (typeof v !== 'string' || v === '') {
++        throw new Error(`compatibility.json: ${agentId}.conditionalAvailability[${i}].${key} 必须是非空字符串`);
++      }
++    }
++  });
++}
++
++/** 从磁盘加载兼容性表（单一事实源）；自动迁移 v1 → v2 */export function loadCompatibility(): CompatibilitySchemaV2 {
+   const raw = readFileSync(COMPAT_PATH, 'utf8');
+   return parseCompatibility(raw);
+ }
+@@ -114,6 +134,8 @@ export function parseCompatibility(raw: string): CompatibilitySchemaV2 {
+   const isV1 = schemaVersion === '1.0' || schemaVersion === '1';
+   const agents: Record<string, AgentCompatibilityV2> = {};
+   for (const [id, a] of Object.entries(parsed.agents ?? {})) {
++    const conditional = (a as AgentCompatibilityV2 | undefined)?.conditionalAvailability;
++    if (conditional !== undefined) assertConditionalAvailability(id, conditional);
+     if (isV1 || !a) {
+       agents[id] = migrateV1(a as AgentCompatibility);
+     } else {

@@ -1,0 +1,13 @@
+# 落地后复核（2026-12-03）
+
+## doctor
+
+Summary: 14 PASS / 0 WARN / 0 FAIL / 4 SKIP
+
+## skills-manager
+    "refreshed": true,
+    "error": null
+=== 安装副本 vs 仓库单源 ===
+SAME C:/Users/REDACTED_USER/.risk-guard/riskguard-bridge.mjs
+SAME C:/Users/REDACTED_USER/.risk-guard/dangerous-commands.ps1
+SAME C:/Users/REDACTED_USER/.cursor/hooks/cursor-riskguard-adapter.ps1

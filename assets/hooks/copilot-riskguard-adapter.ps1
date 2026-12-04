@@ -65,14 +65,24 @@ $payload = @{ tool_name = 'Bash'; tool_input = @{ command = $cmd } } | ConvertTo
 # inheriting the console code page (GBK here), which used to break ConvertFrom-Json.
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 $engineOut = $null
+$engineExit = 0
 try {
     $engineOut = ($payload | & $hostExe -NoProfile -ExecutionPolicy Bypass -File $Engine 2>$null | Out-String).Trim()
+    $engineExit = $LASTEXITCODE
 } catch {
     Deny 'rules engine failed (fail-closed)'
 }
 
 $decision = $null
 $reason = 'blocked by RiskGuard'
+# 2026-12-03：空输出必须在解析前判 —— `'' | ConvertFrom-Json` 不会抛异常（空管道不调用
+# cmdlet），旧写法因此永远落到"放行"。引擎退出码非 0 且无决策 = 崩溃，按 deny 处理。
+if ([string]::IsNullOrWhiteSpace($engineOut)) {
+    if ($engineExit -ne 0) { Deny "rules engine exited $engineExit with no decision (fail-closed)" }
+    Write-GateLog 'allow' $cmd
+    '{}'
+    exit 0
+}
 try {
     $parsed = $engineOut | ConvertFrom-Json -ErrorAction Stop
     if ($parsed.hookSpecificOutput) {
@@ -82,13 +92,8 @@ try {
         }
     }
 } catch {
-    # Fail-closed: the engine prints JSON only when it denies, so any unparseable
-    # non-empty output is still a denial — keep its text as the reason for the agent.
-    if ([string]::IsNullOrWhiteSpace($engineOut)) {
-        Write-GateLog 'allow' $cmd
-        '{}'
-        exit 0
-    }
+    # The engine prints JSON only when it denies, so unparseable non-empty output is
+    # still a denial — keep its text as the reason for the agent.
     Deny ("rules engine output not parseable (fail-closed): " + $engineOut)
 }
 
