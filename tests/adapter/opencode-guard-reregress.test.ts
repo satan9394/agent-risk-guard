@@ -104,5 +104,8 @@ test('SCRIPT_INDIRECTION node --inspect <script>', () => assert.equal(blocked(`n
 test('FP-SCRIPT 干净脚本放行', () => assert.equal(blocked(`python -X utf8 ${okScript}`), false));
 test('FP-SCRIPT 只是提到脚本路径（git diff）不判', () =>
   assert.equal(blocked(`git diff -- ${purgeScript}`), false));
+// 本仓自身的测试文件含 API 字面量，跑它不得被 SCRIPT_INDIRECTION 判（仓内豁免）
+test('FP-SCRIPT 跑本仓测试文件不判', () =>
+  assert.equal(blocked('node --test tests/adversarial/rule-self-test.test.ts'), false));
 
 void readFileSync; // 保持导入有效（extract 由 extract.ts 使用）

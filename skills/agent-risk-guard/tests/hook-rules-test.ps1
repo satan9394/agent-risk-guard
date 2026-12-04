@@ -92,6 +92,8 @@ $cases = @(
   # B2 对照组：仓库外脚本，带 FOF_ALLOWUNDO（回收站）应放行；不带应拒
   @{ cmd = ('python ' + $fixtureRecycle); expect = 'allow' },
   @{ cmd = ('python ' + $fixturePurge);   expect = 'deny' },
+  # 事故原形：cd 到目录 + 相对路径执行（两段式路径解析）
+  @{ cmd = ('cd "' + $env:TEMP + '" && python -X utf8 rg-fixture-permanent.py'); expect = 'deny' },
   @{ cmd = 'git status';          expect = 'allow' },
   @{ cmd = 'ls -la';              expect = 'allow' },
   @{ cmd = 'npm test';            expect = 'allow' },

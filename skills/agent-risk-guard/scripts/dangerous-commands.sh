@@ -773,36 +773,41 @@ if printf '%s' "$cmd" | grep -qiE 'helm[[:space:]]+(uninstall|delete)([[:space:]
     deny_command "helm uninstall removes a release."
 fi
 
-# 22) B2（2026-12-04 事件复现）：永久删除 API + 「解释器跑脚本」间接删除。
+# 22) B2（2026-12-04 事件复现）：不可逆删除 API + 「解释器跑脚本」间接删除。
 #     事件：python purge-recycle-selected.py 直接调 SHFileOperationW（不带 FOF_ALLOWUNDO）清空回收站，
-#     命令字符串里没有删除动词 ⇒ 旧判据全放行。判据：命令行或被执行脚本里出现永久删除 API 即拒；
-#     SHFileOperation 只有「fFlags 赋值里含 FOF_ALLOWUNDO」时才当回收站删除放行。
+#     命令字符串里没有删除动词 ⇒ 旧判据全放行。判据：命令行或「被解释器执行的文件」出现不可逆删除 API 即拒；
+#     SHFileOperation 只有 fFlags 赋值里含 FOF_ALLOWUNDO 才当回收站删除放行。
 if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT'; then
     deny_command "Direct permanent-deletion API (SHFileOperation without ALLOWUNDO / IFileOperation / DeleteFileW) blocked."
 fi
-for _cand in $(printf '%s' "$cmd" | grep -oE '(^|[;&|][[:space:]]*)(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]+(-{1,2}[A-Za-z0-9][A-Za-z0-9_-]*([=[:space:]][^[:space:]"'"'"';&|<>]+)?[[:space:]]+)*[^[:space:]"'"'"';&|<>]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)' 2>/dev/null | grep -oE '[^[:space:]"'"'"';&|<>]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)$' 2>/dev/null); do
+
+# 候选脚本：引号包裹（含空格目录）或不带引号，扩展名限定；随后要求命令里确有解释器。
+_cand_list=$(printf '%s' "$cmd" | grep -oE '"[^"]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)"|'"'"'[^'"'"']+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'"'"'|[^[:space:]"'"'"';&|<>]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)' 2>/dev/null | sed -E 's/^"//; s/"$//; s/^'"'"'//; s/'"'"'$//' 2>/dev/null || true)
+_has_interp=0
+if printf '%s' "$cmd" | grep -qiE '(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]' 2>/dev/null; then _has_interp=1; fi
+
+for _cand in $_cand_list; do
+    [ "$_has_interp" = "1" ] || continue
+    # Windows 反斜杠路径归一为正斜杠（WSL 下才能映射到 /mnt/x/...）
+    _candw=$(printf '%s' "$_cand" | sed -E 's#\\#/#g')
     _bases=". $PWD"
     _cbs=$(printf '%s' "$cmd" | grep -oE '(^|&&|;|\|)[[:space:]]*cd[[:space:]]+[^&;|]+' 2>/dev/null | sed -E 's/^.*cd[[:space:]]+//; s/^"//; s/"$//' 2>/dev/null || true)
     if [ -n "$_cbs" ]; then _bases="$_cbs $PWD"; fi
     for _base in $_bases; do
-        for _f in "$_base/$_cand" \
-                  "$(printf '%s' "$_base/$_cand" | sed -E 's#^/([a-z])/#/mnt/\1/#')" \
-                  "$(printf '%s' "$_base/$_cand" | sed -E 's#^([A-Za-z]):/#/mnt/\1/#')" \
-                  "$(printf '%s' "$_cand" | sed -E 's#^/([a-z])/#/mnt/\1/#')"; do
+        for _f in "$_base/$_candw" \
+                  "$(printf '%s' "$_base/$_candw" | sed -E 's#^/([a-z])/#/mnt/\1/#')" \
+                  "$(printf '%s' "$_base/$_candw" | sed -E 's#^([A-Za-z]):/#/mnt/\1/#')" \
+                  "$(printf '%s' "$_candw" | sed -E 's#^/([a-z])/#/mnt/\1/#')"; do
             [ -f "$_f" ] || continue
-            # 只豁免本守卫仓自身（引擎/规则/测试里本来就写着 API 与 rm -rf 字面量）；其余路径照常判。
-            # 先用绝对路径判，避免相对路径（./tests/...）漏掉仓名。
-            _fa=$(cd "$(dirname "$_f")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$_f")") || _fa="$_f"
-            case "$_fa" in *agent-risk-guard*) continue ;; esac
+            # 只豁免本守卫仓自身（引擎/规则/测试里本来就写着 API 与 rm -rf 字面量）
+            case "$_f" in *agent-risk-guard*) continue ;; esac
             if grep -qiE '(IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT' "$_f" 2>/dev/null; then
                 deny_command "Executed script calls a permanent-deletion API ($_f) - fail-closed."
             fi
             if grep -qiE 'SHFileOperationW?[[:space:]]*\(' "$_f" 2>/dev/null && ! grep -qiE 'fFlags[[:space:]]*=[^[:cntrl:]]*FOF_ALLOWUNDO' "$_f" 2>/dev/null; then
                 deny_command "Executed script calls SHFileOperation without FOF_ALLOWUNDO (permanent delete) ($_f) - fail-closed."
             fi
-            # 同一类「脚本内删除」的其它拼法；本仓库自身代码不扫这条（测试语料里就有 rm -rf 字样）
-            if ! printf '%s' "$_f" | grep -qiE '/agent-risk-guard/' 2>/dev/null && \
-               grep -qiE '(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\()|remove-item[^|;&]*-(recurse|force)|rm[[:space:]]+-[a-z]*[rf])' "$_f" 2>/dev/null; then
+            if grep -qiE '(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\()|remove-item[^|;&]*-(recurse|force)|rm[[:space:]]+-[a-z]*[rf])' "$_f" 2>/dev/null; then
                 deny_command "Executed script contains a deletion call that does not use the recycle bin ($_f) - fail-closed."
             fi
         done

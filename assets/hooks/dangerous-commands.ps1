@@ -819,8 +819,9 @@ if ($cmd -match '(?i)\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDir
 }
 # 只有「被解释器执行」的脚本才读内容 —— 命令里出现的其它路径（`git diff x.ps1`、`git add y.ts`）不读，
 # 否则「引擎文件自己含 API 字面量」会让 diff/add/测试这类正常命令自锁（2026-12-04 评审 B2）。
-$rgInterp = '(?i)(?:^|[;&|]\s*)(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"'';&|<>]+)?\s+)*'
-$rgScripts = [regex]::Matches($cmd, ($rgInterp + '([^\s"'';&|<>]+\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd))'))
+$rgInterp = '(?i)(?:^|[;&|]\s*)(?:(?:sudo|doas|env|time|nohup|command)\s+)*(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"'';&|<>]+)?\s+)*'
+$rgExt = '\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'
+$rgScripts = [regex]::Matches($cmd, ($rgInterp + '(?:"([^"]+' + $rgExt + ')"|''([^'']+' + $rgExt + ')'']|([^\s"'';&|<>]+' + $rgExt + '))'))
 # 只豁免本守卫仓自身：引擎/规则/测试文件里本来就写着 API 与 rm -rf 字面量，扫它只会自锁；
 # 其它任何路径（包括别的 git 仓）照常扫描。不做 git 调用 —— 每个 hook 都要付 50–100ms。
 # 相对路径要按「命令里的 cd 目录 → 进程 cwd」依次尝试；WSL 风格 /e/... 先转成 E:\...
@@ -831,7 +832,9 @@ foreach ($rgCd in [regex]::Matches($cmd, '(?i)(?:^|&&|;|\|)\s*cd\s+("[^"]+"|''[^
     $rgCdDirs += $rgD
 }
 foreach ($rgS in $rgScripts) {
-    $rgRaw = $rgS.Groups[1].Value
+    # 三个捕获组：双引号 / 单引号 / 裸路径（引号内允许空格目录）
+    $rgRaw = @($rgS.Groups[1].Value, $rgS.Groups[2].Value, $rgS.Groups[3].Value) | Where-Object { $_ } | Select-Object -First 1
+    if (-not $rgRaw) { continue }
     $rgCands = @()
     if ($rgRaw -match '^/([a-z])/(.*)$') { $rgCands += ([string]$matches[1]).ToUpper() + ':\' + ($matches[2] -replace '/', '\') }
     if ($rgRaw -match '^[A-Za-z]:[\\/]') { $rgCands += $rgRaw }

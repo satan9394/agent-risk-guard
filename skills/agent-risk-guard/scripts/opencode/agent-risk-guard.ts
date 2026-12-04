@@ -678,12 +678,15 @@ function detectContainerDestroy(s: string): Block | null {
 // 不对「命令里出现的任意 .ps1 路径」判定 —— 否则 diff/巡检/读文件会在自己身上自锁
 // （2026-12-04 审计实测：命令里提到引擎文件路径就会被 SCRIPT_INDIRECTION 拒）。
 const INTERP_EXEC =
-  /(?:^|[;&|]\s*)(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"';&|<>]+)?\s+)*([^\s"';&|<>]+\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd))/gi
+  /(?:^|[;&|]\s*)(?:(?:sudo|doas|env|time|nohup|command)\s+)*(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"';&|<>]+)?\s+)*([^\s"';&|<>]+\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd))/gi
 
 function detectScriptIndirection(s: string, baseDir: string): Block | null {
   for (const m of s.matchAll(INTERP_EXEC)) {
     const raw = m[1]
     const cands = [raw, path.resolve(baseDir, raw)]
+    // 只豁免本守卫仓自身：引擎/规则/测试文件本身就含这些 API 字面量，扫它会自锁
+    // （ps1/sh 侧同义；2026-12-04 评审 B2）。按**绝对路径**判，否则相对路径会漏。
+    if (cands.some((c) => /[\\/]agent-risk-guard[\\/]/i.test(path.resolve(baseDir, c)))) continue
     for (const c of cands) {
       let txt = ""
       try {
