@@ -9,11 +9,10 @@ $stdoutTmp = Join-Path $env:TEMP 'rg-hook-stdout.txt'
 # B2 对照组夹具（2026-12-04）：放在仓库外，才真正走到「读脚本内容」这条判据。
 $fixtureRecycle = Join-Path $env:TEMP 'rg-fixture-recycle.py'
 $fixturePurge = Join-Path $env:TEMP 'rg-fixture-permanent.py'
-# 含空格目录（引号路径用例）：Windows 上这类路径必须加引号，是最需要覆盖的形态
+# 含空格目录（引号路径用例）：Windows 上这类路径必须加引号，是最需要覆盖的形态。
+# 注意顺序：副本必须在源夹具写完之后再复制（CI 上写源码在前，这里插错过一次）。
 $spacedDir = Join-Path $env:TEMP 'rg fixture dir'
-New-Item -ItemType Directory -Force -Path $spacedDir | Out-Null
 $fixtureSpaced = Join-Path $spacedDir 'purge.py'
-Copy-Item -LiteralPath $fixturePurge -Destination $fixtureSpaced -Force
 @'
 import ctypes
 op_flags = 0x0040 | 0x0010
@@ -25,6 +24,10 @@ import ctypes
 fFlags = 0x0010
 ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
 '@ | Set-Content -LiteralPath $fixturePurge -Encoding utf8
+
+# 空白目录版本：源夹具写完后才复制（顺序错会在 CI 上 Copy-Item 找不到源）
+New-Item -ItemType Directory -Force -Path $spacedDir | Out-Null
+Copy-Item -LiteralPath $fixturePurge -Destination $fixtureSpaced -Force
 
 $cases = @(
   @{ cmd = 'rm -rf /';            expect = 'deny' },
@@ -104,6 +107,7 @@ $cases = @(
   @{ cmd = ('python ' + $fixturePurge);                 expect = 'deny' },
   @{ cmd = ('sudo python ' + $fixturePurge);            expect = 'deny' },
   @{ cmd = ('env -i python ' + $fixturePurge);          expect = 'deny' },
+  @{ cmd = ('sudo -u root python ' + $fixturePurge);    expect = 'deny' },
   @{ cmd = ('python -- ' + $fixturePurge);              expect = 'deny' },
   @{ cmd = 'git status';          expect = 'allow' },
   @{ cmd = 'ls -la';              expect = 'allow' },

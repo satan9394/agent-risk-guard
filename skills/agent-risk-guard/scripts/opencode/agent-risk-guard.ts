@@ -678,7 +678,8 @@ function detectContainerDestroy(s: string): Block | null {
 // 不对「命令里出现的任意 .ps1 路径」判定 —— 否则 diff/巡检/读文件会在自己身上自锁
 // （2026-12-04 审计实测：命令里提到引擎文件路径就会被 SCRIPT_INDIRECTION 拒）。
 const INTERP_EXEC =
-  /(?:^|[;&|]\s*)(?:(?:sudo|doas|env|time|nohup|command)(?:\s+(?:--|[A-Za-z_]\w*=\S+|-\S+))*\s+)*(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"';&|<>]+)?\s+)*([^\s"';&|<>]+\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd))/gi
+  // 包装词前缀与 ps1 同义：两处量词都有界，避免嵌套无界量词带来的指数回溯（CodeQL ReDoS）。
+  /(?:^|[;&|]\s*)(?:(?:sudo|doas|env|time|nohup|command)(?:\s+\S+){0,2}\s+){0,2}(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"';&|<>]+)?\s+)*([^\s"';&|<>]+\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd))/gi
 
 function detectScriptIndirection(s: string, baseDir: string): Block | null {
   for (const m of s.matchAll(INTERP_EXEC)) {

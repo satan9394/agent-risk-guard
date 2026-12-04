@@ -819,7 +819,9 @@ if ($cmd -match '(?i)\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDir
 }
 # 只有「被解释器执行」的脚本才读内容 —— 命令里出现的其它路径（`git diff x.ps1`、`git add y.ts`）不读，
 # 否则「引擎文件自己含 API 字面量」会让 diff/add/测试这类正常命令自锁（2026-12-04 评审 B2）。
-$rgInterp = '(?i)(?:^|[;&|]\s*)(?:(?:sudo|doas|env|time|nohup|command)(?:\s+(?:--|[A-Za-z_]\w*=\S+|-\S+))*\s+)*(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"'';&|<>]+)?\s+)*(?:-{1,2}\s+)*'
+# 包装词前缀：`sudo`/`env` 等可带自己的选项与赋值（`env -i`、`sudo -u root`、`LC_ALL=C`）。
+# 两处量词都**有界**——早前一版用 `(?:...)*` 套 `(?:...)*`，CodeQL 判 `&env -- -- --...` 会指数回溯（ReDoS）。
+$rgInterp = '(?i)(?:^|[;&|]\s*)(?:(?:sudo|doas|env|time|nohup|command)(?:\s+\S+){0,2}\s+){0,2}(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"'';&|<>]+)?\s+)*(?:-{1,2}\s+)*'
 $rgExt = '\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'
 $rgScripts = [regex]::Matches($cmd, ($rgInterp + '(?:"([^"]+' + $rgExt + ')"|''([^'']+' + $rgExt + ')'']|([^\s"'';&|<>]+' + $rgExt + '))'))
 # 只豁免本守卫仓自身：引擎/规则/测试文件里本来就写着 API 与 rm -rf 字面量，扫它只会自锁；
