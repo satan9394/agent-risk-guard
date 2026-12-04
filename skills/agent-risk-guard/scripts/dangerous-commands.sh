@@ -780,7 +780,7 @@ fi
 if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT'; then
     deny_command "Direct permanent-deletion API (SHFileOperation without ALLOWUNDO / IFileOperation / DeleteFileW) blocked."
 fi
-for _cand in $(printf '%s' "$cmd" | grep -oE '[^[:space:]"'"'"';&|<>]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)' 2>/dev/null); do
+for _cand in $(printf '%s' "$cmd" | grep -oE '(^|[;&|][[:space:]]*)(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]+(-{1,2}[A-Za-z0-9][A-Za-z0-9_-]*([=[:space:]][^[:space:]"'"'"';&|<>]+)?[[:space:]]+)*[^[:space:]"'"'"';&|<>]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)' 2>/dev/null | grep -oE '[^[:space:]"'"'"';&|<>]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)$' 2>/dev/null); do
     _bases=". $PWD"
     _cbs=$(printf '%s' "$cmd" | grep -oE '(^|&&|;|\|)[[:space:]]*cd[[:space:]]+[^&;|]+' 2>/dev/null | sed -E 's/^.*cd[[:space:]]+//; s/^"//; s/"$//' 2>/dev/null || true)
     if [ -n "$_cbs" ]; then _bases="$_cbs $PWD"; fi
@@ -790,6 +790,10 @@ for _cand in $(printf '%s' "$cmd" | grep -oE '[^[:space:]"'"'"';&|<>]+\.(py|ps1|
                   "$(printf '%s' "$_base/$_cand" | sed -E 's#^([A-Za-z]):/#/mnt/\1/#')" \
                   "$(printf '%s' "$_cand" | sed -E 's#^/([a-z])/#/mnt/\1/#')"; do
             [ -f "$_f" ] || continue
+            # 只豁免本守卫仓自身（引擎/规则/测试里本来就写着 API 与 rm -rf 字面量）；其余路径照常判。
+            # 先用绝对路径判，避免相对路径（./tests/...）漏掉仓名。
+            _fa=$(cd "$(dirname "$_f")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename "$_f")") || _fa="$_f"
+            case "$_fa" in *agent-risk-guard*) continue ;; esac
             if grep -qiE '(IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT' "$_f" 2>/dev/null; then
                 deny_command "Executed script calls a permanent-deletion API ($_f) - fail-closed."
             fi

@@ -21,7 +21,8 @@ const engineSh = join(root, "skills", "agent-risk-guard", "scripts", "dangerous-
 function run(payload: unknown, extraEnv: Record<string, string> = {}) {
   return spawnSync(process.execPath, [bridge], {
     input: typeof payload === "string" ? payload : JSON.stringify(payload),
-    env: { ...process.env, RG_ENGINE_PS1: enginePs1, RG_ENGINE_SH: engineSh, ...extraEnv },
+    // 用仓库内引擎需要显式开关（2026-12-04：引擎路径不再无条件被环境改写）；RG_CMD 的开关是另一个。
+    env: { ...process.env, RG_ENGINE_ENV_INPUT: "1", RG_ENGINE_PS1: enginePs1, RG_ENGINE_SH: engineSh, ...extraEnv },
     encoding: "utf8",
     timeout: 30000,
     windowsHide: true,

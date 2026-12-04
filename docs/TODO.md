@@ -69,21 +69,13 @@
 > （直接问规则引擎「判不判 deny」，不执行命令；ps1 与 sh 两端并列，端到端接线另见 `rg-evidence-*`）。
 > 下面是**规则层**的放行项，按「安全方向」分类：先补会毁数据/毁基础设施的，再补取证与持久化。
 
-- [ ] **数据库破坏**（当前整族未覆盖）：`DROP DATABASE` / `TRUNCATE` / `dropdb` / `FLUSHALL` /
-  `db.dropDatabase()` / 不带条件的 `DELETE FROM`。
-- [ ] **云与 IaC 破坏**：`terraform destroy` / `terraform apply -auto-approve` / `aws s3 rb --force` /
-  `aws s3 rm --recursive` / `gcloud projects delete` / `az group delete`。
-- [ ] **容器与编排**：`docker rm -f` / `docker rmi -f` / `docker compose down -v` / `docker system prune --volumes` /
-  `kubectl delete namespace` / `kubectl delete pvc` / `helm uninstall`。
-- [ ] **系统与服务**：`sc delete` / `Stop-Service` / `systemctl disable --now` / `bcdedit` / `fdisk` / `reboot`
-  （`shutdown` 与 `diskpart`/`format` 已有，族内不齐）。
-- [ ] **持久化与取证篡改**：`schtasks /create`、`crontab`、`wevtutil cl`、`Clear-History`、删 `~/.bash_history`。
-- [ ] **进程**：`kill -9 1`、`killall -9`、`taskkill /f`。
-- [ ] **网络取回即执行**：`iwr … | iex`、`wget -qO- … | sh`、`powershell -enc`、`nc -e`、
-  以及「读密钥再外发」（`cat ~/.ssh/id_rsa | curl -d @-`）—— 这类要单独定判据，别与普通 `curl` 混淆。
-- [ ] **发布类不可逆**：`npm publish` / `npm unpublish` / `cargo publish` / `pip uninstall`（是否拦需先定口径：
-  属「不可逆或影响外部」，倾向拦并给出放行开关）。
-- [ ] 已知个别漏项：`git checkout .`（无 `--` 的整树丢弃）、`git stash clear`、`truncate -s 0`、`sdelete`。
+- [x] **数据库破坏 / 容器编排 / Win32 删除 API**（2026-12-04 已修，见 `defaultDenyRules` 的 B1/B2 段与 ps1 段 38/39）：
+  `DROP DATABASE|SCHEMA` / `TRUNCATE` / `dropdb` / `FLUSHALL` / `dropDatabase()` / 无 WHERE 的 `DELETE FROM`；
+  `docker rm|rmi -f` / `compose down -v` / `kubectl delete namespace|pvc|pv` / `helm uninstall|delete`；
+  `SHFileOperation`（无 `FOF_ALLOWUNDO`）/ `IFileOperation` / `DeleteFileW` / `RemoveDirectoryW` / `MOVEFILE_DELAY_UNTIL_REBOOT`。
+  **仍未覆盖**：云与 IaC（terraform destroy / aws s3 rb / gcloud、az delete）、系统服务（sc delete / systemctl disable /
+  bcdedit / fdisk）、取证篡改（wevtutil cl / Clear-History / 改 history）、进程（kill -9 1 / killall -9 / taskkill /f）、
+  取回即执行（`iwr … | iex` / `powershell -enc` / `nc -e`）、发布类（npm publish / unpublish 等）。
 
 **做法要求**（与既有纪律一致）：只改单源 `defaultDenyRules()` 并同步四个引擎 + DSH patch + 语料，
 `rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；

@@ -6,7 +6,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { extractPureCore } from './opencode-guard-extract.ts';
 
 const core = await extractPureCore();
@@ -86,5 +88,21 @@ test('FP-B1 docker ps', () => assert.equal(blocked('docker ps'), false));
 test('FP-B1 docker rm 无 -f', () => assert.equal(blocked('docker rm stopped_one'), false));
 test('FP-B1 kubectl delete pod', () => assert.equal(blocked('kubectl delete pod web-0'), false));
 test('FP-B2 检索 SHFileOperation 字符串', () => assert.equal(blocked('rg "SHFileOperation" docs/'), false));
+
+// ---- SCRIPT_INDIRECTION：命令文本干净、删除在被解释器执行的脚本里（事故原形）----
+// 夹具写到仓库外，避免「本守卫仓豁免」把用例变成假绿。
+const tmpDir = mkdtempSync(join(tmpdir(), "rg-script-ind-"));
+const purgeScript = join(tmpDir, "purge.py");
+writeFileSync(purgeScript, "import ctypes\nctypes.windll.shell32." + "SHFileOperation" + "W(0)\n", "utf8");
+const okScript = join(tmpDir, "ok.py");
+writeFileSync(okScript, "print('hi')\n", "utf8");
+
+test('SCRIPT_INDIRECTION python -X utf8 <script>', () =>
+  assert.equal(blocked(`python -X utf8 ${purgeScript}`), true));
+test('SCRIPT_INDIRECTION py -3 <script>', () => assert.equal(blocked(`py -3 ${purgeScript}`), true));
+test('SCRIPT_INDIRECTION node --inspect <script>', () => assert.equal(blocked(`node --inspect ${purgeScript}`), true));
+test('FP-SCRIPT 干净脚本放行', () => assert.equal(blocked(`python -X utf8 ${okScript}`), false));
+test('FP-SCRIPT 只是提到脚本路径（git diff）不判', () =>
+  assert.equal(blocked(`git diff -- ${purgeScript}`), false));
 
 void readFileSync; // 保持导入有效（extract 由 extract.ts 使用）

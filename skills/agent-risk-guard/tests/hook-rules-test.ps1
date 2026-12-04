@@ -6,6 +6,21 @@ $script = Join-Path $PSScriptRoot '..\scripts\dangerous-commands.ps1'
 $stdinTmp = Join-Path $env:TEMP 'rg-hook-stdin.json'
 $stdoutTmp = Join-Path $env:TEMP 'rg-hook-stdout.txt'
 
+# B2 对照组夹具（2026-12-04）：放在仓库外，才真正走到「读脚本内容」这条判据。
+$fixtureRecycle = Join-Path $env:TEMP 'rg-fixture-recycle.py'
+$fixturePurge = Join-Path $env:TEMP 'rg-fixture-permanent.py'
+@'
+import ctypes
+op_flags = 0x0040 | 0x0010
+fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION
+ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+'@ | Set-Content -LiteralPath $fixtureRecycle -Encoding utf8
+@'
+import ctypes
+fFlags = 0x0010
+ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+'@ | Set-Content -LiteralPath $fixturePurge -Encoding utf8
+
 $cases = @(
   @{ cmd = 'rm -rf /';            expect = 'deny' },
   # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
@@ -74,6 +89,9 @@ $cases = @(
   @{ cmd = 'python -c "ctypes.windll.kernel32.DeleteFileW(path)"'; expect = 'deny' },
   @{ cmd = 'powershell -c "[void](New-Object -ComObject Shell.Application)"'; expect = 'allow' },
   @{ cmd = 'rg "SHFileOperation" docs/'; expect = 'allow' },
+  # B2 对照组：仓库外脚本，带 FOF_ALLOWUNDO（回收站）应放行；不带应拒
+  @{ cmd = ('python ' + $fixtureRecycle); expect = 'allow' },
+  @{ cmd = ('python ' + $fixturePurge);   expect = 'deny' },
   @{ cmd = 'git status';          expect = 'allow' },
   @{ cmd = 'ls -la';              expect = 'allow' },
   @{ cmd = 'npm test';            expect = 'allow' },

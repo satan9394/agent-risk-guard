@@ -17,8 +17,13 @@ import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ENGINE_PS1 = process.env.RG_ENGINE_PS1 || join(HERE, "dangerous-commands.ps1");
-const ENGINE_SH = process.env.RG_ENGINE_SH || join(HERE, "dangerous-commands.sh");
+// 引擎路径是「可被环境改掉」的门禁输入，与 RG_CMD 同一类，但用独立开关：
+//   - RG_ENGINE_ENV_INPUT=1 才采纳 RG_ENGINE_PS1 / RG_ENGINE_SH（测试与自建部署用）；
+//   - RG_BRIDGE_ENV_INPUT=1 才采纳 RG_CMD（沿用 2026-12-03 的契约）。
+// 两个开关分开，测试才能「用仓库内引擎」同时「让泄漏的 RG_CMD 不生效」（2026-12-04 评审 B3）。
+const engineOverride = process.env.RG_ENGINE_ENV_INPUT === "1";
+const ENGINE_PS1 = (engineOverride && process.env.RG_ENGINE_PS1) || join(HERE, "dangerous-commands.ps1");
+const ENGINE_SH = (engineOverride && process.env.RG_ENGINE_SH) || join(HERE, "dangerous-commands.sh");
 const LOG = join(tmpdir(), "riskguard-bridge.log");
 
 // Tools whose `command` field is NOT a shell command (they name an action).

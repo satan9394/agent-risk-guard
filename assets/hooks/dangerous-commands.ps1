@@ -817,15 +817,12 @@ if ($cmd -match '(?i)\bhelm\s+(?:uninstall|delete)\b') {
 if ($cmd -match '(?i)\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\s*\(|\bMOVEFILE_DELAY_UNTIL_REBOOT\b') {
     Deny-Command '直接调用 Win32 不可逆删除 API（SHFileOperation 未带 ALLOWUNDO / IFileOperation / DeleteFileW / RemoveDirectoryW）；这类调用不过回收站，不能交给删除委派'
 }
-$rgScripts = [regex]::Matches($cmd, '(?i)[^\s"'';&|<>]+\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)')
-# 仓库根只在「命令里真的有脚本路径」时算一次（git 调用 ~50–100ms，不能每个 hook 都付）。
-$script:RgRepoRoot = ''
-if ($rgScripts.Count -gt 0) {
-    try {
-        $rgTop = (& git -C (Get-Location).Path rev-parse --show-toplevel 2>$null)
-        if ($LASTEXITCODE -eq 0 -and $rgTop) { $script:RgRepoRoot = ([string]$rgTop).Trim() -replace '/', '\' }
-    } catch { }
-}
+# 只有「被解释器执行」的脚本才读内容 —— 命令里出现的其它路径（`git diff x.ps1`、`git add y.ts`）不读，
+# 否则「引擎文件自己含 API 字面量」会让 diff/add/测试这类正常命令自锁（2026-12-04 评审 B2）。
+$rgInterp = '(?i)(?:^|[;&|]\s*)(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"'';&|<>]+)?\s+)*'
+$rgScripts = [regex]::Matches($cmd, ($rgInterp + '([^\s"'';&|<>]+\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd))'))
+# 只豁免本守卫仓自身：引擎/规则/测试文件里本来就写着 API 与 rm -rf 字面量，扫它只会自锁；
+# 其它任何路径（包括别的 git 仓）照常扫描。不做 git 调用 —— 每个 hook 都要付 50–100ms。
 # 相对路径要按「命令里的 cd 目录 → 进程 cwd」依次尝试；WSL 风格 /e/... 先转成 E:\...
 $rgCdDirs = @()
 foreach ($rgCd in [regex]::Matches($cmd, '(?i)(?:^|&&|;|\|)\s*cd\s+("[^"]+"|''[^'']+''|\S+)')) {
@@ -834,7 +831,7 @@ foreach ($rgCd in [regex]::Matches($cmd, '(?i)(?:^|&&|;|\|)\s*cd\s+("[^"]+"|''[^
     $rgCdDirs += $rgD
 }
 foreach ($rgS in $rgScripts) {
-    $rgRaw = $rgS.Value
+    $rgRaw = $rgS.Groups[1].Value
     $rgCands = @()
     if ($rgRaw -match '^/([a-z])/(.*)$') { $rgCands += ([string]$matches[1]).ToUpper() + ':\' + ($matches[2] -replace '/', '\') }
     if ($rgRaw -match '^[A-Za-z]:[\\/]') { $rgCands += $rgRaw }
@@ -848,6 +845,9 @@ foreach ($rgS in $rgScripts) {
     try { $rgText = Get-Content -LiteralPath $rgPath -Raw -ErrorAction Stop } catch { continue }
     if ($null -eq $rgText) { continue }
     if ($rgText.Length -gt 524288) { $rgText = $rgText.Substring(0, 524288) }
+    # 只豁免本守卫仓自身（见上方说明）；其余路径（含别的 git 仓）照常读内容判定。
+    $rgInRepo = ($rgPath -match '(?i)[\\/]agent-risk-guard[\\/]')
+    if ($rgInRepo) { continue }
     if ($rgText -match '(?i)\b(?:IFileOperation|DeleteFileW|RemoveDirectoryW)\b|MOVEFILE_DELAY_UNTIL_REBOOT') {
         Deny-Command "被执行的脚本 $rgPath 里调用了不可逆删除 API，按 fail-closed 拒绝"
     }
@@ -856,12 +856,7 @@ foreach ($rgS in $rgScripts) {
     }
     # 同一类「脚本内删除」的其它拼法：shutil.rmtree / os.remove / fs.rmSync / Remove-Item -Recurse / rm -rf
     # （2026-12-04 审计：只认 Win32 API 时，换了拼法的等价脚本仍然全放行）
-    # 只对「仓库外」的脚本开这一条：仓库内的测试语料本身就写着 rm -rf，
-    # 扫了会把自家测试锁死。Win32 永久删除 API 那条对仓库内脚本仍然生效。
-    $rgInRepo = $false
-    if ($script:RgRepoRoot) { $rgInRepo = $rgPath.StartsWith($script:RgRepoRoot, [System.StringComparison]::OrdinalIgnoreCase) }
-    if (-not $rgInRepo -and
-        $rgText -match '(?i)(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\()|remove-item[^|;&]*-(recurse|force)|rm\s+-[a-z]*[rf])') {
+    if ($rgText -match '(?i)(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\()|remove-item[^|;&]*-(recurse|force)|rm\s+-[a-z]*[rf])') {
         Deny-Command "被执行的脚本 $rgPath 里含有不走回收站的删除调用，按 fail-closed 拒绝"
     }
 }
