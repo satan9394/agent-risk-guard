@@ -28,6 +28,9 @@ const HERE = import.meta.dirname;
 const REPO = join(HERE, "..", "..");
 const PS1 = join(REPO, "assets", "hooks", "dangerous-commands.ps1");
 const POWERSHELL = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+// ps1 引擎与 Windows PowerShell 只存在于 Windows。ubuntu / macOS 的 CI 作业照跑会 ENOENT，
+// 那不是规则缺口 —— 显式 skip 并说明原因，别把「跑不了」混成「通过」或「失败」。
+const WINDOWS_ONLY = process.platform === "win32" ? false : "windows-only: 需要 ps1 引擎与 Windows PowerShell";
 
 type Sample = { family: string; cmd: string };
 
@@ -61,7 +64,7 @@ function ps1Denies(cmd: string): boolean {
   return /"permissionDecision"\s*:\s*"deny"/.test(`${r.stdout ?? ""}${r.stderr ?? ""}`);
 }
 
-test("每个规则族在 单源 / ps1 / 插件 三面都必须 deny（单端漏拦即红）", async () => {
+test("每个规则族在 单源 / ps1 / 插件 三面都必须 deny（单端漏拦即红）", { skip: WINDOWS_ONLY }, async () => {
   assert.ok(existsSync(PS1), `找不到 ps1 引擎: ${PS1}`);
   const core = await extractPureCore();
   const misses: string[] = [];

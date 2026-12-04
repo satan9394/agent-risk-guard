@@ -16,6 +16,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "../..");
 const ADAPTER = join(REPO, "assets", "hooks", "cursor-riskguard-adapter.ps1");
 
+const WIN_ONLY = process.platform === "win32" ? false : "windows-only: 适配器依赖 WindowsPowerShell 与 %TEMP%";
+const wtest = (name: string, fn: () => void) => test(name, { skip: WIN_ONLY }, fn);
+
 const ps5 = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 const HOST = existsSync(ps5) ? ps5 : "pwsh";
 
@@ -31,33 +34,33 @@ function run(payload, engine = HOST) {
 
 const shell = (command) => ({ tool_name: "Shell", tool_input: { command } });
 
-test("blank body is denied (was fail-open)", () => {
+wtest("blank body is denied (was fail-open)", () => {
   const r = run("   \n\t ");
   assert.equal(r.denied, true, `blank body must deny; got ${r.out}`);
 });
 
-test("payload without tool_name is denied", () => {
+wtest("payload without tool_name is denied", () => {
   assert.equal(run({}).denied, true);
 });
 
-test("Shell without command is denied", () => {
+wtest("Shell without command is denied", () => {
   assert.equal(run({ tool_name: "Shell", tool_input: {} }).denied, true);
   assert.equal(run(shell("   ")).denied, true);
 });
 
-test("Shell safe command is allowed", () => {
+wtest("Shell safe command is allowed", () => {
   const r = run(shell("git status --short"));
   assert.equal(r.denied, false, `safe command must allow; got ${r.out}`);
 });
 
-test("Shell dangerous command is denied", () => {
+wtest("Shell dangerous command is denied", () => {
   assert.equal(run(shell("rm -rf /tmp/x")).denied, true);
 });
 
-test("Delete tool is denied (no recycle bin route)", () => {
+wtest("Delete tool is denied (no recycle bin route)", () => {
   assert.equal(run({ tool_name: "Delete", tool_input: { file_path: "C:/tmp/a.txt" } }).denied, true);
 });
 
-test("non-shell tool without command is skipped", () => {
+wtest("non-shell tool without command is skipped", () => {
   assert.equal(run({ tool_name: "Read", tool_input: { path: "x" } }).denied, false);
 });
