@@ -118,12 +118,12 @@ node bin/riskguard.mjs install --dry-run
 | **Devin (ex-Windsurf)** | `PreToolUse` hook（`matcher: exec`，用户级 `%APPDATA%\devin\config.json`） | hook 已接线；`--permission-mode dangerous` 下 hook **不被调用**（命令直接执行），`smart` 在 print 模式先被审批层拒绝 | 🟡 D2（2026-11-17 复验，等 Devin 修复 / Desktop 交互取证） |
 | **Hermes / Cline / Aider / Goose** | — | — | ⚪ documented-only（只登记机制，未提供门禁；`doctor` 会明确写「未支持」） |
 
-> `node bin/riskguard.mjs doctor` 与 `status` 自 2026-11-17 起覆盖**本机全部 14 端**（此前只有 6 端，
+> `node bin/riskguard.mjs doctor` 与 `status` 自 2026-11-17 起覆盖**本机已装各端**（此前只有 6 端，
 > 其余 8 端装好了却一行都不输出）。逐端接线、self-test 协议与真实会话证据见
 > `tasks/orchestrator/AGENT_UPGRADE_D3_20261117.md`。
 
-> **"Supported" 不代表同等安全等级。** 上表刻意区分"由谁拦的"：Codex 那一行真正拦住命令的是它自己的策略层，
-> DSH 那一行生效的是规则补丁而不是插件——这两处最容易误读。
+> **"Supported" 不代表同等安全等级。** 上表刻意区分"由谁拦的"：Codex 在应用形态下曾由 vendor 的策略层代为拒绝，
+> 但当前 `approval_policy=never` 下真正拦命令的是 `PreToolUse` hook；DSH 那一行生效的是规则补丁而不是插件——DSH 这行最容易误读。
 > 各 Agent 的等级（D0–D4）、逐项证据与真实执行边界见单一事实源
 > `packages/installer/compatibility.json` 与自动生成的 [Agent Security Matrix](docs/generated/agent-security-matrix.md)。
 > 想补充某个 Agent？见 [新增一个 Agent 需要什么](docs/adding-an-agent.md)。

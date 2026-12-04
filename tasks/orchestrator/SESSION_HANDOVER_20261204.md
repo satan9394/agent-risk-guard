@@ -25,7 +25,7 @@
 
 ```powershell
 cd E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard
-node bin/riskguard.mjs doctor                       # 全 PASS / 0 FAIL / 4 SKIP
+node bin/riskguard.mjs doctor                       # 全 PASS、0 FAIL，其余为 SKIP（条数以脚本打印为准）
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\riskguard-wiring-check.ps1   # exit 0，无 [!!]
 node --test tests/adapter/pi-extension.test.ts      # 全绿（POSIX 侧见 rg-evidence-20261204/pi-extension-posix.txt）
 ```

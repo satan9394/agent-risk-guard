@@ -86,7 +86,11 @@ test("pi/omp extension blocks a dangerous command through the real bridge and en
     const handler = await loadExtension();
     const result = await handler({ toolName: "bash", input: { command: "git reset --hard HEAD" } });
     assert.equal(result?.block, true, "a dangerous command must come back as a block");
-    assert.match(String(result?.reason), /HOOK|危险|RiskGuard/i);
+    // Match the rule's own wording: the fail-closed path also returns a block
+    // ("规则引擎异常"), so a loose /RiskGuard/ would go green on an engine
+    // timeout and hide a regression instead of catching one.
+    assert.match(String(result?.reason), /不可逆操作|丢弃更改/);
+    assert.doesNotMatch(String(result?.reason), /引擎异常|fail-closed/);
   });
 });
 

@@ -1,21 +1,14 @@
-=== 收尾闸门 2026-12-04T02:01:15.8820070-08:00（redaction 已 --write 之后重跑）===
+=== 收尾闸门 2026-12-04T02:19:15.3346731-08:00 ===
+生成方式：本文件由脚本一次跑出（含只读 wiring-check，它会打印本机路径）；跑完后由 redact-paths --write 就地脱敏，并追加末段复核。
 --- git ---
-626a345
+36f3d01
  M README.en.md
  M README.md
- M assets/pi/riskguard-extension.ts
  M docs/decisions.md
- M packages/installer/compatibility.json
- M skills/agent-risk-guard/references/pi-aider.md
+ M skills/agent-risk-guard/references/agent-matrix.md
  M tasks/orchestrator/AGENT_ADAPT_20261204.md
  M tasks/orchestrator/SESSION_HANDOVER_20261204.md
- M tasks/orchestrator/rg-evidence-20261204/gates-final.txt
- M tasks/orchestrator/rg-evidence-20261204/omp.txt
- M tasks/orchestrator/rg-evidence-20261204/pi-extension-posix.txt
- M tasks/orchestrator/rg-evidence-20261204/pi-extension-revert.md
- M tasks/orchestrator/rg-evidence-20261204/pi.txt
  M tests/adapter/pi-extension.test.ts
-?? tasks/orchestrator/rg-evidence-20261204/wiring-fix.txt
 --- matrix --check ---
 OK: E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\docs\generated\agent-security-matrix.md up to date
 exit=0
@@ -36,12 +29,12 @@ OK: 456 个文本文件，未发现未脱敏的身份路径（形状层 + 本机
 exit=0
 --- decisions-row (BASE_REF=main) ---
 base = main
-变更文件 31 个，其中代码 6 个
+变更文件 33 个，其中代码 6 个
 代码文件：assets/pi/riskguard-extension.ts, packages/installer/compatibility.json, skills/agent-risk-guard/SKILL.md, skills/agent-risk-guard/references/agent-matrix.md, skills/agent-risk-guard/references/pi-aider.md, tests/adapter/pi-extension.test.ts
 OK: 代码变更同时更新了 docs/decisions.md。
 exit=0
 --- wiring-check (read-only) ---
-RiskGuard 生产接线巡检（2026-12-04 02:01:18）
+RiskGuard 生产接线巡检（2026-12-04 02:19:27）
 仓库单源: E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard
   [OK]  单源 ps1 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\dangerous-commands.ps1
   [OK]  单源 agy 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\agy-dangerous-commands.ps1
@@ -153,11 +146,10 @@ SKIP  goose          agent 未安装
 Summary: 14 PASS / 0 WARN / 0 FAIL / 4 SKIP
 exit=0
 
-=== 汇总： compatdocs=0 riskcard=0 decisionslog=0 matrix=0 wiring=0 doctor=0 decisionsrow=0 redaction=0 ===
+=== 汇总： redaction=0 decisionsrow=0 decisionslog=0 matrix=0 riskcard=0 doctor=0 compatdocs=0 wiring=0 ===
 
 
-=== 脱敏后复核 2026-12-04T10:02:44.381Z ===
-顺序：上方闸门先跑（含只读 wiring-check，会打印本机路径）→ redact-paths --write → 复核。用户名已替换为 REDACTED_USER，属预期。
---- check-redaction（复核）---
+=== 脱敏后复核 2026-12-04T10:20:03.979Z ===
+按首行说明：闸门先跑 → redact-paths --write 就地脱敏（上段用户名已是 REDACTED_USER）→ 本段为脱敏后复核。
 OK: 456 个文本文件，未发现未脱敏的身份路径（形状层 + 本机身份层）。
 exit=0

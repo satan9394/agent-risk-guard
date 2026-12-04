@@ -118,9 +118,9 @@ All commands, options, the **exit-code contract** and the transactional installe
 | **Devin (ex-Windsurf)** | `PreToolUse` hook (`matcher: exec`) | hook wired, but `--permission-mode dangerous` never calls it | 🟡 D2 |
 | **Hermes / Cline / Aider / Goose** | — | — | ⚪ documented-only |
 
-> **"Supported" does not mean the same security level.** The table deliberately distinguishes *who* blocks: for
-> Codex it is Codex's own policy layer, and for DSH it is the rule patch rather than the plugin — the two easiest
-> rows to misread. Levels (D0–D4), per-item evidence and the real execution boundary live in the single source of
+> **"Supported" does not mean the same security level.** The table deliberately distinguishes *who* blocks: in
+> Codex's app form its own policy layer used to deny, but with `approval_policy=never` the `PreToolUse` hook is what
+> blocks now; for DSH it is the rule patch rather than the plugin — the DSH row is the easy one to misread. Levels (D0–D4), per-item evidence and the real execution boundary live in the single source of
 > truth `packages/installer/compatibility.json` and the generated
 > [Agent Security Matrix](docs/generated/agent-security-matrix.md).
 > Want to add an agent? See [what it takes to add one](docs/adding-an-agent.md).
