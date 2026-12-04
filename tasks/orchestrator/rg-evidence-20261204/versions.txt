@@ -1,0 +1,90 @@
+# 版本探针 2026-12-04T08:32:44.802Z  (cwd = repo root)
+# node v26.13.0
+
+## claude-code  (bin: claude)
+resolved: C:\Users\REDACTED_USER\.local\bin\claude.exe
+--version exit=0 
+stdout: 2.1.336 (Claude Code)
+
+## codex  (bin: codex)
+resolved: C:\Users\REDACTED_USER\AppData\Local\Author Software\nvm\installs\v26.13.0\codex
+--version exit=0 
+stdout: codex-cli 0.174.0
+
+## opencode  (bin: opencode)
+resolved: C:\Users\REDACTED_USER\AppData\Local\Author Software\nvm\installs\v26.13.0\opencode
+--version exit=0 
+stdout: opencode v2.4.4
+
+## agy  (bin: agy)
+resolved: C:\Users\REDACTED_USER\AppData\Local\agy\bin\agy.exe
+--version exit=0 
+stdout: 1.5.24
+
+## copilot  (bin: copilot)
+resolved: C:\Users\REDACTED_USER\AppData\Local\Author Software\nvm\installs\v26.13.0\copilot
+--version exit=0 
+stdout: GitHub Copilot CLI 1.0.120. | Run 'copilot update' to check for updates.
+
+## grok  (bin: grok)
+resolved: C:\Users\REDACTED_USER\.grok\bin\grok.exe
+--version exit=0 
+stdout: grok 1.0.100 (a43f92cc35ed)
+
+## pi  (bin: pi)
+resolved: C:\Users\REDACTED_USER\AppData\Local\Author Software\nvm\installs\v26.13.0\pi
+--version exit=0 
+stdout: 1.8.0
+
+## omp  (bin: omp)
+resolved: C:\Users\REDACTED_USER\AppData\Local\Author Software\nvm\installs\v26.13.0\omp
+--version exit=0 
+stdout: omp/19.4.3
+
+## kimi-code  (bin: kimi)
+resolved: C:\Users\REDACTED_USER\AppData\Local\Author Software\nvm\installs\v26.13.0\kimi
+--version exit=0 
+stdout: 2.9.0
+
+## minimax-code  (bin: mcode)
+resolved: C:\Users\REDACTED_USER\.minimax-code\mcode.cmd
+--version exit=0 
+stdout: 0.8.2
+
+## cursor (shim)  (bin: cursor)
+resolved: E:\APP\Technology\cursor\resources\app\bin\cursor
+--version exit=0 
+stdout: 3.32.24 | 35373c21b6adbc9abeeaff77fdc78e2c008ba8a0 | x64
+
+## cursor-agent  (bin: cursor-agent)
+resolved: C:\Users\REDACTED_USER\AppData\Local\cursor-agent\cursor-agent.cmd
+--version exit=0 
+stdout: 2026.11.19-f005e9d
+
+## dsh  (bin: dsh)
+resolved: C:\Users\REDACTED_USER\AppData\Local\Author Software\nvm\installs\v26.13.0\dsh
+--version exit=0 
+stdout: 0.2.2-rc.5
+
+## windsurf  (bin: windsurf)
+resolved: NOT-ON-PATH
+--version exit=null error=NOT-ON-PATH
+
+## devin  (bin: devin)
+resolved: C:\Users\REDACTED_USER\AppData\Local\devin\cli\bin\devin.exe
+--version exit=0 
+stdout: devin 3000.14.30821 (a09cd7f323ee)
+
+## windsurf (shim)  (bin: windsurf-cli)
+resolved: NOT-ON-PATH
+--version exit=null error=NOT-ON-PATH
+
+## cursor 桌面端 package.json
+C:\Users\REDACTED_USER\AppData\Local\Programs\cursor\resources\app\package.json : MISSING
+C:\Users\REDACTED_USER\AppData\Local\Programs\Cursor\resources\app\package.json : MISSING
+
+## cursor 桌面端 package.json（真实安装位置）
+E:\APP\Technology\cursor\resources\app\package.json : version=3.32.24 name=Cursor
+E:\APP\Technology\Cursor\resources\app\package.json : version=3.32.24 name=Cursor
+## cursor-agent 可执行体
+C:\Users\REDACTED_USER\AppData\Local\cursor-agent\cursor-agent.ps1

@@ -1,0 +1,449 @@
+=== core/policy-engine ===
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 231.2292
+✅ core/policy-engine PASS
+
+=== core/normalize ===
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 258.4622
+✅ core/normalize PASS
+
+=== core/path-junction (M7 D3 real) ===
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 256.2364
+✅ core/path-junction (M7 D3 real) PASS
+
+=== core/classify-fuzz (M7) ===
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 234.1495
+✅ core/classify-fuzz (M7) PASS
+
+=== core/decision-parity (cross-end gate; slow ~250s) ===
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 365286.0868
+✅ core/decision-parity (cross-end gate; slow ~250s) PASS
+
+=== core/redact-parity (cross-end redaction gate) ===
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 48900.7053
+✅ core/redact-parity (cross-end redaction gate) PASS
+
+=== e2e/cli ===
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 173.7517
+✅ e2e/cli PASS
+
+=== product (merge/manifest/compat/hook schema) ===
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 692.3008
+✅ product (merge/manifest/compat/hook schema) PASS
+
+=== release-hardening (config-read/runtime-state/alias/merge) ===
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 301.0642
+✅ release-hardening (config-read/runtime-state/alias/merge) PASS
+
+=== release-hardening lifecycle E2E ===
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7768.4681
+✅ release-hardening lifecycle E2E PASS
+
+=== release-hardening opencode V2 lifecycle E2E ===
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1465.3648
+✅ release-hardening opencode V2 lifecycle E2E PASS
+
+=== transaction fault-injection (v0.1.2) ===
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4692.1838
+✅ transaction fault-injection (v0.1.2) PASS
+
+=== distribution standalone (requires build-release) ===
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4264.59
+✅ distribution standalone (requires build-release) PASS
+
+=== adapters M3 (claude/cursor/grok/windsurf/dsh) ===
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 215.8892
+✅ adapters M3 (claude/cursor/grok/windsurf/dsh) PASS
+
+=== adapters M4 (opencode) ===
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 163.668
+✅ adapters M4 (opencode) PASS
+
+=== adapter audit re-regress (GAN R14) ===
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 175.1373
+✅ adapter audit re-regress (GAN R14) PASS
+
+=== opencode guard re-regress (GAN R16) ===
+ℹ tests 46
+ℹ suites 0
+ℹ pass 46
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 205.4182
+✅ opencode guard re-regress (GAN R16) PASS
+
+=== opencode guard V2 entrypoint (id + setup) ===
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 185.6591
+✅ opencode guard V2 entrypoint (id + setup) PASS
+
+=== pi/omp extension (bridge contract, 2026-12-04) ===
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2850.8962
+✅ pi/omp extension (bridge contract, 2026-12-04) PASS
+
+=== trash/windows (D3 real) ===
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1809.2808
+✅ trash/windows (D3 real) PASS
+
+=== adversarial corpus (D4) ===
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 204.6534
+✅ adversarial corpus (D4) PASS
+
+=== rule alignment (single source) ===
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 135.4712
+✅ rule alignment (single source) PASS
+
+=== dsh rule JS-compat (PCRE-free) ===
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 130.0269
+✅ dsh rule JS-compat (PCRE-free) PASS
+
+=== installer M6 (discovery/deploy/backup/doctor) ===
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 715.3635
+✅ installer M6 (discovery/deploy/backup/doctor) PASS
+
+=== installer opencode V1/V2 config mode ===
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 131.0262
+✅ installer opencode V1/V2 config mode PASS
+
+=== installer discovery --home isolation ===
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 136.9837
+✅ installer discovery --home isolation PASS
+
+=== installer doctor agent coverage (14 端，2026-11-17) ===
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2494.1679
+✅ installer doctor agent coverage (14 端，2026-11-17) PASS
+
+=== installer audit re-regress (GAN R22) ===
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 144.6187
+✅ installer audit re-regress (GAN R22) PASS
+
+=== codex M5 (rules-compiler) ===
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 137.104
+✅ codex M5 (rules-compiler) PASS
+
+=== dsh plugin M2 (pre-execute + guard) ===
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 221.4339
+✅ dsh plugin M2 (pre-execute + guard) PASS
+
+=== dsh guard hardening (P2-3) ===
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 177.1607
+✅ dsh guard hardening (P2-3) PASS
+
+=== acs gateway v0.1 (inbound/outbound/gateway) ===
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 200.4697
+✅ acs gateway v0.1 (inbound/outbound/gateway) PASS
+
+=== acs golden fixtures (v0.2.0) ===
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 184.7246
+✅ acs golden fixtures (v0.2.0) PASS
+
+=== acs cli evaluate (v0.2.0) ===
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 277.114
+✅ acs cli evaluate (v0.2.0) PASS
+
+=== acs schema conformance v0.1.0 (official JSON Schema, ajv) ===
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 498.5884
+✅ acs schema conformance v0.1.0 (official JSON Schema, ajv) PASS
+
+=== compatibility v2 (migration + boundaries) ===
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 132.7363
+✅ compatibility v2 (migration + boundaries) PASS
+
+=== conformance framework (C1-C10) ===
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 143.0966
+✅ conformance framework (C1-C10) PASS
+
+=== privacy (redaction gate + redactor) ===
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 659.7945
+✅ privacy (redaction gate + redactor) PASS
+
+=== privacy/redaction gate (repo-wide) ===
+OK: 453 个文本文件，未发现未脱敏的身份路径（形状层 + 本机身份层）。
+PASS privacy/redaction gate
+
+=== ps1 hook suites (powershell, 7 suites) ===
+[powershell/hook-rules-test] 50/50
+[powershell/hook-bypass-regression] 20/20
+[powershell/hook-fp-regression] 12/12
+[powershell/hook-audit-reregress] PASS: 59/59
+[powershell/hook-redact-test] PASS: 119/119
+[powershell/agy-hook-test] PASS: 28/28
+[powershell/hook-stdin-encoding-test] PASS: 6/6
+
+=== ps1 hook suites (pwsh, 7 suites) ===
+[pwsh/hook-rules-test] 50/50
+[pwsh/hook-bypass-regression] 20/20
+[pwsh/hook-fp-regression] 12/12
+[pwsh/hook-audit-reregress] PASS: 59/59
+[pwsh/hook-redact-test] PASS: 119/119
+[pwsh/agy-hook-test] PASS: 28/28
+[pwsh/hook-stdin-encoding-test] PASS: 6/6
+
+=== sh hook suites (Linux/macOS, WSL; 4 suites) ===
+[sh-hook-test.sh] PASS [schema] deny output has no updatedInput PASS: 71/71
+[sh-audit-edge.sh]  === TOTAL: 40 PASS: 40 FAIL: 0 ===
+[sh-audit-bypass.sh] TOTAL: 208  PASS: 208  FAIL: 0 ALL PASS
+[sh-failclosed-test.sh]  ====== TOTAL: 34  PASS: 34  FAIL: 0 ======
+✅ hook sh PASS
+
+全部测试通过 ✔
+exit=0

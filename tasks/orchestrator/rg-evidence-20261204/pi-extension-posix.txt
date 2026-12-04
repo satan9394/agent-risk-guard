@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: pi/omp extension blocks a dangerous command through the real bridge and engine
+ok 1 - pi/omp extension blocks a dangerous command through the real bridge and engine
+  ---
+  duration_ms: 384.655256
+  type: 'test'
+  ...
+# Subtest: pi/omp extension sends the command as a stdin payload, never in RG_CMD
+ok 2 - pi/omp extension sends the command as a stdin payload, never in RG_CMD
+  ---
+  duration_ms: 32.015387
+  type: 'test'
+  ...
+# Subtest: pi/omp extension turns a stub deny into a block
+ok 3 - pi/omp extension turns a stub deny into a block
+  ---
+  duration_ms: 36.421419
+  type: 'test'
+  ...
+# Subtest: pi/omp extension ignores non-shell tools
+ok 4 - pi/omp extension ignores non-shell tools
+  ---
+  duration_ms: 1.186754
+  type: 'test'
+  ...
+# Subtest: pi/omp extension fails closed when the bridge is missing
+ok 5 - pi/omp extension fails closed when the bridge is missing
+  ---
+  duration_ms: 37.69128
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 650.710237

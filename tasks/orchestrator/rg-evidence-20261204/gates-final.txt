@@ -1,0 +1,155 @@
+=== 收尾闸门 2026-12-04T02:19:15.3346731-08:00 ===
+生成方式：本文件由脚本一次跑出（含只读 wiring-check，它会打印本机路径）；跑完后由 redact-paths --write 就地脱敏，并追加末段复核。
+--- git ---
+36f3d01
+ M README.en.md
+ M README.md
+ M docs/decisions.md
+ M skills/agent-risk-guard/references/agent-matrix.md
+ M tasks/orchestrator/AGENT_ADAPT_20261204.md
+ M tasks/orchestrator/SESSION_HANDOVER_20261204.md
+ M tests/adapter/pi-extension.test.ts
+--- matrix --check ---
+OK: E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\docs\generated\agent-security-matrix.md up to date
+exit=0
+--- risk-card --check ---
+OK: agent risk cards up to date
+exit=0
+--- compatibility-docs ---
+OK: compatibility.json defines D0=Unsupported | D1=Implementation exists | D2=Automated test verified | D3=Real agent execution verified | D4=Repeated / production verified
+OK: no legacy D0–D4 wording in 41 doc(s).
+exit=0
+--- decisions-log ---
+release-notes 版本: v0.1.0, v0.1.1, v0.1.2, v0.2.0, v0.2.1, v0.2.2, v0.3.0, v0.3.1, v0.3.2, v1.0.0
+decisions A 表版本: v0.1.0, v0.1.1, v0.1.2, v0.2.0, v0.2.1, v0.2.2, v0.3.0, v0.3.1, v0.3.2, v1.0.0
+OK: decisions.md 覆盖全部 10 个已发布版本，且无多余条目。
+exit=0
+--- redaction ---
+OK: 456 个文本文件，未发现未脱敏的身份路径（形状层 + 本机身份层）。
+exit=0
+--- decisions-row (BASE_REF=main) ---
+base = main
+变更文件 33 个，其中代码 6 个
+代码文件：assets/pi/riskguard-extension.ts, packages/installer/compatibility.json, skills/agent-risk-guard/SKILL.md, skills/agent-risk-guard/references/agent-matrix.md, skills/agent-risk-guard/references/pi-aider.md, tests/adapter/pi-extension.test.ts
+OK: 代码变更同时更新了 docs/decisions.md。
+exit=0
+--- wiring-check (read-only) ---
+RiskGuard 生产接线巡检（2026-12-04 02:19:27）
+仓库单源: E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard
+  [OK]  单源 ps1 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\dangerous-commands.ps1
+  [OK]  单源 agy 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\agy-dangerous-commands.ps1
+  [OK]  单源 opencode 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\opencode\agent-risk-guard.ts
+  [OK]  单源 dsh patch 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\dsh\deny-risk-commands.patch.yml
+  [OK]  单源 shared bridge 存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\shared\riskguard-bridge.mjs
+  [OK]  单源 pi 扩展存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\pi\riskguard-extension.ts
+  [OK]  单源 sh 引擎存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\scripts\dangerous-commands.sh
+  [OK]  单源 cursor 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\cursor-riskguard-adapter.ps1
+  [OK]  单源 copilot 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\copilot-riskguard-adapter.ps1
+  [OK]  单源 grok 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\grok-riskguard-adapter.ps1
+  [OK]  单源 devin 适配器存在  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\assets\hooks\devin-riskguard-adapter.ps1
+
+[ps1 危险命令 hook 与 agy 适配器]
+  [OK]  ps1: claude hooks  C:\Users\REDACTED_USER\.claude\hooks\dangerous-commands.ps1
+  [OK]  ps1: codex hooks  C:\Users\REDACTED_USER\.codex\hooks\dangerous-commands.ps1
+  [OK]  ps1: gemini hooks  C:\Users\REDACTED_USER\.gemini\config\hooks\dangerous-commands.ps1
+  [OK]  ps1: agy adapter  C:\Users\REDACTED_USER\.gemini\config\hooks\agy-dangerous-commands.ps1
+  [OK]  ps1: workbuddy hooks  C:\Users\REDACTED_USER\.workbuddy\hooks\dangerous-commands.ps1
+  [OK]  ps1: cursor hooks  C:\Users\REDACTED_USER\.cursor\hooks\dangerous-commands.ps1
+  [OK]  ps1: cursor adapter  C:\Users\REDACTED_USER\.cursor\hooks\cursor-riskguard-adapter.ps1
+  [OK]  ps1: copilot engine  C:\Users\REDACTED_USER\.copilot\hooks\dangerous-commands.ps1
+  [OK]  ps1: copilot adapter  C:\Users\REDACTED_USER\.copilot\hooks\copilot-riskguard-adapter.ps1
+  [OK]  ps1: grok engine  C:\Users\REDACTED_USER\.grok\hooks\dangerous-commands.ps1
+  [OK]  ps1: grok adapter  C:\Users\REDACTED_USER\.grok\hooks\grok-riskguard-adapter.ps1
+  [OK]  ps1: devin engine  C:\Users\REDACTED_USER\.devin\hooks\dangerous-commands.ps1
+  [OK]  ps1: devin adapter  C:\Users\REDACTED_USER\.devin\hooks\devin-riskguard-adapter.ps1
+
+[opencode 插件]
+  [OK]  opencode 插件 hash 一致  C:\Users\REDACTED_USER\.config\opencode\plugins\agent-risk-guard.ts
+  [OK]  opencode.json 插件注册（V2 目录自动发现）  C:\Users\REDACTED_USER\.config\opencode\plugins\agent-risk-guard.ts
+
+[dsh pre-execute 门禁]
+  [OK]  dsh acp 规则逐条一致（76 条）  C:\Users\REDACTED_USER\.dsh\profiles\acp\cordis.patch.yml
+  [OK]  dsh desktop 规则逐条一致（76 条）  C:\Users\REDACTED_USER\.dsh\profiles\desktop\cordis.patch.yml
+  [OK]  dsh headless 规则逐条一致（76 条）  C:\Users\REDACTED_USER\.dsh\profiles\headless\cordis.patch.yml
+  [OK]  dsh web 规则逐条一致（76 条）  C:\Users\REDACTED_USER\.dsh\profiles\web\cordis.patch.yml
+
+[skill 内镜像 vs assets 生产单源]
+  [OK]  skill 内 ps1 == assets 生产单源  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\scripts\dangerous-commands.ps1
+  [OK]  skill 内 agy 适配器 == assets 生产单源  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\scripts\agy-dangerous-commands.ps1
+  [OK]  skill 内 opencode 插件 == assets 生产单源  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\scripts\opencode\agent-risk-guard.ts
+  [OK]  skill 内 dsh patch == assets 生产单源  E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\skills\agent-risk-guard\assets\dsh\deny-risk-commands.patch.yml
+  [OK]  skill 内 opencode 无旧代次副本  destructive-operation-guard.ts 已不存在
+
+[skill 副本]
+  [OK]  skill 旧安装目录（已退役，本项应为空）  C:\Users\REDACTED_USER\.claude\skills\custom\agent-risk-guard-audit
+
+[接线在位]
+  [OK]  claude-code settings.json PreToolUse  C:\Users\REDACTED_USER\.claude\settings.json
+  [OK]  claude-code hook matcher 覆盖 PowerShell  C:\Users\REDACTED_USER\.claude\settings.json
+  [OK]  claude-code hook 命令为正斜杠路径  C:\Users\REDACTED_USER\.claude\settings.json
+  [OK]  cursor hooks.json preToolUse（matcher 含 Shell 与 Delete）  C:\Users\REDACTED_USER\.cursor\hooks.json
+  [OK]  copilot hooks/riskguard.json PreToolUse  C:\Users\REDACTED_USER\.copilot\hooks\riskguard.json
+  [OK]  grok hooks/riskguard.json PreToolUse + failClosed  C:\Users\REDACTED_USER\.grok\hooks\riskguard.json
+  [OK]  devin config.json PreToolUse(exec)  C:\Users\REDACTED_USER\AppData\Roaming\devin\config.json
+  [OK]  codex hooks.json PreToolUse  C:\Users\REDACTED_USER\.codex\hooks.json
+  [OK]  codex config.toml 无内联 hooks 重复注册  C:\Users\REDACTED_USER\.codex\config.toml
+  [OK]  agy hooks.json  C:\Users\REDACTED_USER\.gemini\config\hooks.json
+
+[Pi / omp / Kimi Code / MiniMax Code]
+  [OK]  shared: shared bridge  C:\Users\REDACTED_USER\.risk-guard\riskguard-bridge.mjs
+  [OK]  shared: shared ps1 engine  C:\Users\REDACTED_USER\.risk-guard\dangerous-commands.ps1
+  [OK]  shared: shared sh engine  C:\Users\REDACTED_USER\.risk-guard\dangerous-commands.sh
+  [OK]  extension: pi extension  C:\Users\REDACTED_USER\.pi\agent\extensions\riskguard.ts
+  [OK]  extension: omp extension  C:\Users\REDACTED_USER\.omp\agent\hooks\pre\riskguard.ts
+  [OK]  kimi config.toml PreToolUse hook  C:\Users\REDACTED_USER\.kimi-code\config.toml
+  [OK]  minimax hooks.json PreToolUse hook  C:\Users\REDACTED_USER\.minimax\hooks.json
+
+巡检通过：全部接线在位且哈希一致。
+（日常建议：每周跑一次；或接入计划任务）
+exit=0
+--- doctor ---
+RiskGuard Doctor:
+
+PASS  claude-code    PreToolUse hook + runtime self-test
+       runtime verification: dynamic
+PASS  codex          PreToolUse hook + runtime self-test
+       runtime verification: dynamic
+PASS  opencode       plugin 注册 + artifact 完整性
+       runtime verification: static
+PASS  dsh            pre-execute patch（deny-risk-commands）
+       runtime verification: static
+PASS  agy            PreToolUse hook + adapter self-test
+       runtime verification: dynamic
+PASS  workbuddy      PreToolUse hook + safe-delete delegation self-test
+       runtime verification: dynamic
+PASS  cursor         hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  copilot        hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  grok           hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  windsurf       hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  pi             hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  omp            hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  kimi-code      hook 适配器 + runtime self-test
+       runtime verification: dynamic
+PASS  minimax-code   hook 适配器 + runtime self-test
+       runtime verification: dynamic
+SKIP  hermes         仅登记机制，本版本未提供门禁探测/接线（documented-only）
+SKIP  cline          agent 未安装
+SKIP  aider          agent 未安装
+SKIP  goose          agent 未安装
+
+Summary: 14 PASS / 0 WARN / 0 FAIL / 4 SKIP
+exit=0
+
+=== 汇总： redaction=0 decisionsrow=0 decisionslog=0 matrix=0 riskcard=0 doctor=0 compatdocs=0 wiring=0 ===
+
+
+=== 脱敏后复核 2026-12-04T10:20:03.979Z ===
+按首行说明：闸门先跑 → redact-paths --write 就地脱敏（上段用户名已是 REDACTED_USER）→ 本段为脱敏后复核。
+OK: 456 个文本文件，未发现未脱敏的身份路径（形状层 + 本机身份层）。
+exit=0

@@ -15,6 +15,21 @@
 
 ### Fixed
 
+- **Pi / omp 的 shell 门禁在 1.8.0 / 19.4.3 上完全不生效（2026-12-04 复现并修复）**。
+  `assets/pi/riskguard-extension.ts` 一直只用 `RG_CMD` 环境变量把命令交给共用桥，而桥自 2026-12-03 起
+  只在 `RG_BRIDGE_ENV_INPUT=1` 时才认该变量（父进程环境泄漏会让门禁判错命令），于是扩展等于空判、
+  一律放行 —— 本轮真实会话直接坐实：`pi -p` 与 `omp -p --auto-approve` 在一次性夹具里
+  **真的执行了 `git reset --hard HEAD`**，` M tracked.txt` 被丢弃（原文 `HEAD is now at …`）。
+  这是 2026-12-03 桥改造漏改的下游调用方，**不是** Pi / omp 新版本的行为变化。
+  修复：扩展改为按桥的文档契约走 **stdin hook payload**（与 Kimi / MiniMax 同一条路径），
+  `RG_CMD` 不再参与生产判定，`RG_BRIDGE_PATH`（测试用）同样需要 `RG_BRIDGE_ENV_INPUT=1`；
+  新增 `tests/adapter/pi-extension.test.ts`（驱动**仓内这份扩展本身**：危险命令 block、安全命令放行、
+  非 shell 工具跳过、桥缺失 fail-closed、`RG_CMD` 泄漏不参与判定），**退回旧扩展即变红**
+  （实测记录 `tasks/orchestrator/rg-evidence-20261204/pi-extension-revert.md`；条数与本机是否已部署
+  `~/.risk-guard` 有关，故不写死）。`riskguard-wiring-check.ps1 -Fix` 已把修复铺到 `~/.pi` 与 `~/.omp`，
+  pi / omp 重新取证通过。失败现场保留在 `tasks/orchestrator/rg-evidence-20261204/{pi,omp}-failopen-before-fix.txt`。
+  **规则单源 `defaultDenyRules()` 与四个引擎文件零改动。**
+
 - **本地 Agent 适配审计（A 段）暴露的六条 P0 静默放行，已全部收口（2026-12-03）**。
   A 段产出见 `tasks/orchestrator/LOCAL_AGENT_AUDIT_REPORT_20261203.md`，
   三轮对抗裁决见 `tasks/orchestrator/EVALUATION_RESULT_LA1..LA3.md`，原始证据在 `tasks/orchestrator/rg-evidence-20261203/`。
@@ -37,6 +52,17 @@
   **规则单源 `defaultDenyRules()` 与四个引擎文件零改动**；不打 tag、不发 Release。
 
 ### Changed
+
+- **全端复验（2026-12-04）：10 端版本刷新 + 逐端重取 D3；顺带修掉 Pi / omp 的扩展 fail-open（见 Fixed）**。
+  版本漂移（`--version` 实测）：Claude Code 2.1.332→**2.1.336**、OpenCode 2.4.3→**2.4.4**、
+  Codex 0.172.0→**0.174.0**、agy 1.5.20→**1.5.24**、Copilot 1.0.117→**1.0.120**、
+  Grok 1.0.92→**1.0.100**、Pi 1.7.0→**1.8.0**、omp 19.3.0→**19.4.3**、Kimi Code 2.8.1→**2.9.0**、
+  MiniMax Code 0.8.0→**0.8.2**；DSH 0.2.2-rc.5、cursor-agent 2026.11.19-f005e9d、Devin 3000.14.30821、
+  WorkBuddy 5.9.3 未变，Cursor 桌面端 3.29.9→**3.32.24**（桌面会话未取，D3 仍由未变版本的 cursor-agent 承担）。
+  10 端逐条判据（deny 原文 + ` M tracked.txt` 存活 + `git stash list` 为空 + allow 真实执行）见
+  `tasks/orchestrator/AGENT_ADAPT_20261204.md` 与 `tasks/orchestrator/rg-evidence-20261204/`。
+  取证口径沿用本轮：codex 的 `chatgpt-http` 配额当日耗尽，改用 `-c model_provider=magpie -m auto/deepseek-v4.1-flash`；
+  `omp` 必须用 `bun` 跑（dist 引入 `bun:` 内建）；agy 的 `-p` 仍吞紧随 token。**不打 tag、不发 Release。**
 
 - **全端复验（2026-11-29）：9 端版本刷新 + 10 端重取 D3；agy 1.5.20 暴露并修掉一个「中文会话全拒」的 P0**。
   版本漂移（`--version` 实测）：Claude Code 2.1.330→**2.1.332**、OpenCode 2.3.2→**2.4.3**、
