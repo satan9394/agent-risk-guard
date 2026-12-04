@@ -12,7 +12,7 @@
   - 格式：`{"version":1,"hooks":{"preToolUse":[{"command":"...","matcher":"Shell|Delete","timeout":20,"failClosed":false}]}}`；事件项是**扁平对象**
   - 生产接线由 `scripts/riskguard-wiring-check.ps1 -Fix` 维护：共享引擎复制到 `~/.cursor/hooks/dangerous-commands.ps1`，适配器 `cursor-riskguard-adapter.ps1` 负责把引擎判定翻译成 Cursor 的 `{"permission":"deny"}` 协议（`matcher: "Shell|Delete"`）
 - 实测 payload：
-  - Shell（Cursor 3.29.9 / cursor-agent 2026.11.05-86047df）：
+  - Shell（payload 形状在 cursor-agent 2026.11.05 与 2026.11.19 两个构建上一致；当前版本以 `compatibility.json` 的 `cursor` 条为准）：
     `{"tool_name":"Shell","tool_input":{"command":"echo hi","cwd":"","timeout":30000},"cwd":"","workspace_roots":["C:\\..."],"hook_event_name":"preToolUse"}`
     —— `cwd` 是**空字符串**而非缺失；适配器取第一个非空字符串，回退到 `workspace_roots[0]`
   - Delete（2026-11-11 探针）：

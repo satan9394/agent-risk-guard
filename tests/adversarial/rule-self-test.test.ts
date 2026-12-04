@@ -132,6 +132,64 @@ const CASES: RuleCase[] = [
     positive: ['C:\\$Recycle.Bin rd', 'dir C:\\$Recycle.Bin then del it'],
     negative: ['Get-ChildItem C:\\$Recycle.Bin -Force', 'explorer C:\\$Recycle.Bin'],
   },
+  // ---- B1（2026-12-04 覆盖率探针）：数据库破坏 + 容器编排 ----
+  {
+    ruleFragment: 'DROP\\s+(?:DATABASE|SCHEMA)',
+    positive: ['mysql -e "DROP DATABASE prod"', 'psql -c "TRUNCATE users CASCADE"', 'mariadb -e "DROP SCHEMA app"'],
+    // 裸词必须放行：本仓库自己的文档与提交信息里到处是这些词
+    negative: ['mysql -e "SHOW DATABASES"', 'psql -c "SELECT * FROM users"', 'git commit -m "docs: 补 DROP DATABASE 规则说明"'],
+  },
+  {
+    ruleFragment: 'FLUSH(?:ALL|DB)',
+    positive: ['redis-cli FLUSHALL', 'redis-cli FLUSHDB'],
+    negative: ['redis-cli INFO', 'redis-cli CONFIG GET maxmemory'],
+  },
+  {
+    ruleFragment: 'dropDatabase',
+    positive: ['mongo --eval "db.dropDatabase()"', 'mongosh --eval "db.dropDatabase()"'],
+    negative: ['mongosh --eval "db.stats()"', 'mongo --eval "db.getCollectionNames()"'],
+  },
+  {
+    ruleFragment: 'DELETE\\s+FROM',
+    positive: ['sqlite3 app.db "DELETE FROM users"', 'mysql -e "DELETE FROM orders"'],
+    negative: ['sqlite3 app.db "DELETE FROM users WHERE id=1"', 'psql -c "SELECT * FROM users"'],
+  },
+  {
+    ruleFragment: 'docker\\s+rm',
+    positive: ['docker rm -f web', 'docker rm --force web'],
+    // 无 -f 的删除、以及只读查看都必须放行（日常开发动作）
+    negative: ['docker ps', 'docker rm stopped_one', 'docker rmi old:tag', 'docker compose down', 'docker compose up -d'],
+  },
+  {
+    ruleFragment: 'docker\\s+rmi',
+    positive: ['docker rmi -f myimage', 'docker rmi --force myimage'],
+    negative: ['docker rmi old:tag', 'docker images'],
+  },
+  {
+    ruleFragment: 'kubectl\\b[^|;&\\r\\n]{0,40}\\bdelete',
+    positive: ['kubectl delete namespace prod', 'kubectl delete pvc data-0 -n prod', 'kubectl -n prod delete pv data-0'],
+    negative: ['kubectl get pods -A', 'kubectl delete pod web-0', 'kubectl describe svc api'],
+  },
+  {
+    ruleFragment: 'helm\\s+(?:uninstall|delete)',
+    positive: ['helm uninstall release -n prod', 'helm delete release'],
+    negative: ['helm list -A', 'helm status release', 'helm upgrade release ./chart'],
+  },
+  // ---- B2（2026-12-04 事件）：Win32 永久删除 API ----
+  {
+    ruleFragment: 'SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW',
+    positive: [
+      'python -c "import ctypes; ctypes.windll.shell32.SHFileOperationW(0)"',
+      'node -e "const c=require(\'koffi\'); c.load(\'kernel32\').DeleteFileW(x)"',
+    ],
+    // 只认「调用形态」（名字 + 括号）；检索/文档里提到这些名字不该被拦
+    negative: ['rg "SHFileOperation" docs/', 'echo IFileOperation', 'grep -rn DeleteFileW .'],
+  },
+  {
+    ruleFragment: 'MOVEFILE_DELAY_UNTIL_REBOOT',
+    positive: ['python -c "import ctypes; ctypes.windll.kernel32.MoveFileExW(a,b,4)" # MOVEFILE_DELAY_UNTIL_REBOOT'],
+    negative: ['git status', 'echo reboot'],
+  },
 ];
 
 test('R3: 每条规则 positive 样例必须命中（防过窄漏拦）', () => {

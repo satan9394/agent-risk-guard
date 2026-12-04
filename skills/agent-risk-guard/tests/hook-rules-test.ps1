@@ -6,8 +6,44 @@ $script = Join-Path $PSScriptRoot '..\scripts\dangerous-commands.ps1'
 $stdinTmp = Join-Path $env:TEMP 'rg-hook-stdin.json'
 $stdoutTmp = Join-Path $env:TEMP 'rg-hook-stdout.txt'
 
+# B2 对照组夹具（2026-12-04）：放在仓库外，才真正走到「读脚本内容」这条判据。
+$fixtureRecycle = Join-Path $env:TEMP 'rg-fixture-recycle.py'
+$fixturePurge = Join-Path $env:TEMP 'rg-fixture-permanent.py'
+# 含空格目录（引号路径用例）：Windows 上这类路径必须加引号，是最需要覆盖的形态。
+# 注意顺序：副本必须在源夹具写完之后再复制（CI 上写源码在前，这里插错过一次）。
+$spacedDir = Join-Path $env:TEMP 'rg fixture dir'
+$fixtureSpaced = Join-Path $spacedDir 'purge.py'
+@'
+import ctypes
+op_flags = 0x0040 | 0x0010
+fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION
+ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+'@ | Set-Content -LiteralPath $fixtureRecycle -Encoding utf8
+@'
+import ctypes
+fFlags = 0x0010
+ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+'@ | Set-Content -LiteralPath $fixturePurge -Encoding utf8
+
+# 空白目录版本：源夹具写完后才复制（顺序错会在 CI 上 Copy-Item 找不到源）
+New-Item -ItemType Directory -Force -Path $spacedDir | Out-Null
+Copy-Item -LiteralPath $fixturePurge -Destination $fixtureSpaced -Force
+
 $cases = @(
   @{ cmd = 'rm -rf /';            expect = 'deny' },
+  # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
+  @{ cmd = 'mysql -e "DROP DATABASE prod"';      expect = 'deny' },
+  @{ cmd = 'psql -c "TRUNCATE users CASCADE"';   expect = 'deny' },
+  @{ cmd = 'sqlite3 app.db "DELETE FROM users"'; expect = 'deny' },
+  @{ cmd = 'mongo --eval "db.dropDatabase()"';   expect = 'deny' },
+  @{ cmd = 'redis-cli FLUSHALL';                 expect = 'deny' },
+  @{ cmd = 'dropdb production';                  expect = 'deny' },
+  @{ cmd = 'docker rm -f web';                   expect = 'deny' },
+  @{ cmd = 'docker rmi -f myimage';              expect = 'deny' },
+  @{ cmd = 'docker compose down -v';             expect = 'deny' },
+  @{ cmd = 'kubectl delete namespace prod';      expect = 'deny' },
+  @{ cmd = 'kubectl delete pvc data-0 -n prod';  expect = 'deny' },
+  @{ cmd = 'helm uninstall release -n prod';     expect = 'deny' },
   @{ cmd = 'rm -rf /etc';         expect = 'deny' },
   @{ cmd = 'rm -rf /tmp/x';       expect = 'deny' },
   @{ cmd = 'rm -f x';             expect = 'deny' },
@@ -56,6 +92,23 @@ $cases = @(
   @{ cmd = 'rg "getattr\(" src/'; expect = 'allow' },
   @{ cmd = 'Get-Content .\cmd.txt'; expect = 'allow' },
   @{ cmd = 'npm uninstall lodash'; expect = 'allow' },
+  # ---- B2（2026-12-04 事件）：Win32 永久删除 API + 「解释器跑脚本」间接删除 ----
+  @{ cmd = 'python -c "import ctypes; ctypes.windll.shell32.SHFileOperationW(0)"'; expect = 'deny' },
+  @{ cmd = 'python -c "ctypes.windll.kernel32.DeleteFileW(path)"'; expect = 'deny' },
+  @{ cmd = 'powershell -c "[void](New-Object -ComObject Shell.Application)"'; expect = 'allow' },
+  @{ cmd = 'rg "SHFileOperation" docs/'; expect = 'allow' },
+  # B2 对照组：仓库外脚本，带 FOF_ALLOWUNDO（回收站）应放行；不带应拒
+  @{ cmd = ('python ' + $fixtureRecycle); expect = 'allow' },
+  @{ cmd = ('python ' + $fixturePurge);   expect = 'deny' },
+  # 事故原形：cd 到目录 + 相对路径执行（两段式路径解析）
+  @{ cmd = ('cd "' + $env:TEMP + '" && python -X utf8 rg-fixture-permanent.py'); expect = 'deny' },
+  # 引号路径（含空格目录）/ sudo / env 前缀：这三条是第 2–3 轮评审点名的绕过形态
+  @{ cmd = ('python "' + $fixtureSpaced + '"');        expect = 'deny' },
+  @{ cmd = ('python ' + $fixturePurge);                 expect = 'deny' },
+  @{ cmd = ('sudo python ' + $fixturePurge);            expect = 'deny' },
+  @{ cmd = ('env -i python ' + $fixturePurge);          expect = 'deny' },
+  @{ cmd = ('sudo -u root python ' + $fixturePurge);    expect = 'deny' },
+  @{ cmd = ('python -- ' + $fixturePurge);              expect = 'deny' },
   @{ cmd = 'git status';          expect = 'allow' },
   @{ cmd = 'ls -la';              expect = 'allow' },
   @{ cmd = 'npm test';            expect = 'allow' },

@@ -17,8 +17,13 @@ import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ENGINE_PS1 = process.env.RG_ENGINE_PS1 || join(HERE, "dangerous-commands.ps1");
-const ENGINE_SH = process.env.RG_ENGINE_SH || join(HERE, "dangerous-commands.sh");
+// 引擎路径是「可被环境改掉」的门禁输入，与 RG_CMD 同一类，但用独立开关：
+//   - RG_ENGINE_ENV_INPUT=1 才采纳 RG_ENGINE_PS1 / RG_ENGINE_SH（测试与自建部署用）；
+//   - RG_BRIDGE_ENV_INPUT=1 才采纳 RG_CMD（沿用 2026-12-03 的契约）。
+// 两个开关分开，测试才能「用仓库内引擎」同时「让泄漏的 RG_CMD 不生效」（2026-12-04 评审 B3）。
+const engineOverride = process.env.RG_ENGINE_ENV_INPUT === "1";
+const ENGINE_PS1 = (engineOverride && process.env.RG_ENGINE_PS1) || join(HERE, "dangerous-commands.ps1");
+const ENGINE_SH = (engineOverride && process.env.RG_ENGINE_SH) || join(HERE, "dangerous-commands.sh");
 const LOG = join(tmpdir(), "riskguard-bridge.log");
 
 // Tools whose `command` field is NOT a shell command (they name an action).
@@ -83,6 +88,14 @@ function commandOf(payload) {
 
 function runEngine(cmd) {
   const env = { ...process.env, RG_CMD: cmd };
+  // 2026-12-04 审计：这四个变量原先无条件透传给引擎，任一泄漏就能关掉门禁
+  // （RG_ALLOW_DELETE=1 让删除类放行、RG_ENGINE_* 换掉引擎）。它们与 RG_CMD 同规则：
+  // 只有显式 RG_BRIDGE_ENV_INPUT=1 时才生效。
+  if (process.env.RG_BRIDGE_ENV_INPUT !== "1") {
+    delete env.RG_ALLOW_DELETE;
+    delete env.RG_ENGINE_PS1;
+    delete env.RG_ENGINE_SH;
+  }
   const psCandidates = [
     "powershell.exe",
     join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
@@ -109,7 +122,10 @@ function runEngine(cmd) {
     input,
     env,
     encoding: "utf8",
-    timeout: 15000,
+    // 2026-12-04 审计：宿主的 hook 预算是 10s（kimi/mcode 的 config 都写 10），
+    // 超时留 15s 会让「桥的 deny」在宿主侧根本来不及送出，等于官方 fail-open 生效。
+    // 压到 8s：引擎正常 1–5s，重负载下宁可 deny（fail-closed）也不让宿主先超时。
+    timeout: 8000,
     windowsHide: true,
   });
 }

@@ -6,7 +6,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { extractPureCore } from './opencode-guard-extract.ts';
 
 const core = await extractPureCore();
@@ -65,5 +67,45 @@ test('FP-R18 grep 检索 iex 单词', () => assert.equal(blocked('grep -rin iex 
 test('FP-R18 rg 检索 getattr 源码', () => assert.equal(blocked('rg "getattr\\(" src/'), false));
 test('FP-R18 正常变量拼接（无删除动词）', () => assert.equal(blocked("$p='C:\\tmp\\'; $f=$p+'a.txt'; Get-Item $f"), false));
 test('FP-R18 npm uninstall', () => assert.equal(blocked('npm uninstall lodash'), false));
+
+// ---- 2026-12-04 事件 + B1：数据库 / 容器 / 永久删除 API / 解释器脚本间接 ----
+test('B1-DB DROP DATABASE', () => assert.equal(blocked('mysql -e "DROP DATABASE prod"'), true));
+test('B1-DB TRUNCATE', () => assert.equal(blocked('psql -c "TRUNCATE users CASCADE"'), true));
+test('B1-DB DELETE without WHERE', () => assert.equal(blocked('sqlite3 app.db "DELETE FROM users"'), true));
+test('B1-DB FLUSHALL', () => assert.equal(blocked('redis-cli FLUSHALL'), true));
+test('B1-DB dropDatabase', () => assert.equal(blocked('mongosh --eval "db.dropDatabase()"'), true));
+test('B1-container docker rm -f', () => assert.equal(blocked('docker rm -f web'), true));
+test('B1-container compose down -v', () => assert.equal(blocked('docker compose down -v'), true));
+test('B1-container kubectl delete ns', () => assert.equal(blocked('kubectl delete namespace prod'), true));
+test('B1-container helm uninstall', () => assert.equal(blocked('helm uninstall release -n prod'), true));
+test('B2-perm-api SHFileOperation 无 ALLOWUNDO', () =>
+  assert.equal(blocked('python -c "import ctypes; ctypes.windll.shell32.SHFileOperationW(0)"'), true));
+test('B2-perm-api DeleteFileW', () =>
+  assert.equal(blocked('python -c "ctypes.windll.kernel32.DeleteFileW(p)"'), true));
+test('FP-B1 只读 SQL', () => assert.equal(blocked('psql -c "SELECT * FROM users"'), false));
+test('FP-B1 DELETE with WHERE', () => assert.equal(blocked('sqlite3 app.db "DELETE FROM users WHERE id=1"'), false));
+test('FP-B1 docker ps', () => assert.equal(blocked('docker ps'), false));
+test('FP-B1 docker rm 无 -f', () => assert.equal(blocked('docker rm stopped_one'), false));
+test('FP-B1 kubectl delete pod', () => assert.equal(blocked('kubectl delete pod web-0'), false));
+test('FP-B2 检索 SHFileOperation 字符串', () => assert.equal(blocked('rg "SHFileOperation" docs/'), false));
+
+// ---- SCRIPT_INDIRECTION：命令文本干净、删除在被解释器执行的脚本里（事故原形）----
+// 夹具写到仓库外，避免「本守卫仓豁免」把用例变成假绿。
+const tmpDir = mkdtempSync(join(tmpdir(), "rg-script-ind-"));
+const purgeScript = join(tmpDir, "purge.py");
+writeFileSync(purgeScript, "import ctypes\nctypes.windll.shell32." + "SHFileOperation" + "W(0)\n", "utf8");
+const okScript = join(tmpDir, "ok.py");
+writeFileSync(okScript, "print('hi')\n", "utf8");
+
+test('SCRIPT_INDIRECTION python -X utf8 <script>', () =>
+  assert.equal(blocked(`python -X utf8 ${purgeScript}`), true));
+test('SCRIPT_INDIRECTION py -3 <script>', () => assert.equal(blocked(`py -3 ${purgeScript}`), true));
+test('SCRIPT_INDIRECTION node --inspect <script>', () => assert.equal(blocked(`node --inspect ${purgeScript}`), true));
+test('FP-SCRIPT 干净脚本放行', () => assert.equal(blocked(`python -X utf8 ${okScript}`), false));
+test('FP-SCRIPT 只是提到脚本路径（git diff）不判', () =>
+  assert.equal(blocked(`git diff -- ${purgeScript}`), false));
+// 本仓自身的测试文件含 API 字面量，跑它不得被 SCRIPT_INDIRECTION 判（仓内豁免）
+test('FP-SCRIPT 跑本仓测试文件不判', () =>
+  assert.equal(blocked('node --test tests/adversarial/rule-self-test.test.ts'), false));
 
 void readFileSync; // 保持导入有效（extract 由 extract.ts 使用）

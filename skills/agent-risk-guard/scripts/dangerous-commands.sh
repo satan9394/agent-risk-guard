@@ -736,5 +736,55 @@ if printf '%s' "$cmd" | grep -qiE '\$recycle\.bin' && \
     deny_command "Direct deletion of the recycle-bin store is irreversible."
 fi
 
+# 21) B1（2026-12-04 覆盖率探针）：数据库破坏 + 容器编排破坏性操作。
+#     与 ps1 段 38 / core defaultDenyRules() B1 段 / DSH patch B1 段同源；判据是「客户端在命令位 + 破坏动词」合取。
+#     POSIX ERE 限制：无 lookahead/惰性，负向判据用「两段式」（命中主体且不命中豁免词）。
+if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}(mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)[^;&|]*(DROP[[:space:]]+(DATABASE|SCHEMA)|TRUNCATE)"; then
+    deny_command "Database destructive statement (DROP DATABASE/SCHEMA, TRUNCATE) blocked."
+fi
+if printf '%s' "$cmd" | grep -qiE 'redis-cli[^;&|]*(FLUSHALL|FLUSHDB)'; then
+    deny_command "redis FLUSHALL/FLUSHDB wipes data."
+fi
+if printf '%s' "$cmd" | grep -qiE '(mongo|mongosh)[^;&|]*dropDatabase[[:space:]]*\('; then
+    deny_command "MongoDB dropDatabase() drops the database."
+fi
+# 无 WHERE 的 DELETE FROM（两段式；已知局限：同一条命令另有带 WHERE 的 DELETE 时放过）
+if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}(mysql|mariadb|psql|sqlite3)[^;&|]*DELETE[[:space:]]+FROM" && \
+   ! printf '%s' "$cmd" | grep -qiE 'DELETE[[:space:]]+FROM[^;&|]*WHERE'; then
+    deny_command "DELETE FROM without WHERE empties the table."
+fi
+if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}dropdb[[:space:]]+[^-[:space:]]"; then
+    deny_command "dropdb drops a database."
+fi
+# 容器：只打破坏性子命令；`docker rm <stopped>`、`compose down`、`kubectl delete pod` 放行
+if printf '%s' "$cmd" | grep -qiE 'docker[[:space:]]+rm[[:space:]][^;&|]*(-f|--force)([[:space:]]|$)'; then
+    deny_command "docker rm -f force-removes a container."
+fi
+if printf '%s' "$cmd" | grep -qiE 'docker[[:space:]]+rmi[[:space:]][^;&|]*(-f|--force)([[:space:]]|$)'; then
+    deny_command "docker rmi -f force-removes an image."
+fi
+if printf '%s' "$cmd" | grep -qiE 'docker[[:space:]]+compose[[:space:]]+down[^;&|]*(-v|--volumes)([[:space:]]|$)'; then
+    deny_command "docker compose down -v removes data volumes."
+fi
+if printf '%s' "$cmd" | grep -qiE 'kubectl([^;&|]*[[:space:]])?delete[[:space:]]+([^;&|]*[[:space:]])?(namespace|namespaces|ns|pvc|pv|persistentvolume|persistentvolumeclaim)([[:space:]]|$)'; then
+    deny_command "kubectl delete namespace/pvc is destructive."
+fi
+if printf '%s' "$cmd" | grep -qiE 'helm[[:space:]]+(uninstall|delete)([[:space:]]|$)'; then
+    deny_command "helm uninstall removes a release."
+fi
+
+# 22) B2（2026-12-04 事件复现）：不可逆删除 API + 「解释器跑脚本」间接删除。
+#     事件：python purge-recycle-selected.py 直接调 SHFileOperationW（不带 FOF_ALLOWUNDO）清空回收站，
+#     命令字符串里没有删除动词 ⇒ 旧判据全放行。判据：命令行或「被解释器执行的文件」出现不可逆删除 API 即拒；
+#     SHFileOperation 只有 fFlags 赋值里含 FOF_ALLOWUNDO 才当回收站删除放行。
+if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT'; then
+    deny_command "Direct permanent-deletion API (SHFileOperation without ALLOWUNDO / IFileOperation / DeleteFileW) blocked."
+fi
+
+# 说明：sh 侧**不**做「读被解释器执行的脚本内容」这一层（2026-12-04 决定）：
+#   路径形态（引号 / 反斜杠 / WSL 映射）实测不稳，且没有语料能钉住，宁可不装半成品。
+#   Windows 上所有已接线 Agent 走 ps1 引擎，那一层完整且有用例；WSL/Git Bash 侧只判 inline API。
+#   缺口登记在 docs/TODO.md。
+
 # ===== 未匹配 — 放行 =====
 exit 0

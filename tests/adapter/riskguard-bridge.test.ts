@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { chmodSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -21,7 +23,8 @@ const engineSh = join(root, "skills", "agent-risk-guard", "scripts", "dangerous-
 function run(payload: unknown, extraEnv: Record<string, string> = {}) {
   return spawnSync(process.execPath, [bridge], {
     input: typeof payload === "string" ? payload : JSON.stringify(payload),
-    env: { ...process.env, RG_ENGINE_PS1: enginePs1, RG_ENGINE_SH: engineSh, ...extraEnv },
+    // 用仓库内引擎需要显式开关（2026-12-04：引擎路径不再无条件被环境改写）；RG_CMD 的开关是另一个。
+    env: { ...process.env, RG_ENGINE_ENV_INPUT: "1", RG_ENGINE_PS1: enginePs1, RG_ENGINE_SH: engineSh, ...extraEnv },
     encoding: "utf8",
     timeout: 30000,
     windowsHide: true,
@@ -105,6 +108,23 @@ test("bridge treats an unknown tool that carries a command as an executor", () =
 test("bridge reads command_line as well as command", () => {
   const r = run({ tool_name: "Bash", tool_input: { command_line: "git reset --hard HEAD" } });
   assert.equal(r.status, 2, `stderr=${r.stderr}`);
+});
+
+test("bridge ignores RG_ENGINE_PS1 unless RG_ENGINE_ENV_INPUT=1", () => {
+  // 引擎路径按平台选：Windows 用 RG_ENGINE_PS1 + .ps1，POSIX 用 RG_ENGINE_SH + 可执行 sh 桩
+  // （否则在 ubuntu CI 上桩根本不生效，测试会假失败）。
+  const win = process.platform === "win32";
+  const stub = join(tmpdir(), `rg-stub-engine-${process.pid}${win ? ".ps1" : ".sh"}`);
+  // POSIX 桩必须先读完 stdin 再退出，否则父进程写 payload 会撞 EPIPE（ubuntu CI 实测）。
+  writeFileSync(stub, win ? "exit 0\n" : "#!/bin/sh\ncat >/dev/null\nexit 0\n", "utf8");
+  if (!win) chmodSync(stub, 0o755);
+  const engineVar = win ? { RG_ENGINE_PS1: stub } : { RG_ENGINE_SH: stub };
+  // 不设开关：桩必须被忽略，危险命令照常 deny
+  const leaked = run({ tool_name: "Bash", tool_input: { command: "git reset --hard HEAD" } }, { ...engineVar, RG_ENGINE_ENV_INPUT: "" });
+  assert.equal(leaked.status, 2, `stub engine must not decide without the switch; stderr=${leaked.stderr}`);
+  // 设开关：桩生效（exit 0 = allow），证明开关确实管用
+  const optedIn = run({ tool_name: "Bash", tool_input: { command: "git reset --hard HEAD" } }, { ...engineVar, RG_ENGINE_ENV_INPUT: "1" });
+  assert.equal(optedIn.status, 0, `switch must hand the engine path over; stderr=${optedIn.stderr}`);
 });
 
 test("bridge ignores RG_CMD unless RG_BRIDGE_ENV_INPUT=1", () => {

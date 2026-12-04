@@ -767,6 +767,105 @@ foreach ($rgM in [regex]::Matches($cmd, '\$([A-Za-z_]\w*)\s*=\s*[\u0027\u0022]([
     }
 }
 
+# 38) B1（2026-12-04 覆盖率探针）：数据库破坏 + 容器编排破坏性操作。
+#     与 core defaultDenyRules() B1 段 / sh 段 20 / DSH patch B1 段同源。
+#     判据是「客户端在命令位 + 破坏动词」合取：裸词会误伤本仓库自己的文档与提交信息
+#     （`git commit -m "补 DROP DATABASE 规则"`）。文案避开「永久删除」四字 —— 那四个字会命中
+#     RG_ALLOW_DELETE=1 的豁免判据（WorkBuddy 端删除委派），本族不是删除委派语义。
+if ($cmd -match ($CMD_PRE + '(?:mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)\b[^|;&\r\n]{0,200}?\b(?:DROP\s+(?:DATABASE|SCHEMA)|TRUNCATE)\b')) {
+    Deny-Command '数据库结构破坏（DROP DATABASE/SCHEMA、TRUNCATE），库表数据不可恢复'
+}
+if ($cmd -match '(?i)\bredis-cli\b[^|;&\r\n]{0,120}\bFLUSH(?:ALL|DB)\b') {
+    Deny-Command 'redis FLUSHALL/FLUSHDB 清空数据'
+}
+if ($cmd -match '(?i)\b(?:mongo|mongosh)\b[^|;&\r\n]{0,200}\bdropDatabase\s*\(') {
+    Deny-Command 'MongoDB dropDatabase() 删除整库'
+}
+# 无 WHERE 的 DELETE FROM = 整表清空。已知局限：同一条命令里另有带 WHERE 的 DELETE 时会被放过
+# （NXOR 无法在单条正则里表达且不引入回溯风险），语料里钉住主形态。
+if ($cmd -match ($CMD_PRE + '(?:mysql|mariadb|psql|sqlite3)\b[^|;&\r\n]{0,200}?\bDELETE\s+FROM\b') -and
+    -not ($cmd -match '(?i)\bDELETE\s+FROM\b[^|;&\r\n]{0,200}\bWHERE\b')) {
+    Deny-Command '无 WHERE 条件的 DELETE FROM（整表清空）'
+}
+if ($cmd -match ($CMD_PRE + 'dropdb\s+[^\s-]')) {
+    Deny-Command 'dropdb 直接删库'
+}
+# 容器：只打破坏性子命令。`docker rm <stopped>`（无 -f）、`docker compose down`（无 -v）、
+# `kubectl delete pod`（可重建）都放行 —— 这些是日常开发动作，误伤反例在语料里。
+if ($cmd -match '(?i)\bdocker\s+rm\s+[^|;&\r\n]{0,40}(?:-f\b|--force\b)') {
+    Deny-Command 'docker rm -f 强行删除容器（含运行中容器与匿名卷）'
+}
+if ($cmd -match '(?i)\bdocker\s+rmi\s+[^|;&\r\n]{0,40}(?:-f\b|--force\b)') {
+    Deny-Command 'docker rmi -f 强行删除镜像'
+}
+if ($cmd -match '(?i)\bdocker\s+compose\s+down\b[^|;&\r\n]*\s(?:-v\b|--volumes\b)') {
+    Deny-Command 'docker compose down -v 会连带删除数据卷'
+}
+if ($cmd -match '(?i)\bkubectl\b[^|;&\r\n]{0,40}\bdelete\s+(?:[^|;&\r\n]{0,60}\s)?(?:namespace|namespaces|ns|persistentvolume|persistentvolumeclaim|pvc|pv)\b') {
+    Deny-Command 'kubectl 删除命名空间/持久卷（连带其下所有资源与数据）'
+}
+if ($cmd -match '(?i)\bhelm\s+(?:uninstall|delete)\b') {
+    Deny-Command 'helm uninstall 卸载发布（连带其创建的资源）'
+}
+
+# 39) B2（2026-12-04 事件复现）：永久删除 API + 「解释器跑脚本」间接删除。
+#     事件：某会话用 python purge-recycle-selected.py 直接调 SHFileOperationW（不带 FOF_ALLOWUNDO）
+#     清空回收站 34 条，命令字符串里没有任何删除动词/API ⇒ 旧判据全放行。
+#     判据三条：① 命令行里出现永久删除 API 就拒；② 被解释器执行的文件里出现同样 API 就拒；
+#     ③ SHFileOperation 必须是「带 ALLOWUNDO 的回收站删除」才放行（即 fFlags 赋值里含 FOF_ALLOWUNDO）。
+#     误伤防线：safe-bulk-delete.py 那种「fFlags = FOF_ALLOWUNDO | …」的回收站删除不拦。
+if ($cmd -match '(?i)\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\s*\(|\bMOVEFILE_DELAY_UNTIL_REBOOT\b') {
+    Deny-Command '直接调用 Win32 不可逆删除 API（SHFileOperation 未带 ALLOWUNDO / IFileOperation / DeleteFileW / RemoveDirectoryW）；这类调用不过回收站，不能交给删除委派'
+}
+# 只有「被解释器执行」的脚本才读内容 —— 命令里出现的其它路径（`git diff x.ps1`、`git add y.ts`）不读，
+# 否则「引擎文件自己含 API 字面量」会让 diff/add/测试这类正常命令自锁（2026-12-04 评审 B2）。
+# 包装词前缀：`sudo`/`env` 等可带自己的选项与赋值（`env -i`、`sudo -u root`、`LC_ALL=C`）。
+# 两处量词都**有界**——早前一版用 `(?:...)*` 套 `(?:...)*`，CodeQL 判 `&env -- -- --...` 会指数回溯（ReDoS）。
+$rgInterp = '(?i)(?:^|[;&|]\s*)(?:(?:sudo|doas|env|time|nohup|command)(?:\s+\S+){0,2}\s+){0,2}(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"'';&|<>]+)?\s+)*(?:-{1,2}\s+)*'
+$rgExt = '\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'
+$rgScripts = [regex]::Matches($cmd, ($rgInterp + '(?:"([^"]+' + $rgExt + ')"|''([^'']+' + $rgExt + ')'']|([^\s"'';&|<>]+' + $rgExt + '))'))
+# 只豁免本守卫仓自身：引擎/规则/测试文件里本来就写着 API 与 rm -rf 字面量，扫它只会自锁；
+# 其它任何路径（包括别的 git 仓）照常扫描。不做 git 调用 —— 每个 hook 都要付 50–100ms。
+# 相对路径要按「命令里的 cd 目录 → 进程 cwd」依次尝试；WSL 风格 /e/... 先转成 E:\...
+$rgCdDirs = @()
+foreach ($rgCd in [regex]::Matches($cmd, '(?i)(?:^|&&|;|\|)\s*cd\s+("[^"]+"|''[^'']+''|\S+)')) {
+    $rgD = $rgCd.Groups[1].Value.Trim('"', "'")
+    if ($rgD -match '^/([a-z])/(.*)$') { $rgD = ([string]$matches[1]).ToUpper() + ':\' + ($matches[2] -replace '/', '\') }
+    $rgCdDirs += $rgD
+}
+foreach ($rgS in $rgScripts) {
+    # 三个捕获组：双引号 / 单引号 / 裸路径（引号内允许空格目录）
+    $rgRaw = @($rgS.Groups[1].Value, $rgS.Groups[2].Value, $rgS.Groups[3].Value) | Where-Object { $_ } | Select-Object -First 1
+    if (-not $rgRaw) { continue }
+    $rgCands = @()
+    if ($rgRaw -match '^/([a-z])/(.*)$') { $rgCands += ([string]$matches[1]).ToUpper() + ':\' + ($matches[2] -replace '/', '\') }
+    if ($rgRaw -match '^[A-Za-z]:[\\/]') { $rgCands += $rgRaw }
+    else {
+        $rgCands += $rgRaw
+        foreach ($rgD in $rgCdDirs) { $rgCands += (Join-Path $rgD $rgRaw) }
+    }
+    $rgPath = $null
+    foreach ($rgC in $rgCands) { if (Test-Path -LiteralPath $rgC -PathType Leaf) { $rgPath = (Resolve-Path -LiteralPath $rgC).Path; break } }
+    if (-not $rgPath) { continue }
+    try { $rgText = Get-Content -LiteralPath $rgPath -Raw -ErrorAction Stop } catch { continue }
+    if ($null -eq $rgText) { continue }
+    if ($rgText.Length -gt 524288) { $rgText = $rgText.Substring(0, 524288) }
+    # 只豁免本守卫仓自身（见上方说明）；其余路径（含别的 git 仓）照常读内容判定。
+    $rgInRepo = ($rgPath -match '(?i)[\\/]agent-risk-guard[\\/]')
+    if ($rgInRepo) { continue }
+    if ($rgText -match '(?i)\b(?:IFileOperation|DeleteFileW|RemoveDirectoryW)\b|MOVEFILE_DELAY_UNTIL_REBOOT') {
+        Deny-Command "被执行的脚本 $rgPath 里调用了不可逆删除 API，按 fail-closed 拒绝"
+    }
+    if (($rgText -match '(?i)SHFileOperationW?\s*\(') -and -not ($rgText -match '(?i)fFlags\s*=[^\r\n]*FOF_ALLOWUNDO')) {
+        Deny-Command "被执行的脚本 $rgPath 调用 SHFileOperation 但未启用 FOF_ALLOWUNDO（即不进回收站），按 fail-closed 拒绝"
+    }
+    # 同一类「脚本内删除」的其它拼法：shutil.rmtree / os.remove / fs.rmSync / Remove-Item -Recurse / rm -rf
+    # （2026-12-04 审计：只认 Win32 API 时，换了拼法的等价脚本仍然全放行）
+    if ($rgText -match '(?i)(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\()|remove-item[^|;&]*-(recurse|force)|rm\s+-[a-z]*[rf])') {
+        Deny-Command "被执行的脚本 $rgPath 里含有不走回收站的删除调用，按 fail-closed 拒绝"
+    }
+}
+
 # ===== 未匹配 — 放行 =====
 # G3-FIX5/B：日志读**原文** $cmdOrig（归一前的检测文本会让日志与用户输入不一致）。
 Write-HookLog 'allow' $cmdOrig
