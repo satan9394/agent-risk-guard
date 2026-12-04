@@ -51,6 +51,9 @@ wtest("Shell without command is denied", () => {
 wtest("Shell safe command is allowed", () => {
   const r = run(shell("git status --short"));
   assert.equal(r.denied, false, `safe command must allow; got ${r.out}`);
+  // 2026-12-04：放行必须**显式**给 permission=allow —— 只有这样 failClosed 才能打开
+  // （空输出在 failClosed:true 下会被当成钩子失败而拦截）。
+  assert.match(r.out, /"permission"\s*:\s*"allow"/, `allow must be explicit; got ${r.out}`);
 });
 
 wtest("Shell dangerous command is denied", () => {

@@ -70,6 +70,9 @@ if ([string]::IsNullOrWhiteSpace($cmd)) {
     if ($tool -match '^(?i)(shell|bash|powershell|pwsh|cmd|exec|terminal|command|sh|zsh)$') {
         Deny 'shell call has no command (fail-closed)'
     }
+    # 非执行器工具（Read/Grep/Write…）不在本适配器的判定范围内 → 显式放行，
+    # 这样 failClosed 打开后也不会因为「没输出」被当成失败。
+    @{ permission = 'allow' } | ConvertTo-Json -Compress
     exit 0
 }
 
@@ -106,6 +109,8 @@ $reason = 'blocked by RiskGuard'
 if ([string]::IsNullOrWhiteSpace([string]($engineOut | Out-String))) {
     if ($engineExit -ne 0) { Deny "rules engine exited $engineExit with no decision (fail-closed)" }
     Write-GateLog 'allow' $cmd
+    # 引擎以「空输出」表示放行；Cursor 需要显式 allow（否则只能靠 failClosed:false 兜着）
+    @{ permission = 'allow' } | ConvertTo-Json -Compress
     exit 0
 }
 try {
@@ -122,4 +127,9 @@ try {
 
 if ($decision -eq 'deny') { Deny $reason }
 Write-GateLog 'allow' $cmd
+# 2026-12-04：显式返回 allow。Cursor 的 preToolUse 输出 schema 是
+# `{"permission":"allow"|"deny", user_message?, agent_message?}`，而**空输出**只有靠
+# `failClosed:false` 才不拦 —— 那正好是崩溃/超时 fail-open 的来源。
+# 显式 allow 之后可以把 failClosed 置 true：崩溃/超时/非法输出一律拦，正常命令照常放行。
+@{ permission = 'allow' } | ConvertTo-Json -Compress
 exit 0

@@ -19,7 +19,12 @@
     `{"tool_name":"Delete","tool_input":{"file_path":"E:\\...\\tracked.txt"},"hook_event_name":"preToolUse",...}`
 - 阻断输出：stdout `{"permission":"deny","agent_message":"..."}` + exit 0；`--force`（Run Everything）与 `approvalMode: unrestricted` 下依然拦得住（2026-11-11 实测）
 - `beforeShellExecution` 只作用于**审批层**：`--force` 下它的 deny 会被绕过；不要拿它当硬闸门
-- `failClosed` 默认 `false`。**不要照抄成 `true`**：引擎放行时是空输出，`failClosed: true` 会把空输出判成失败并拦截正常命令。保持 `false` 的代价是适配器崩溃/超时 fail-open；非法 JSON 在 `preToolUse` 上由 Cursor 自身按拦截处理
+- `failClosed` 默认 `false`。**2026-12-04 起改为 `true`**：适配器现在对 allow 也输出显式的
+  `{"permission":"allow"}`（Cursor 官方 hook 文档：`preToolUse` 的输出是 `{"permission":"allow"|"deny",
+  user_message?, agent_message?}`，`ask` 被接受但不生效），所以放行不再依赖「空输出」。
+  早先写 `false` 的理由（引擎用空输出表示放行，设 true 会误拦正常命令）随显式 allow 消失；
+  现在崩溃 / 超时 / 非法输出一律**拦**。若某个 Cursor 版本不认 `permission: allow`，表现是「命令被拦」
+  而不是「悄悄放行」—— 方向安全且立刻可察觉。
 - hook 进程必须尽快退出：脚本不退出时 Cursor 等约 10 秒按超时处理；适配器只读 stdin、跑一次引擎就退出
 - Claude 兼容注意：Cursor 默认会读 `~/.claude/settings.json` 的 Claude hooks（`thirdPartyExtensibilityEnabled` 默认开），但那边 matcher 是 `Bash|PowerShell`，对不上 Cursor 的 `Shell`/`Delete` 工具名 → **不生效，不能当兜底**
 - D3 证据（2026-11-08 shell / 2026-11-11 Delete，`--force` 与 unrestricted 下都成立）：

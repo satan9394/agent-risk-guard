@@ -29,4 +29,15 @@ if (-not (Test-Path -LiteralPath $engine)) {
     exit 0
 }
 
-& $engine
+# 2026-12-04: an exception inside the engine must not fall through as an empty output
+# (empty output means ALLOW to the host). Catch it and deny explicitly, then exit 0 so the
+# host sees a decision rather than a failed hook.
+try {
+    & $engine
+} catch {
+    @{
+        hookSpecificOutput = @{ permissionDecision = 'deny'; hookEventName = 'PreToolUse' }
+        systemMessage = ('RiskGuard: rules engine threw (fail-closed): ' + $_.Exception.Message)
+    } | ConvertTo-Json -Compress
+    exit 0
+}

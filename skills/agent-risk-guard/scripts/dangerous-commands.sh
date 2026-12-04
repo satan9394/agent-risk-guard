@@ -838,44 +838,50 @@ if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|
         # 第一遍：只**生成**待查路径（含 cd 目标展开与 /mnt 映射），每行一个 —— 路径里的空格因此不会被词分割。
         # 这一段跑在子 shell 里、只输出文本，所以内部任何 grep/sed 失败都不影响主 shell（`set -e` 杀手）。
         # 绝对路径不再拼 base（早前一版把 `/tmp/x.py` 拼成 `$PWD/tmp/x.py`，于是全部 `[ -f ]` 落空 → 静默放行）。
+        # 刻意**不用 case**：macOS 自带的 bash 3.2 在 `$( … )` 里遇到 case 的 `/*)` 会把那个 `)` 当成
+        # 命令替换的结尾，于是 `;;` 落在替换外面 → `syntax error near unexpected token ';;'`（CI macos 实测）。
         _paths=$(
             set +e
-            printf '%s\n' "$_cands" | while IFS= read -r _raw; do
+            _previfs=$IFS
+            IFS='
+'
+            printf '%s\n' "$_cands" | while read -r _raw; do
+                IFS=$_previfs
                 [ -n "$_raw" ] || continue
                 _c=$(printf '%s' "$_raw" | sed -e 's/^"//' -e 's/"$//' -e "s/^${_sq}//" -e "s/${_sq}\$//" 2>/dev/null)
                 _c=$(printf '%s' "$_c" | sed -e 's|\\|/|g' 2>/dev/null)
                 [ -n "$_c" ] || continue
-                case "$_c" in
-                    /*)
-                        printf '%s\n' "$_c"
-                        printf '%s\n' "$_c" | sed -E 's#^/([a-zA-Z])/#/mnt/\1/#'
-                        ;;
-                    [A-Za-z]:/*)
-                        _d=$(printf '%s' "$_c" | cut -c1 | tr 'A-Z' 'a-z')
-                        printf '%s\n' "/mnt/$_d/${_c#??}"
-                        ;;
-                    *)
-                        # bash 3.2（macOS 自带）不允许在 case 分支里嵌 heredoc（实测语法错误），
-                        # 故这里用「IFS=换行 + for」遍历 cd 目标：一行一个，路径里的空格不会丢。
-                        _cb_all="$PWD"
-                        if [ -n "$_cds" ]; then
-                            _cb_all="$PWD
+                _lead=$(printf '%s' "$_c" | cut -c1)
+                _c2=$(printf '%s' "$_c" | cut -c2)
+                _c3=$(printf '%s' "$_c" | cut -c3)
+                if [ "$_lead" = "/" ]; then
+                    printf '%s\n' "$_c"
+                    printf '%s\n' "$_c" | sed -E 's#^/([a-zA-Z])/#/mnt/\1/#'
+                elif [ "$_c2" = ":" ] && [ "$_c3" = "/" ]; then
+                    _drv=$(printf '%s' "$_lead" | tr 'A-Z' 'a-z')
+                    printf '%s\n' "/mnt/$_drv/${_c#??}"
+                else
+                    _cb_all="$PWD"
+                    if [ -n "$_cds" ]; then
+                        _cb_all="$PWD
 $_cds"
-                        fi
-                        _oldifs=$IFS
-                        IFS='
+                    fi
+                    _loopifs=$IFS
+                    IFS='
 '
-                        for _cb in $_cb_all; do
-                            [ -n "$_cb" ] || continue
-                            _cb=$(printf '%s' "$_cb" | sed -e 's/^"//' -e 's/"$//' -e "s/^${_sq}//" -e "s/${_sq}\$//" 2>/dev/null)
-                            [ -n "$_cb" ] || continue
-                            printf '%s\n' "$_cb/$_c"
-                            printf '%s\n' "$_cb/$_c" | sed -E 's#^/([a-zA-Z])/#/mnt/\1/#'
-                        done
-                        IFS=$_oldifs
-                        ;;
-                esac
+                    for _cb in $_cb_all; do
+                        [ -n "$_cb" ] || continue
+                        _cb=$(printf '%s' "$_cb" | sed -e 's/^"//' -e 's/"$//' -e "s/^${_sq}//" -e "s/${_sq}\$//" 2>/dev/null)
+                        [ -n "$_cb" ] || continue
+                        printf '%s\n' "$_cb/$_c"
+                        printf '%s\n' "$_cb/$_c" | sed -E 's#^/([a-zA-Z])/#/mnt/\1/#'
+                    done
+                    IFS=$_loopifs
+                fi
+                IFS='
+'
             done
+            IFS=$_previfs
         )
         while IFS= read -r _f; do
             [ -n "$_f" ] || continue

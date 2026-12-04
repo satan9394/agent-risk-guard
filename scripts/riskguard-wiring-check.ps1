@@ -659,14 +659,15 @@ fs.writeFileSync(p, JSON.stringify(s, null, 2) + '\n', 'utf8');
 
 # ---- Cursor（2026-11-08 新增）----
 # 官方位置：~/.cursor/hooks.json（schema version 1）。与 Claude 不同，事件数组是**扁平项**：
-#   { "command": ..., "matcher": "Shell", "timeout": 20, "failClosed": false }
+#   { "command": ..., "matcher": "Shell|Delete", "timeout": 20, "failClosed": true }
 # 实测（Cursor 3.29.9 / cursor-agent 2026.11.05-86047df）：
 #   · preToolUse 的 tool_name 为 "Shell"，tool_input.command 是真实命令；deny 用 stdout
 #     {"permission":"deny",...} + exit 0，--force 下依然拦得住。
 #   · beforeShellExecution 只接审批层，--force 下 deny 会被绕过 → 不作为硬闸门。
-#   · failClosed 默认 false；设 true 会把「空输出」判成失败并拦截，而 ps1 引擎用空输出表示放行
-#     → 正常命令会被误拦。故显式写 failClosed:false，失败语义与 Claude Code hook 一致（崩溃/超时 fail-open）。
-#   · 非法 JSON 在 preToolUse 上由 Cursor 自身按拦截处理（不依赖 failClosed）。
+#   · 2026-12-04：适配器改为**allow 也输出** `{"permission":"allow"}`（Cursor 官方 schema：
+#     preToolUse 的 permission 取 allow/deny，`ask` 被接受但不生效）。既然放行不再依赖「空输出」，
+#     failClosed 可以打开 —— 崩溃 / 超时 / 非法输出一律拦，而不是静默放行。早先写 false 的理由
+#     （引擎用空输出表示放行，设 true 会误拦）已经随适配器的显式 allow 消失。
 $cursorHooks = Join-Path $userHome '.cursor\hooks.json'
 $cursorHookPath = Join-Path $userHome '.cursor\hooks\cursor-riskguard-adapter.ps1'
 $cursorCfgOk = $false
@@ -681,8 +682,8 @@ if (Test-Path $cursorHooks) {
   } catch { $cursorCfgOk = $false }
 }
 $cursorMatcher = if ($cursorEntry) { [string]$cursorEntry.matcher } else { '' }
-$cursorEntryOk = ($null -ne $cursorEntry) -and ($cursorMatcher -match 'Shell') -and ($cursorMatcher -match 'Delete') -and ([int]$cursorEntry.timeout -ge 10)
-Write-Check 'cursor hooks.json preToolUse（matcher 含 Shell 与 Delete）' ($cursorCfgOk -and $cursorEntryOk) $cursorHooks
+$cursorEntryOk = ($null -ne $cursorEntry) -and ($cursorMatcher -match 'Shell') -and ($cursorMatcher -match 'Delete') -and ([int]$cursorEntry.timeout -ge 10) -and ($cursorEntry.failClosed -eq $true)
+Write-Check 'cursor hooks.json preToolUse（matcher 含 Shell/Delete，failClosed 已开）' ($cursorCfgOk -and $cursorEntryOk) $cursorHooks
 
 if ((-not $cursorCfgOk -or -not $cursorEntryOk) -and $Fix) {
   if ((Test-Path $cursorHooks) -and (-not $cursorCfgOk)) {
@@ -715,16 +716,18 @@ if (entry) {
   entry.command = command;
   entry.matcher = 'Shell|Delete';
   entry.timeout = timeout;
-  if (entry.failClosed === undefined) entry.failClosed = false;
+  // 2026-12-04：适配器现在对 allow 也输出显式 {"permission":"allow"}（Cursor 官方 schema），
+  // 所以可以开 failClosed —— 崩溃/超时/非法输出会被拦，而不是静默放行。
+  entry.failClosed = true;
 } else {
-  cfg.hooks.preToolUse.push({ command, matcher: 'Shell|Delete', timeout, failClosed: false });
+  cfg.hooks.preToolUse.push({ command, matcher: 'Shell|Delete', timeout, failClosed: true });
 }
 fs.writeFileSync(target, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
 '@ | Set-Content -Path $cursorHelper -Encoding UTF8
     node $cursorHelper $cursorHooks $cursorHookPath 20
     if ($LASTEXITCODE -eq 0) {
       Write-Host "  [Fix] cursor hooks.json 已合并式写入 preToolUse（备份到 ~/.risk-guard-backup/）" -ForegroundColor Cyan
-      $issues = @($issues | Where-Object { $_ -ne 'cursor hooks.json preToolUse（matcher 含 Shell 与 Delete）' })
+      $issues = @($issues | Where-Object { $_ -ne 'cursor hooks.json preToolUse（matcher 含 Shell/Delete，failClosed 已开）' })
     } else {
       Write-Host "  [Fix] cursor hooks.json 恢复失败（node 退出码 $LASTEXITCODE）" -ForegroundColor Red
     }

@@ -98,6 +98,11 @@
       所以 R18 那条拦不住；ps1 与 sh 双端实测放行，插件只在语句以 `powershell` 开头且写成 `-ec`/`-encodedcommand` 时才认。
       现五面同源判据：「解释器 + 编码命令开关」即拒（fail-closed），别名按 PowerShell 的无歧义前缀枚举，
       `-ExecutionPolicy` 不被 `-e` 吃掉；逃生路径是写成 `.ps1` 用 `-File` 跑（走脚本内容检查）或直接给明文。
+      **载荷是否解码：2026-12-04 裁决为「不解码，维持一律拒」** —— 解码属放松方向（现在拒的载荷里会有一部分变成放行），
+      按本仓 D12 需独立一轮 + 五端同步；base64 里还可能是 UTF-16LE / UTF-8 / 嵌套编码，解错一次就是 fail-open；
+      而 `-enc` 在 Agent 工作里极罕见，拒绝文案已给逃生路径（`.ps1` + `-File`，语义比「解码后再判」更硬）。
+      真要改：① 只解 UTF-16LE 与 UTF-8、解不出仍拒；② 解码结果作为**额外段**喂现有规则集（不新写判据）；
+      ③ 五面同批 + 语料，独立 PR 走对抗评审。
 - [ ] **API 名拼接/别名**：`getattr(ctypes.windll.shell32, 'SHFileOperation' + 'W')`、经 comtypes 的 GUID 取用，
       不产生字面调用形态，脚本内容扫描抓不到（归入「动态构造无法静态验证」的已知残余）。
 - [ ] **解释器从 stdin 读脚本体**：`python - <<EOF` / `bash -s` 里含 API 时能拦（命令文本有 API 名），
@@ -118,13 +123,16 @@
       ps1/sh 早有一条 `shutdown|reboot|halt|poweroff` 的宽判据，`shutdown /a`（中止关机）也被拒；
       B4 新增的是「`/s|/r|/p` 才拒」，但既有宽判据先命中。放松属 D12 敏感方向，需独立一轮 + 五端同步，
       故本轮只登记，并在两个套件里写明「这条 allow 期望故意不写」。
-- [x] **Cursor 适配器两条真缺陷（2026-12-04 修）**：① 纯空白 body（`"   "`）落到「无 tool_name → exit 0」＝**放行**
+- [x] **Cursor 适配器两条真缺陷 + `failClosed`（2026-12-04 修）**：① 纯空白 body（`"   "`）落到「无 tool_name → exit 0」＝**放行**
       （`ConvertFrom-Json` 对空白不抛异常，所以 `catch` 兜不住）；现空白 body、非对象、缺 `tool_name` 一律 deny。
       ② 适配器写死 `$PSHOME\powershell.exe`，一旦被 pwsh 7 拉起（`$PSHOME` 是 PowerShell 7 目录）就找不到引擎，
       表现为**每条 shell 命令都 deny**（fail-closed 但等于把门焊死）；现先找 5.1 固定路径，再退回当前宿主进程。
+      ③ **`failClosed` 已打开**：适配器改为对 allow 也输出 `{"permission":"allow"}`（Cursor 官方 schema：
+      preToolUse 的 `permission` 取 allow/deny），放行不再依赖「空输出」，因此钩子崩溃/超时/非法输出会**拦**而不是静默放行。
       回归 `tests/adapter/cursor-adapter.test.ts`（7 条，驱动仓内这份适配器；改前实测空白 body 与 `{}` 都是 ALLOW）。
-      仍开着的：`failClosed: false` 是**故意的** —— 适配器的 allow 路径是「零输出 + exit 0」，设 true 会把正常命令判成失败；
-      要改这条得先确认 Cursor 的显式 allow 返回格式。非 shell 工具（Delete / Write）里目前只有 `Delete` 进 hook。
+      **仍待真实会话确认**：Cursor 3.29.9 上「显式 allow + failClosed:true」的实际行为（若该版本不认 allow，
+      表现会是**拦**而不是放行 —— 方向安全且立刻可察觉）。仍开着：`matcher: "Shell|Delete"` 之外的工具有 `file_path`
+      也不进 hook。
 - [x] **WorkBuddy 工作目录内删除不再无条件放行（2026-12-04 改本机设置）**：`~/.workbuddy/settings.json` 的
       `sandbox.orderedRules.file.rules` 里 `file-preset-50`（`path: "."`）原来是 `read/write/delete` 全 `allow`
       —— 工作目录内的删除根本不走 `dangerous-commands.ps1`。已把这一条的 **`delete` 改成 `ask`**（`write` 仍
@@ -140,8 +148,10 @@
       **教训（写进包装脚本注释）**：那个包装脚本必须**纯 ASCII** —— Windows PowerShell 5.1 会把无 BOM 的
       UTF-8 当 ANSI 读，中文注释实测把下一行的 `$env:` 赋值吃进注释，委派静默失效但表面「接线一致」。
 - [ ] **WorkBuddy 的 `failClosed` 语义未知（2026-12-04 复核）**：它是 Claude Code 兼容的 hook 协议，
-      配置里没有 `failClosed` 字段，也没有文档说明 hook 崩溃/超时算什么。当前靠「命令本身是纯 exe + -File」
-      把失败面压到最小（脚本不存在时包装脚本自己输出 deny）。要定论得看 WorkBuddy 对 hook 非零退出的处理。
+      配置里没有 `failClosed` 字段，也没有文档说明 hook 崩溃/超时算什么。**已尽力收窄**：命令是纯 exe + `-File`，
+      包装脚本在「引擎文件缺失」与「引擎抛异常」两种情况下都自己输出 deny JSON 并 exit 0（fail-closed），
+      剩下的未知面只是「宿主对 hook 非零退出/超时怎么处理」。要定论得在 WorkBuddy 里做一次真实会话
+      （例如临时把引擎改坏，看它放行还是拦截）——需要人启动 GUI。
 - [x] **计划任务 Action 曾指向另一个仓的包装（2026-12-04 已迁入本仓）**：原来 Action 是
       `E:\Code_file\Claude_code\scripts\riskguard-wiring-check-task.ps1` —— 那个包装里**写死**本仓绝对路径，
       仓库一搬家就只剩 exit 2，没人会去看任务结果。现在入口脚本入仓（`scripts/riskguard-wiring-check-task.ps1`，

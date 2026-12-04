@@ -36,6 +36,19 @@
   包装脚本刻意**纯 ASCII**：Windows PowerShell 5.1 把无 BOM 的 UTF-8 当 ANSI 读，中文注释实测会把下一行的
   `$env:` 赋值吃进注释里，委派静默失效而表面仍「接线一致」。
 
+- **Cursor 的放行改为显式 + `failClosed` 打开（2026-12-04）**。原先适配器对 allow 是**零输出**，
+  所以只能靠 `failClosed:false` 兜着 —— 代价是适配器崩溃/超时静默放行。现在适配器对 allow 输出
+  `{"permission":"allow"}`（Cursor 官方 hook 文档：`preToolUse` 输出 `permission` 取 allow/deny，
+  `ask` 被接受但不生效），放行不再依赖空输出，`hooks.json` 的 `failClosed` 随之置 `true`：
+  崩溃 / 超时 / 非法输出一律**拦**。巡检的判据与提示同步；`cursor-adapter.test.ts` 增加「allow 必须显式」
+  的断言。若某个 Cursor 版本不认 `permission: allow`，表现是命令被拦（方向安全、立刻可察觉），
+  真机行为的确认仍登记在 `docs/TODO.md`。
+
+- **sh 引擎在 macOS 的 bash 3.2 上语法错（2026-12-04 修）**。上一版把脚本内容检查里的 `cd` 目标遍历改成了
+  `IFS=换行`，但生成候选路径那段还留着 `case` —— bash 3.2 在 `$( … )` 里遇到 `case` 的 `/*)` 会把那个 `)`
+  当成命令替换的结尾，于是 `;;` 落在替换外面，`bash -n` 直接 `syntax error near unexpected token ';;'`。
+  现改成纯 `if` 判断（前导 `/`、`盘符:/`、相对路径三分支），不再有 `case` 出现在命令替换里。
+
 - **sh 引擎补齐「读被执行脚本内容」层（2026-12-04）**。事故那类绕过的根在「危险内容写在脚本里」：
   ps1 侧上一轮已覆盖，sh 侧只判内联 API —— WSL / Git Bash 上的 Agent 一直是缺口。
   这次重做而不是照抄：**先把候选路径解析成绝对路径再判「是否本守卫仓」**（上一版把 `/tmp/x.py` 拼成
