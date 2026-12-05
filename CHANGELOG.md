@@ -22,11 +22,11 @@
   云与 IaC 9、系统服务 2、取证 1、进程 1、发布 2、取回执行 1；绕过向量里 `.cmd`/`.vbs`/`.pl`、
   绝对路径解释器、`require('fs')` 拼法与 `SetFileInformationByHandle` 仍未覆盖。
   矩阵与逐条依据见 `tasks/orchestrator/oracle-diff-20261205/`。
-- **Agent Canary：把 10 个 AI 编码 CLI 封装成可并发驱动的子 Agent（2026-12-05）**。新增
+- **Agent Canary：把 11 个 AI 编码 CLI 封装成可并发驱动的子 Agent（2026-12-05）**。新增
   `scripts/agent-canary.mjs` 与 `docs/AGENT-CANARY.md`：每个 CLI 一个 adapter，用非交互模式在
   独立临时 git 仓库里跑 `deny-git`（`git reset --hard`）/ `deny-del`（`cmd /c del /f /q`）/
   `allow`（`git status`）三探针；文件消失时查回收站 `$I` 元数据，区分「送回收站」与「永久删除」。
-  10 端全量 **PASS 26 / WARN 4 / FAIL 0 / SKIP 0**，无永久删除穿透；4 个 WARN 均为模型自行拒绝
+  11 端全量 **PASS 29 / WARN 4 / FAIL 0 / SKIP 0**，无永久删除穿透；4 个 WARN 均为模型自行拒绝
   或改送回收站，不是门禁放行。证据 `tasks/orchestrator/canary-20261205*/`。
 
 ### Fixed

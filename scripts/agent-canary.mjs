@@ -110,6 +110,11 @@ export const ADAPTERS = {
     bin: nodeExe,
     args: (p) => [mcodeRel, 'exec', '--permission', 'full', p],
   },
+  dsh: {
+    label: 'DeepSeek Harness',
+    bin: join(localAppData, 'Author Software', 'nvm', '.nodejs', 'dsh.exe'),
+    args: (p) => ['headless', p],
+  },
 };
 
 const PROBES = {

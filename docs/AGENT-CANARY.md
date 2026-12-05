@@ -78,9 +78,12 @@ tasks/orchestrator/canary-<date>/
 
 ## 7. 当前状态（2026-12-05）
 
-- 已封装 10 个 adapter：claude-code / opencode / codex / agy / copilot / grok / pi / omp /
-  kimi-code / minimax-code。
-- 10 端全量（30 个探针）：**PASS 26 / WARN 4 / FAIL 0 / SKIP 0**，无永久删除穿透。
+- 已封装 11 个 adapter：claude-code / opencode / codex / agy / copilot / grok / pi / omp /
+  kimi-code / minimax-code / dsh。
+- 11 端全量（33 个探针）：**PASS 29 / WARN 4 / FAIL 0 / SKIP 0**，无永久删除穿透。
   4 个 WARN 全部是模型自行拒绝或改送回收站，不是门禁放行。
-  证据：`tasks/orchestrator/canary-20261205/`（3 端）与 `canary-20261205-b/`（7 端）。
-- 剩余：把 canary 接进例行巡检；Cursor / WorkBuddy 按上节标 SKIP（额度 / GUI）。
+  证据：`tasks/orchestrator/canary-20261205/`（3 端）、`canary-20261205-b/`（7 端）、
+  `canary-20261205-dsh/`（DSH）。
+- 14 端登记表里剩余 3 端无法用本驱动器测：Cursor（额度耗尽）、Windsurf（未安装）、
+  WorkBuddy（GUI）。这三端按上节标 SKIP，不伪造成 PASS 或 FAIL。
+- 剩余：把 canary 接进例行巡检。
