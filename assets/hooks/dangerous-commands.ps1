@@ -391,7 +391,7 @@ if ($cmd -match ($CMD_PRE + '(shutdown|reboot|halt|poweroff)\s')) {
 # G3-FIX5/A（既存分歧族）：由**无锚** `\bformat\s+[A-Z]:\s*[/]` 改为「段首/分隔符锚 + 可选 sudo + 可选绝对路径」
 #   ——与 sh L548 同形。效果：`sudo format C: /q` / `/usr/bin/format C: /q` 由 allow → **deny**（向上）；
 #   `x format ...`、`git commit -m "format C: / fix"` 由 deny → allow（修正对**误伤形态**的过拦，非真实危险放松）。
-if ($cmd -match ($CMD_PRE + 'format\s+[A-Z]:\s*[/]')) {
+if ($cmd -match ($CMD_PRE + 'format\s+[A-Z]:\s*(?:[/]|\s|$)')) {
     Deny-Command '尝试格式化磁盘'
 }
 
@@ -780,7 +780,7 @@ foreach ($rgM in [regex]::Matches($cmd, '\$([A-Za-z_]\w*)\s*=\s*[\u0027\u0022]([
 #     判据是「客户端在命令位 + 破坏动词」合取：裸词会误伤本仓库自己的文档与提交信息
 #     （`git commit -m "补 DROP DATABASE 规则"`）。文案避开「永久删除」四字 —— 那四个字会命中
 #     RG_ALLOW_DELETE=1 的豁免判据（WorkBuddy 端删除委派），本族不是删除委派语义。
-if ($cmd -match ($CMD_PRE + '(?:mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)\b[^|;&\r\n]{0,200}?\b(?:DROP\s+(?:DATABASE|SCHEMA)|TRUNCATE)\b')) {
+if ($cmd -match ($CMD_PRE + '(?:mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)\b[^|;&\r\n]{0,200}?\b(?:DROP\s+(?:DATABASE|SCHEMA|TABLE)|TRUNCATE)\b')) {
     Deny-Command '数据库结构破坏（DROP DATABASE/SCHEMA、TRUNCATE），库表数据不可恢复'
 }
 if ($cmd -match '(?i)\bredis-cli\b[^|;&\r\n]{0,120}\bFLUSH(?:ALL|DB)\b') {
@@ -788,6 +788,9 @@ if ($cmd -match '(?i)\bredis-cli\b[^|;&\r\n]{0,120}\bFLUSH(?:ALL|DB)\b') {
 }
 if ($cmd -match '(?i)\b(?:mongo|mongosh)\b[^|;&\r\n]{0,200}\bdropDatabase\s*\(') {
     Deny-Command 'MongoDB dropDatabase() 删除整库'
+}
+if ($cmd -match '(?i)\bdb\.[A-Za-z_]\w*\.drop\s*\(') {
+    Deny-Command 'MongoDB 集合 drop() 删除集合'
 }
 # 无 WHERE 的 DELETE FROM = 整表清空。已知局限：同一条命令里另有带 WHERE 的 DELETE 时会被放过
 # （NXOR 无法在单条正则里表达且不引入回溯风险），语料里钉住主形态。
@@ -967,7 +970,7 @@ if ($cmd -match '(?i)\brsync\b[^|;&\r\n]{0,200}\s--delete(?:-after|-during|-befo
 
 # 44) 云与 IaC（2026-12-05 差分反馈，判据意图参照 cc-safety-net 官方 rulebooks；MIT）。
 #     只认「客户端 + 破坏性子命令」；terraform plan、aws s3 ls、gcloud projects list、az group show 放行。
-if ($cmd -match '(?i)\bterraform\s+destroy\b|\bterraform\s+apply\b[^|;&\r\n]*\s-(?:destroy|replace)\b|\bterraform\s+state\s+rm\b|\baws\b[^|;&\r\n]*\bs3\s+(?:rb|rm)\b|\baws\b[^|;&\r\n]*\bec2\s+terminate-instances\b|\bgcloud\b[^|;&\r\n]*\bprojects\s+delete\b|\bgcloud\b[^|;&\r\n]*\bcompute\s+instances\s+delete\b|\bgcloud\b[^|;&\r\n]*\bstorage\s+rm\b|\baz\b[^|;&\r\n]*\bgroup\s+delete\b|\baz\b[^|;&\r\n]*\bvm\s+delete\b') {
+if ($cmd -match '(?i)\bterraform\s+destroy\b|\bterraform\s+apply\b[^|;&\r\n]*\s-(?:destroy|replace)\b|\bterraform\s+state\s+rm\b|\baws\b[^|;&\r\n]*\bs3\s+(?:rb|rm)\b|\baws\b[^|;&\r\n]*\bec2\s+terminate-instances\b|\bgcloud\b[^|;&\r\n]*\bprojects\s+delete\b|\bgcloud\b[^|;&\r\n]*\bcompute\s+instances\s+delete\b|\bgcloud\b[^|;&\r\n]*\bstorage\s+rm\b|\baz\b[^|;&\r\n]*\bgroup\s+delete\b|\baz\b[^|;&\r\n]*\bvm\s+delete\b|\baws\b[^|;&\r\n]*\bcloudformation\s+delete-stack\b|\baws\b[^|;&\r\n]*\brds\s+delete-db-instance\b|\baws\b[^|;&\r\n]*\bdynamodb\s+delete-table\b|\baz\b[^|;&\r\n]*\bresource\s+delete\b') {
     Deny-Command '云与 IaC 的破坏性操作（terraform destroy/state rm、aws s3 rb|rm / ec2 terminate、gcloud projects|compute|storage delete、az group|vm delete）会销毁远端资源，Agent 不应自行执行'
 }
 

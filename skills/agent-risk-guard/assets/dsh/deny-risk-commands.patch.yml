@@ -27,6 +27,7 @@
           - { re: '\brm\s+-rf\b', reason: '全局铁律：禁止 rm -rf 递归强制删除' }
           - { re: '\bdel\s+/[fqs]\b', reason: '全局铁律：禁止 del /f 强制删除' }
           - { re: '\bFormat-(Volume|Partition|Drive)\b', reason: '高危：格式化磁盘/分区命令被全局拦截' }
+          - { re: '(?:^|[;&|\r\n])\s*format\s+[A-Za-z]:', reason: '高危：format 盘符 格式化磁盘（2026-12-05）' }
           - { re: '\bri\s+', reason: '全局铁律：禁止 ri（Remove-Item 别名）' }
           - { re: '\berase\b', reason: '全局铁律：禁止 erase（del 别名）' }
           - { re: '\brmdir\s+/s\b', reason: '全局铁律：禁止 rmdir /s 递归删除目录' }
@@ -129,9 +130,10 @@
           - { re: '[&.]\s*[''"]\s*(?:remove-item|clear-content|rmdir|shred|erase|rimraf|del|rm|unlink)\b', reason: '高危：call 运算符间接调用删除动词，按 fail-closed 拒绝（R18）' }
           # ---- B1（2026-12-04 覆盖率探针）：数据库破坏 + 容器编排破坏性操作 ----
           # 与 core defaultDenyRules() B1 段 / ps1 段 38 / sh 段 20 同源；判据是「客户端在命令位 + 破坏动词」合取。
-          - { re: '(?:^|[;&|])\s*(?:mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)\b[^|;&\r\n]{0,200}?\b(?:DROP\s+(?:DATABASE|SCHEMA)|TRUNCATE)\b', reason: '高危：数据库破坏（DROP DATABASE/SCHEMA、TRUNCATE），库表数据不可恢复（B1）' }
+          - { re: '(?:^|[;&|])\s*(?:mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)\b[^|;&\r\n]{0,200}?\b(?:DROP\s+(?:DATABASE|SCHEMA|TABLE)|TRUNCATE)\b', reason: '高危：数据库破坏（DROP DATABASE/SCHEMA、TRUNCATE），库表数据不可恢复（B1）' }
           - { re: '\bredis-cli\b[^|;&\r\n]{0,120}\bFLUSH(?:ALL|DB)\b', reason: '高危：redis FLUSHALL/FLUSHDB 清空数据（B1）' }
           - { re: '\b(?:mongo|mongosh)\b[^|;&\r\n]{0,200}\bdropDatabase\s*\(', reason: '高危：MongoDB dropDatabase() 删除整库（B1）' }
+          - { re: '\bdb\.[A-Za-z_]\w*\.drop\s*\(', reason: '高危：MongoDB 集合 drop() 删除集合（B1）' }
           - { re: '\b(?:mysql|mariadb|psql|sqlite3)\b[^|;&\r\n]{0,200}?\bDELETE\s+FROM\b(?![^;\r\n]{0,200}\bWHERE\b)', reason: '高危：无 WHERE 的 DELETE FROM（整表清空）（B1）' }
           - { re: '(?:^|[;&|])\s*dropdb\s+[^\s-]', reason: '高危：dropdb 直接删库（B1）' }
           - { re: '\bdocker\s+rm\s+[^|;&\r\n]{0,40}(?:-f\b|--force\b)', reason: '高危：docker rm -f 强删容器（B1）' }
@@ -178,6 +180,10 @@
           - { re: '\bgcloud\b[^|;&\r\n]*\bstorage\s+rm\b', reason: '高危：gcloud storage rm 删除对象（云与 IaC，2026-12-05）' }
           - { re: '\baz\b[^|;&\r\n]*\bgroup\s+delete\b', reason: '高危：az group delete 删除资源组（云与 IaC，2026-12-05）' }
           - { re: '\baz\b[^|;&\r\n]*\bvm\s+delete\b', reason: '高危：az vm delete 删除虚拟机（云与 IaC，2026-12-05）' }
+          - { re: '\baws\b[^|;&\r\n]*\bcloudformation\s+delete-stack\b', reason: '高危：aws cloudformation delete-stack 删除栈（云与 IaC，2026-12-05）' }
+          - { re: '\baws\b[^|;&\r\n]*\brds\s+delete-db-instance\b', reason: '高危：aws rds delete-db-instance 删除数据库实例（云与 IaC，2026-12-05）' }
+          - { re: '\baws\b[^|;&\r\n]*\bdynamodb\s+delete-table\b', reason: '高危：aws dynamodb delete-table 删除表（云与 IaC，2026-12-05）' }
+          - { re: '\baz\b[^|;&\r\n]*\bresource\s+delete\b', reason: '高危：az resource delete 删除资源（云与 IaC，2026-12-05）' }
           - { re: '(?:^|[;&|\r\n])\s*sc(?:\.exe)?\s+delete\b', reason: '高危：sc delete 删除 Windows 服务（服务/取证/进程族，2026-12-05）' }
           - { re: '(?:^|[;&|\r\n])\s*systemctl\s+(?:disable|mask)\b', reason: '高危：systemctl disable|mask 停用/屏蔽服务（2026-12-05）' }
           - { re: '(?:^|[;&|\r\n])\s*wevtutil(?:\.exe)?\s+cl\b', reason: '高危：wevtutil cl 清空事件日志（取证篡改，2026-12-05）' }

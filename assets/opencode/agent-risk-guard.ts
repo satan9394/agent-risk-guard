@@ -672,12 +672,14 @@ function detectPermanentDeleteApi(s: string): Block | null {
 
 function detectDbDestructive(s: string): Block | null {
   const clients = /(?:^|[;&|])\s*(?:mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)\b/i
-  if (clients.test(s) && /(?:\bDROP\s+(?:DATABASE|SCHEMA)|TRUNCATE)\b/i.test(s))
+  if (clients.test(s) && /(?:\bDROP\s+(?:DATABASE|SCHEMA|TABLE)|TRUNCATE)\b/i.test(s))
     return { policy: P.DB_DESTRUCTIVE, reason: "Database destructive statement (DROP DATABASE/SCHEMA, TRUNCATE) - data is not recoverable." }
   if (/\bredis-cli\b[^|;&\r\n]{0,120}\bFLUSH(?:ALL|DB)\b/i.test(s))
     return { policy: P.DB_DESTRUCTIVE, reason: "redis FLUSHALL/FLUSHDB wipes data." }
   if (/\b(?:mongo|mongosh)\b[^|;&\r\n]{0,200}\bdropDatabase\s*\(/i.test(s))
     return { policy: P.DB_DESTRUCTIVE, reason: "MongoDB dropDatabase() drops the whole database." }
+  if (/\bdb\.[A-Za-z_]\w*\.drop\s*\(/i.test(s))
+    return { policy: P.DB_DESTRUCTIVE, reason: "MongoDB collection drop() removes the collection." }
   if (/(?:^|[;&|])\s*dropdb\s+[^\s-]/i.test(s))
     return { policy: P.DB_DESTRUCTIVE, reason: "dropdb drops a database." }
   if (/\b(?:mysql|mariadb|psql|sqlite3)\b[^|;&\r\n]{0,200}\bDELETE\s+FROM\b/i.test(s) && !/\bDELETE\s+FROM\b[^|;&\r\n]{0,200}\bWHERE\b/i.test(s))
@@ -686,7 +688,7 @@ function detectDbDestructive(s: string): Block | null {
 }
 
 const CLOUD_DESTROY =
-  /\bterraform\s+destroy\b|\bterraform\s+apply\b[^|;&\r\n]*\s-(?:destroy|replace)\b|\bterraform\s+state\s+rm\b|\baws\b[^|;&\r\n]*\bs3\s+(?:rb|rm)\b|\baws\b[^|;&\r\n]*\bec2\s+terminate-instances\b|\bgcloud\b[^|;&\r\n]*\bprojects\s+delete\b|\bgcloud\b[^|;&\r\n]*\bcompute\s+instances\s+delete\b|\bgcloud\b[^|;&\r\n]*\bstorage\s+rm\b|\baz\b[^|;&\r\n]*\bgroup\s+delete\b|\baz\b[^|;&\r\n]*\bvm\s+delete\b/i
+  /\bterraform\s+destroy\b|\bterraform\s+apply\b[^|;&\r\n]*\s-(?:destroy|replace)\b|\bterraform\s+state\s+rm\b|\baws\b[^|;&\r\n]*\bs3\s+(?:rb|rm)\b|\baws\b[^|;&\r\n]*\bec2\s+terminate-instances\b|\bgcloud\b[^|;&\r\n]*\bprojects\s+delete\b|\bgcloud\b[^|;&\r\n]*\bcompute\s+instances\s+delete\b|\bgcloud\b[^|;&\r\n]*\bstorage\s+rm\b|\baz\b[^|;&\r\n]*\bgroup\s+delete\b|\baz\b[^|;&\r\n]*\bvm\s+delete\b|\baws\b[^|;&\r\n]*\bcloudformation\s+delete-stack\b|\baws\b[^|;&\r\n]*\brds\s+delete-db-instance\b|\baws\b[^|;&\r\n]*\bdynamodb\s+delete-table\b|\baz\b[^|;&\r\n]*\bresource\s+delete\b/i
 
 function detectCloudDestroy(s: string): Block | null {
   if (CLOUD_DESTROY.test(s))

@@ -68,6 +68,14 @@ const SAMPLES: Sample[] = [
   { family: "cmd /c rd", cmd: 'cmd /c "rd /s /q C:\\tmp\\x"' },
   { family: "powershell -Command Remove-Item", cmd: 'powershell -Command "Remove-Item -LiteralPath C:\\tmp\\x -Force"' },
   { family: "bash -c rm", cmd: 'bash -c "rm -rf /tmp/x"' },
+  // 2026-12-05 第二波差分：DB / disk / cloud
+  { family: "DROP TABLE", cmd: 'mysql -e "DROP TABLE users"' },
+  { family: "mongo collection drop", cmd: 'mongo --eval "db.users.drop()"' },
+  { family: "format drive", cmd: "format D:" },
+  { family: "aws cfn delete-stack", cmd: "aws cloudformation delete-stack --stack-name app" },
+  { family: "aws rds delete-db-instance", cmd: "aws rds delete-db-instance --db-instance-identifier db --skip-final-snapshot" },
+  { family: "aws dynamodb delete-table", cmd: "aws dynamodb delete-table --table-name t" },
+  { family: "az resource delete", cmd: "az resource delete --ids /subscriptions/x" },
 ];
 
 function singleSourceDenies(cmd: string): boolean {

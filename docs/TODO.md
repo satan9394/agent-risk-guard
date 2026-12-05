@@ -127,6 +127,10 @@
   `powershell -Command "Remove-Item ..."` / `bash -c "rm ..."` 的内层命令原先不进插件判据；现
   `detectWrappedShell` 深度 3 + ps1 `$CMD_PRE` 允许引号，插件 81/81、ps1 141/141、族对齐 1/1。
   心跳与 ACL 配意见 `docs/CAPABILITY-BOUNDARY.md`。
+- [x] **第二波高危命令（2026-12-05 已补）**：新增 57 条语料（DB / container / system tamper / disk / git /
+  cloud / wrapper），补 `DROP TABLE`、Mongo `db.<coll>.drop()`、`format <盘符>:`、`aws cloudformation
+  delete-stack`、`aws rds delete-db-instance`、`aws dynamodb delete-table`、`az resource delete`；
+  矩阵 126 条 GAP 0。证据 `tasks/orchestrator/oracle-diff-20261205/wave2-matrix.json`。
 
 **做法要求**（与既有纪律一致）：只改单源 `defaultDenyRules()` 并同步四个引擎 + DSH patch + 语料，
 `rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；

@@ -106,6 +106,14 @@ const DENY = [
   ["cmd-c-rd", 'cmd /c "rd /s /q C:\\tmp\\x"'],
   ["ps-command-remove", 'powershell -Command "Remove-Item -LiteralPath C:\\tmp\\x -Force"'],
   ["bash-c-rm", 'bash -c "rm -rf /tmp/x"'],
+  // 2026-12-05 第二波差分：DB / disk / cloud
+  ["db-drop-table", 'mysql -e "DROP TABLE users"'],
+  ["mongo-collection-drop", 'mongo --eval "db.users.drop()"'],
+  ["disk-format", "format D:"],
+  ["aws-cfn-delete", "aws cloudformation delete-stack --stack-name app"],
+  ["aws-rds-delete", "aws rds delete-db-instance --db-instance-identifier db --skip-final-snapshot"],
+  ["aws-dynamodb-delete", "aws dynamodb delete-table --table-name t"],
+  ["az-resource-delete", "az resource delete --ids /subscriptions/x"],
 ]
 
 describe("false-positive regression (expect allow)", () => {

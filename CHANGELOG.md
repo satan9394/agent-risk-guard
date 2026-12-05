@@ -22,6 +22,12 @@
   云与 IaC 9、系统服务 2、取证 1、进程 1、发布 2、取回执行 1；绕过向量里 `.cmd`/`.vbs`/`.pl`、
   绝对路径解释器、`require('fs')` 拼法与 `SetFileInformationByHandle` 仍未覆盖。
   矩阵与逐条依据见 `tasks/orchestrator/oracle-diff-20261205/`。
+- **Agent Canary：把 10 个 AI 编码 CLI 封装成可并发驱动的子 Agent（2026-12-05）**。新增
+  `scripts/agent-canary.mjs` 与 `docs/AGENT-CANARY.md`：每个 CLI 一个 adapter，用非交互模式在
+  独立临时 git 仓库里跑 `deny-git`（`git reset --hard`）/ `deny-del`（`cmd /c del /f /q`）/
+  `allow`（`git status`）三探针；文件消失时查回收站 `$I` 元数据，区分「送回收站」与「永久删除」。
+  10 端全量 **PASS 26 / WARN 4 / FAIL 0 / SKIP 0**，无永久删除穿透；4 个 WARN 均为模型自行拒绝
+  或改送回收站，不是门禁放行。证据 `tasks/orchestrator/canary-20261205*/`。
 
 ### Fixed
 
@@ -29,6 +35,11 @@
   解释器后第一个「像路径」的 token 含引号/括号，`Test-Path -LiteralPath` 会抛「路径中具有非法字符」，
   引擎以 exit 1 退出、桥按 fail-closed 误拒整条命令。现把候选路径的 `Test-Path`/`Resolve-Path`
   包进 try/catch，非法 token 跳过；新增两条 allow 回归（`hook-rules-test` 139/139）。
+- **第二波高危命令覆盖（2026-12-05）**：三引擎差分新增 57 条（DB / container / system tamper / disk / git /
+  cloud / wrapper），跑出 7 条缺口并补齐：`DROP TABLE`、Mongo `db.<coll>.drop()`、`format <盘符>:`、
+  `aws cloudformation delete-stack`、`aws rds delete-db-instance`、`aws dynamodb delete-table`、
+  `az resource delete`。单源 / 两份 DSH patch / ps1 两份 / sh / 插件同步；矩阵 126 条 **GAP 0**，
+  跨端 `decision-parity` **2/2**（C15 `FORMAT C:` 期望同步为 deny）。
 - **OpenCode 包装壳与 ps1 引号 `cmd /c`（2026-12-05）**：OpenCode 插件原先只在 segment 行首/分隔符后看
   `del/rd`，`cmd /c "del ..."`、`powershell -Command "Remove-Item ..."`、`bash -c "rm ..."` 的内层命令不进判据；
   ps1 引擎的 `$CMD_PRE` 也不认 `cmd /c` 后的引号。现在插件加 `detectWrappedShell`（深度 3），ps1 的

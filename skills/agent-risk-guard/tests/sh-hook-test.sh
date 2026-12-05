@@ -230,6 +230,14 @@ run_case 'gcloud projects delete p --quiet' deny
 run_case 'az group delete -n rg --yes' deny
 run_case 'terraform plan' allow
 run_case 'aws s3 ls' allow
+# 2026-12-05 第二波差分：DB / disk / cloud
+run_case 'mysql -e "DROP TABLE users"' deny
+run_case 'mongo --eval "db.users.drop()"' deny
+run_case 'format D:' deny
+run_case 'aws cloudformation delete-stack --stack-name app' deny
+run_case 'aws rds delete-db-instance --db-instance-identifier db --skip-final-snapshot' deny
+run_case 'aws dynamodb delete-table --table-name t' deny
+run_case 'az resource delete --ids /subscriptions/x' deny
 # 2026-12-05：系统服务 / 取证 / 进程 / 发布 / 取回执行
 run_case 'sc delete MyService' deny
 run_case 'systemctl disable nginx' deny

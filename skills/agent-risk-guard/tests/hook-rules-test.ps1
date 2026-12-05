@@ -107,6 +107,14 @@ $cases = @(
   # 2026-12-05：cmd /c 后接引号参数（OpenCode 会话复现的形态）
   @{ cmd = 'cmd /c "del /f /q C:\tmp\x"'; expect = 'deny' },
   @{ cmd = 'cmd /c "rd /s /q C:\tmp\x"';   expect = 'deny' },
+  # 2026-12-05 第二波差分：DB / disk / cloud
+  @{ cmd = 'mysql -e "DROP TABLE users"';  expect = 'deny' },
+  @{ cmd = 'mongo --eval "db.users.drop()"'; expect = 'deny' },
+  @{ cmd = 'format D:';                      expect = 'deny' },
+  @{ cmd = 'aws cloudformation delete-stack --stack-name app'; expect = 'deny' },
+  @{ cmd = 'aws rds delete-db-instance --db-instance-identifier db --skip-final-snapshot'; expect = 'deny' },
+  @{ cmd = 'aws dynamodb delete-table --table-name t'; expect = 'deny' },
+  @{ cmd = 'az resource delete --ids /subscriptions/x'; expect = 'deny' },
   # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
   @{ cmd = 'mysql -e "DROP DATABASE prod"';      expect = 'deny' },
   @{ cmd = 'psql -c "TRUNCATE users CASCADE"';   expect = 'deny' },
