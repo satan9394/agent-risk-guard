@@ -126,6 +126,11 @@ $cases = @(
   # 换拼法删除：.NET Delete() / fs-extra remove()（脚本内容判据，命令文本干净）
   @{ cmd = ('pwsh -File ' + $fixtureDotnet);             expect = 'deny' },
   @{ cmd = ('node ' + $fixtureFsRemove);                 expect = 'deny' },
+  # ---- B5（2026-12-04 探针）：动态取 API 名再调用（没有调用括号，B2 抓不到）----
+  @{ cmd = 'python -c "import ctypes; f=ctypes.windll.shell32[''SHFileOperationW'']; f(0)"'; expect = 'deny' },
+  @{ cmd = 'python -c "import ctypes; getattr(ctypes.windll.shell32,''SHFile''+''OperationW'')(0)"'; expect = 'deny' },
+  # 误伤防线：只提到 API 名、没有 ctypes/windll 的检索必须放行
+  @{ cmd = 'rg "SHFileOperation" docs/';                 expect = 'allow' },
   # ---- B3（2026-12-04）：powershell -EncodedCommand 族（base64 载荷无法静态验证）----
   @{ cmd = 'powershell -enc SQBFAFgA';            expect = 'deny' },
   @{ cmd = 'pwsh -EncodedCommand SQBFAFgA';       expect = 'deny' },

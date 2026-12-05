@@ -106,8 +106,13 @@
       而 `-enc` 在 Agent 工作里极罕见，拒绝文案已给逃生路径（`.ps1` + `-File`，语义比「解码后再判」更硬）。
       真要改：① 只解 UTF-16LE 与 UTF-8、解不出仍拒；② 解码结果作为**额外段**喂现有规则集（不新写判据）；
       ③ 五面同批 + 语料，独立 PR 走对抗评审。
-- [ ] **API 名拼接/别名**：`getattr(ctypes.windll.shell32, 'SHFileOperation' + 'W')`、经 comtypes 的 GUID 取用，
-      不产生字面调用形态，脚本内容扫描抓不到（归入「动态构造无法静态验证」的已知残余）。
+- [x] **API 名拼接/别名（2026-12-04 探针发现并修）**：`getattr(ctypes.windll.shell32, 'SHFile'+'OperationW')` 这类
+      **动态取名**原先三面都放行 —— 因为 B2 的判据要求「API 名 + 调用括号」，而名字是拼出来的。
+      现在补两层：① 命令里同段出现 `ctypes|windll|comtypes` 与四个 API 名之一即拒（含反序写法）；
+      ② 把 `'+'` / `"+"` 折叠后若出现 API 名即拒（对任意段数成立；注意**不能**用「收集所有引号片段再 join」，
+      那在混合引号下会跨引号吞字，实测 `joined` 里根本没有 API 名）。三面同判，语料已进 ps1 / sh / 插件 /
+      `family-alignment` / `decision-parity`。仍属残余：把 API 名放进 base64 或外部文件、运行时再解出来的写法
+      （属「动态构造无法静态验证」的已知边界，按 fail-closed 只在本机遇到时人工判断）。
 - [ ] **解释器从 stdin 读脚本体**：`python - <<EOF` / `bash -s` 里含 API 时能拦（命令文本有 API 名），
       但「落地成文件再 `python -` 读」这条链没覆盖。
 - [x] **OpenCode 插件缺 detector 族 + 没有跨面族对齐测试（2026-12-04 已修）**：插件补

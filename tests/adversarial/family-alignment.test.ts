@@ -44,6 +44,8 @@ const SAMPLES: Sample[] = [
   { family: "shutdown /s", cmd: "shutdown /s /t 0" },
   { family: "Restart-Computer", cmd: "Restart-Computer -Force" },
   { family: "docker run --privileged", cmd: "docker run --privileged -v /:/host alpine sh" },
+  // B5：动态取 API 名（`ctypes.windll.shell32['SHFileOperationW']`），B2 的「名 + 括号」判据抓不到
+  { family: "ctypes 字典取 API 名", cmd: "python -c \"import ctypes; f=ctypes.windll.shell32['SHFileOperationW']; f(0)\"" },
 ];
 
 function singleSourceDenies(cmd: string): boolean {

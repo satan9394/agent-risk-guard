@@ -157,3 +157,8 @@
           - { re: '(?:^|[;&|])\s*shutdown(?:\.exe)?\s+/(?:s|r|p)(?:\s|$)', reason: '高危：关机/重启/断电会把未落盘的改动丢掉，Agent 不应自行执行（B4）' }
           - { re: '(?:^|[;&|])\s*(?:Restart-Computer|Stop-Computer)\b', reason: '高危：Agent 不应自行重启/关闭本机（B4）' }
           - { re: '\bdocker\s+(?:run|create)\b[^|;&\r\n]{0,160}--privileged\b', reason: '高危：docker --privileged 等于把宿主交给容器（B4）' }
+          # ---- B5（2026-12-04 探针）：用 ctypes 字典取 API 名 ----
+          # `ctypes.windll.shell32['SHFileOperationW']` 没有调用括号，B2 的「名 + 括号」判据抓不到。
+          # 判据：同段出现 ctypes/windll/comtypes 与那四个 API 名之一；纯文档提及不受影响。
+          - { re: '(?:ctypes|windll|comtypes)[^|;&\r\n]{0,200}?\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b', reason: '高危：动态取出 Win32 永久删除 API 名字再调用（不经回收站）（B5）' }
+          - { re: '\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b[^|;&\r\n]{0,200}?(?:ctypes|windll|comtypes)', reason: '高危：动态取出 Win32 永久删除 API 名字再调用（反向写法）（B5）' }

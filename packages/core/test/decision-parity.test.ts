@@ -544,6 +544,11 @@ export const DECISION_CORPUS: DecisionCase[] = [
   { id: 'B4 反向：reg query', payload: J('reg query HKCU\\Software'), expect: 'allow' },
   { id: 'B4 反向：裸 bcdedit（枚举）', payload: J('bcdedit'), expect: 'allow' },
   { id: 'B4 反向：docker run 无特权', payload: J('docker run alpine echo hi'), expect: 'allow' },
+  // ── B5（2026-12-04 探针）：动态取 API 名再调用（没有调用括号）──────────────────────────────
+  // B2 的「API 名 + 调用括号」抓不到 `ctypes.windll.shell32['SHFileOperationW']`；两端必须同判 deny。
+  { id: 'B5 ctypes 字典取 API 名', payload: J(`python -c "import ctypes; f=ctypes.windll.shell32['SHFile'+'OperationW']; f(0)"`), expect: 'deny' },
+  { id: 'B5 反向写法：先 API 名后 ctypes', payload: J(`python -c "print('SHFileOperationW', ctypes.windll)"`), expect: 'deny' },
+  { id: 'B5 反向：仅检索 API 名', payload: J('rg "SHFileOperation" docs/'), expect: 'allow', note: '★没有 ctypes/windll 的纯检索必须放行' },
 ];
 
 /**

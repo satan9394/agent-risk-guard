@@ -199,6 +199,9 @@ run_case "python $TMPD/rmtree.py" deny
 # 换拼法删除：.NET Delete() / fs-extra remove()
 run_case "pwsh -File $TMPD/dotnet.ps1" deny
 run_case "node $TMPD/fsremove.js" deny
+# ---- B5（2026-12-04）：动态取 API 名再调用（没有调用括号）----
+run_case 'python -c "import ctypes; f=ctypes.windll.shell32['"'"'SHFileOperationW'"'"']; f(0)"' deny
+run_case 'python -c "import ctypes; getattr(ctypes.windll.shell32,'"'"'SHFile'"'"'+'"'"'OperationW'"'"')(0)"' deny
 run_case "python $TMPD/safe.py" allow
 run_case "python $TMPD/ok.py" allow
 run_case 'rg "SHFileOperation" docs/' allow

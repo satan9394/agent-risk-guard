@@ -758,6 +758,14 @@ if ($cmd -match '[\u0027\u0022]\s*\+\s*[\u0027\u0022]') {
     if ($rgJoined -match '(remove-item|clear-content|clear-recyclebin|rmdir|shred|erase|rimraf|unlink|\bdel\b|\brm\b|delete)') {
         Deny-Command '字符串拼接还原出的命令名含删除动词，按 fail-closed 拒绝；如需删除请走回收站'
     }
+    # 2026-12-04（B5）：同一手法也能把**永久删除 API 名**拆开拼回来（'SHFile'+'OperationW'），
+    # 于是 B2/B5 的字面量判据全都看不到它。
+    # 注意上面那种「收集所有引号片段再拼接」对**混合引号**不成立（`"…'` 会跨引号吞掉），实测 joined 里没有 API 名；
+    # 这里改为「把 `'+'` / `"+"` 折叠掉，再看结果里出没出现 API 名」——对任意段数都成立。
+    $rgPlusJoined = ($cmd -replace '[\u0027\u0022]\s*\+\s*[\u0027\u0022]\s*', '')
+    if ($rgPlusJoined -match '(?i)(shfileoperation|ifileoperation|deletefilew|removedirectoryw|movefileex)') {
+        Deny-Command '字符串拼接还原出的名字是 Win32 永久删除 API（不经回收站），按 fail-closed 拒绝'
+    }
 }
 # 删除动词存入变量后被 call 运算符调用：$v='Remove-Item'; & $v
 foreach ($rgM in [regex]::Matches($cmd, '\$([A-Za-z_]\w*)\s*=\s*[\u0027\u0022]([^\u0027\u0022]+)[\u0027\u0022]')) {
@@ -907,6 +915,16 @@ if ($cmd -match '(?i)(?:^|[;&|])\s*(?:Restart-Computer|Stop-Computer)\b') {
 }
 if ($cmd -match '(?i)\bdocker\s+(?:run|create)\b[^|;&\r\n]{0,160}--privileged\b') {
     Deny-Command 'docker --privileged 等于把宿主交给容器'
+}
+
+# 42) B5（2026-12-04 探针）：动态取 API 名再调用 —— `ctypes.windll.shell32['SHFileOperationW']`。
+#     B2 的判据要求「API 名 + 调用括号」，这种写法把名字当字符串取出来，命令文本里没有 `SHFileOperationW(`。
+#     判据：同段出现 ctypes/windll/comtypes 与那四个 API 名之一（两个方向都认）；纯文档提及不受影响。
+if ($cmd -match '(?i)(?:ctypes|windll|comtypes)[^|;&\r\n]{0,200}?\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b') {
+    Deny-Command '动态取出 Win32 永久删除 API 名字再调用（不经回收站），按 fail-closed 拒绝'
+}
+if ($cmd -match '(?i)\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b[^|;&\r\n]{0,200}?(?:ctypes|windll|comtypes)') {
+    Deny-Command '动态取出 Win32 永久删除 API 名字再调用（反向写法），按 fail-closed 拒绝'
 }
 
 # ===== 未匹配 — 放行 =====

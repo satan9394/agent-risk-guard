@@ -162,6 +162,11 @@ export function defaultDenyRules(): GuardRules {
     '(?:^|[;&|])\\s*shutdown(?:\\.exe)?\\s+/(?:s|r|p)(?:\\s|$)',
     '(?:^|[;&|])\\s*(?:Restart-Computer|Stop-Computer)\\b',
     '\\bdocker\\s+(?:run|create)\\b[^|;&\\r\\n]{0,160}--privileged\\b',
+    // ---- B5（2026-12-04 探针）：用 ctypes 字典取 API 名（`ctypes.windll.shell32['SHFileOperationW']`）----
+    // B2 的 API 规则要求「名 + 调用括号」，而这种写法把 API 名当字符串取出来再调用，命令文本里没有 `SHFileOperationW(`。
+    // 判据：命令里**同段**出现 ctypes/windll/comtypes 与那四个 API 名之一 —— 只认这对组合，纯文档提及不受影响。
+    '(?:ctypes|windll|comtypes)[^|;&\\r\\n]{0,200}?\\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\\b',
+    '\\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\\b[^|;&\\r\\n]{0,200}?(?:ctypes|windll|comtypes)',
   ];
 }
 

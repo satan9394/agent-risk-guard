@@ -613,6 +613,11 @@ function detectDynamicExec(s: string): Block | null {
     const frags = [...norm.matchAll(/['"]([^'"]*)['"]/g)].map((m) => m[1]).join("").toLowerCase()
     if (new RegExp(DELETION_VERBS).test(frags))
       return { policy: P.PERMANENT_DELETE_POWERSHELL, reason: "Concatenated string resolves to a deletion verb (fail-closed). Use the trash tool instead." }
+    // 2026-12-04（B5）：同一手法也能把永久删除 API 名拆开拼回来（'SHFile'+'OperationW'）。
+    // 用「折叠 `'+'` / `"+"` 后再找 API 名」而不是「收集片段再 join」——后者在混合引号下会跨引号吞字。
+    const plusJoined = norm.replace(/['"]\s*\+\s*['"]\s*/g, "")
+    if (/(shfileoperation|ifileoperation|deletefilew|removedirectoryw|movefileex)/i.test(plusJoined))
+      return { policy: P.PERMANENT_DELETE_API, reason: "Concatenated string resolves to a Win32 permanent-deletion API name (fail-closed). Use the trash tool." }
   }
   // (c) 删除动词存入变量/字面量后被 call 运算符调用：& $v / . 'Remove-Item'
   for (const m of norm.matchAll(/\$([A-Za-z_]\w*)\s*=\s*['"]([^'"]+)['"]/g)) {
@@ -694,6 +699,21 @@ function detectScriptDeletion(s: string): Block | null {
     return {
       policy: P.SCRIPT_INDIRECTION,
       reason: "Executed script contains a deletion that skips the recycle bin (.NET Delete() / fs-extra remove / rimraf / shutil / os.*) - fail-closed.",
+    }
+  return null
+}
+
+// B5（2026-12-04 探针）：动态取 API 名再调用 —— `ctypes.windll.shell32['SHFileOperationW']`。
+// B2 的判据要求「API 名 + 调用括号」，这种写法把名字当字符串取出来再调用，命令文本里没有 `SHFileOperationW(`。
+// 判据：同段出现 ctypes/windll/comtypes 与那四个 API 名之一（两个方向都认）。允许跨行（脚本内容里常跨行）。
+const DYNAMIC_API_NAME =
+  /(?:ctypes|windll|comtypes)[\s\S]{0,200}?\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b|\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b[\s\S]{0,200}?(?:ctypes|windll|comtypes)/i
+
+function detectDynamicApiName(s: string): Block | null {
+  if (DYNAMIC_API_NAME.test(s))
+    return {
+      policy: P.PERMANENT_DELETE_API,
+      reason: "Win32 permanent-deletion API fetched by name at runtime (ctypes/windll/comtypes) - fail-closed. Use the trash tool.",
     }
   return null
 }
@@ -783,6 +803,9 @@ function analyzeCommand(command: string, baseDir = process.cwd()): AR {
   // B4：系统篡改族 + 容器特权，同样在**完整命令**上判（前缀可能是 sudo/&& 等）
   const tamperHit = detectSystemTamper(cmd)
   if (tamperHit) return { blocked: true, policy: tamperHit.policy, reason: tamperHit.reason, command }
+  // B5：动态取 API 名（`ctypes.windll.shell32['SHFileOperationW']`），B2 的「名+括号」判据抓不到
+  const dynApi = detectDynamicApiName(cmd)
+  if (dynApi) return { blocked: true, policy: dynApi.policy, reason: dynApi.reason, command }
   // 2026-12-04 事件：命令文本干净、删除逻辑在被解释器执行的文件里 → 读文件再判一次
   const scriptHit = detectScriptIndirection(cmd, baseDir)
   if (scriptHit) return { blocked: true, policy: scriptHit.policy, reason: scriptHit.reason, command }

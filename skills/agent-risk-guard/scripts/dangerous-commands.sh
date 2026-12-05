@@ -720,6 +720,12 @@ if printf '%s' "$cmd" | grep -qE "['\"]\s*\+\s*['\"]"; then
     if printf '%s' "$joined" | grep -qE '(remove-item|clear-content|clear-recyclebin|rmdir|shred|erase|rimraf|unlink|delete|(^|[^[:alnum:]_-])(rd|rm|del|ri)([^[:alnum:]_-]|$))'; then
         deny_command "Concatenated string resolves to a deletion verb (fail-closed)."
     fi
+    # 2026-12-04（B5）：同一手法能把永久删除 API 名拆开拼回来（'SHFile'+'OperationW'），B2/B5 的字面量判据看不到。
+    # 上面那种「收集引号片段再拼接」对**混合引号**不成立（`"…'` 会跨引号吞掉），故这里把 `'+'`/`"+"` 折叠后整体找 API 名。
+    plus_joined=$(printf '%s' "$cmd" | sed -E "s/['\"]\s*\+\s*['\"]//g")
+    if printf '%s' "$plus_joined" | grep -qiE '(shfileoperation|ifileoperation|deletefilew|removedirectoryw|movefileex)'; then
+        deny_command "Concatenated string resolves to a Win32 permanent-deletion API name (fail-closed)."
+    fi
 fi
 
 # 20) F18 回收站清空（对齐 ps1 段 T11/Finding 18 与 DSH patch；2026-09-27 实测 sh 端此前**完全缺失**
@@ -819,6 +825,16 @@ if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*(Restart-Computer|Stop-C
 fi
 if printf '%s' "$cmd" | grep -qiE 'docker[[:space:]]+(run|create)[^|;&]{0,160}--privileged([[:space:]]|$)'; then
     deny_command "docker --privileged hands the host to the container."
+fi
+
+# 26) B5（2026-12-04）：动态取 API 名再调用 —— `ctypes.windll.shell32['SHFileOperationW']`。
+#     与 core defaultDenyRules() B5 段 / ps1 段 42 / DSH patch B5 / 插件 detectDynamicApiName 同源。
+#     POSIX ERE 没有 lookahead，故写成「两个方向各一条」的顺序匹配。
+if printf '%s' "$cmd" | grep -qiE '(ctypes|windll|comtypes)[^|;&]{0,200}(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)([^A-Za-z0-9_]|$)'; then
+    deny_command "Dynamically fetched Win32 permanent-deletion API name - fail-closed."
+fi
+if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)([^A-Za-z0-9_]|$)[^|;&]{0,200}(ctypes|windll|comtypes)'; then
+    deny_command "Dynamically fetched Win32 permanent-deletion API name (reverse form) - fail-closed."
 fi
 
 # 25) B2-sh（2026-12-04 补齐）：读「被解释器执行的脚本内容」，判据与 ps1 段 39 同源。
