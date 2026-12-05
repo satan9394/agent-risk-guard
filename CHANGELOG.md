@@ -23,6 +23,16 @@
   绝对路径解释器、`require('fs')` 拼法与 `SetFileInformationByHandle` 仍未覆盖。
   矩阵与逐条依据见 `tasks/orchestrator/oracle-diff-20261205/`。
 
+### Fixed
+
+- **脚本载体与 API 族的永久删除判据补齐（2026-12-05，差分反馈第 1 批）**。ps1 / sh / OpenCode 插件 /
+  单源 / DSH patch 同批补：解释器绝对路径与 `python.exe` 形态、`cscript`/`wscript`/`perl`/`ruby`/`php`、
+  `cmd /c *.cmd` 操作数、`.vbs` 的 `FileSystemObject.Delete*`、`require('fs').unlinkSync` 拼法、
+  `SetFileInformationByHandle` / `FILE_DISPOSITION_INFO` / `FILE_FLAG_DELETE_ON_CLOSE`。
+  三引擎差分重跑：21 条绕过向量从 allow 全部转为 deny，`FOF_ALLOWUNDO` 对照组仍 allow；
+  剩余 16 条缺口全部在六族（云 9 / 服务 2 / 取证 1 / 进程 1 / 发布 2 / 取回执行 1）。
+  证据 `tasks/orchestrator/oracle-diff-20261205/fix-matrix.json`。
+
 ### Changed
 
 - **磁盘类的判据统一成「必须指向设备节点」（2026-12-05）**。三条只读形态原先被误拦：`fdisk -l`、`parted -l`、

@@ -115,8 +115,9 @@
 - [ ] **差分缺口 16 条（2026-12-05 待补）**：云与 IaC 9（terraform destroy/apply -destroy/state rm、
   aws s3 rb/ec2 terminate、gcloud projects/compute delete、az group/vm delete）、系统服务 2（`sc delete`、
   `systemctl disable`）、取证 1（`wevtutil cl`）、进程 1（`killall -9`）、发布 2（`npm publish`、
-  `cargo publish`）、取回执行 1（`nc -e`）。绕过面另有三类：`.cmd/.vbs/.pl` 载体、绝对路径解释器、
-  `require('fs')` 拼法、`SetFileInformationByHandle`。每条按「改前放行、改后拒绝 + 只读对照」落地。
+  `cargo publish`）、取回执行 1（`nc -e`）。绕过面已于同日收口：`.cmd/.vbs/.pl` 载体、绝对路径解释器、
+  `require('fs')` 拼法、`SetFileInformationByHandle` 全部从 allow 转 deny；剩余只有上述六族。
+  每条按「改前放行、改后拒绝 + 只读对照」落地。
 
 **做法要求**（与既有纪律一致）：只改单源 `defaultDenyRules()` 并同步四个引擎 + DSH patch + 语料，
 `rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；

@@ -788,7 +788,7 @@ fi
 #     事件：python purge-recycle-selected.py 直接调 SHFileOperationW（不带 FOF_ALLOWUNDO）清空回收站，
 #     命令字符串里没有删除动词 ⇒ 旧判据全放行。判据：命令行或「被解释器执行的文件」出现不可逆删除 API 即拒；
 #     SHFileOperation 只有 fFlags 赋值里含 FOF_ALLOWUNDO 才当回收站删除放行。
-if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT'; then
+if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT|(SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)'; then
     deny_command "Direct permanent-deletion API (SHFileOperation without ALLOWUNDO / IFileOperation / DeleteFileW) blocked."
 fi
 
@@ -835,10 +835,10 @@ fi
 # 26) B5（2026-12-04）：动态取 API 名再调用 —— `ctypes.windll.shell32['SHFileOperationW']`。
 #     与 core defaultDenyRules() B5 段 / ps1 段 42 / DSH patch B5 / 插件 detectDynamicApiName 同源。
 #     POSIX ERE 没有 lookahead，故写成「两个方向各一条」的顺序匹配。
-if printf '%s' "$cmd" | grep -qiE '(ctypes|windll|comtypes)[^|;&]{0,200}(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)([^A-Za-z0-9_]|$)'; then
+if printf '%s' "$cmd" | grep -qiE '(ctypes|windll|comtypes)[^|;&]{0,200}(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW|SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)([^A-Za-z0-9_]|$)'; then
     deny_command "Dynamically fetched Win32 permanent-deletion API name - fail-closed."
 fi
-if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)([^A-Za-z0-9_]|$)[^|;&]{0,200}(ctypes|windll|comtypes)'; then
+if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW|SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)([^A-Za-z0-9_]|$)[^|;&]{0,200}(ctypes|windll|comtypes)'; then
     deny_command "Dynamically fetched Win32 permanent-deletion API name (reverse form) - fail-closed."
 fi
 
@@ -869,7 +869,7 @@ _xext='(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'
 # 2026-12-04（#4）：候选不再要求脚本扩展名（`python x.txt` 也会被执行）；
 # 像不像路径在下面对 stdin 过滤时按 `.` `/` 判。
 _xrx="\"[^\"]+\"|${_sq}[^${_sq}]+${_sq}|[^[:space:]\"${_sq};&|<>]+"
-if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|command)[[:space:]]+)*(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]' 2>/dev/null \
+if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|command)[[:space:]]+)*(([A-Za-z]:)?[^[:space:]";&|<>]*/)?(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun|cscript|wscript|perl|ruby|php)(\.exe)?[[:space:]]' 2>/dev/null \
    || printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*(source|\.)[[:space:]]+[^[:space:]]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)' 2>/dev/null; then
     # 第二个条件是 dot-source / source（`source x.sh` / `. x.sh`）——那也是「执行这个文件」。
     # 点号后必须紧跟空白，所以 `.gitignore`、`./run.sh` 不会被当成执行（2026-12-04 探针：这层原先两端都没有）。
@@ -935,13 +935,13 @@ $_cds"
                 *)  _fa="$PWD/$_f" ;;
             esac
             case "$_fa" in *agent-risk-guard*) continue ;; esac
-            if grep -qiE '(IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT' "$_f" 2>/dev/null; then
+            if grep -qiE '(IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT|(SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)' "$_f" 2>/dev/null; then
                 deny_command "Executed script $_f calls a permanent-deletion API - fail-closed."
             fi
             if grep -qiE 'SHFileOperationW?[[:space:]]*\(' "$_f" 2>/dev/null && ! grep -qiE 'fFlags[[:space:]]*=[^\r\n]*FOF_ALLOWUNDO' "$_f" 2>/dev/null; then
                 deny_command "Executed script $_f calls SHFileOperation without FOF_ALLOWUNDO (permanent delete) - fail-closed."
             fi
-            if grep -qiE '(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\(|remove|removeSync)|removeSync|rimraf|remove-item[^|;&]*-(recurse|force)|rm[[:space:]]+-[a-z]*[rf])' "$_f" 2>/dev/null; then
+            if grep -qiE '(shutil\.rmtree|os\.(remove|unlink|rmdir)|require\([^)]*fs[^)]*\)[[:space:]]*\.[[:space:]]*(rmSync|unlinkSync|rmdirSync|unlink|rm|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\(|remove|removeSync)|removeSync|rimraf|remove-item[^|;&]*-(recurse|force)|rm[[:space:]]+-[a-z]*[rf]|filesystemobject.*\.[[:space:]]*delete(file|folder)?|(^|[^[:alnum:]_])unlink[[:space:]]+|(^|[[:space:];&|])del[[:space:]]+/[fqs]|(^|[[:space:];&|])rd[[:space:]]+/s|(^|[[:space:];&|])rmdir[[:space:]]+/s)' "$_f" 2>/dev/null; then
                 deny_command "Executed script $_f contains a deletion that skips the recycle bin - fail-closed."
             fi
             if grep -qiE '(\[system\.io\.(file|directory)(info)?\][[:space:]]*::[[:space:]]*delete|(file|directory|fileinfo|directoryinfo)\.delete[[:space:]]*\()' "$_f" 2>/dev/null; then

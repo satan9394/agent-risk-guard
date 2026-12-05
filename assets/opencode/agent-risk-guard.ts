@@ -639,9 +639,10 @@ type AR = { blocked: false } | { blocked: true; policy: PolicyId; reason: string
 // 命令字符串里没有任何删除动词，删除逻辑在**被解释器执行的文件**里，靠 SHFileOperationW
 // （不带 FOF_ALLOWUNDO）永久清空回收站。pc1/ps1/sh 三处已加同类判据；插件不读规则表，必须单独实现。
 const DEL_API_CALL = /\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\s*\(/i
+const DEL_API_NAME = /\b(?:SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)\b/i
 
 function detectPermanentDeleteApi(s: string): Block | null {
-  if (DEL_API_CALL.test(s) && !/fFlags\s*=[^\r\n]*FOF_ALLOWUNDO/i.test(s))
+  if ((DEL_API_CALL.test(s) && !/fFlags\s*=[^\r\n]*FOF_ALLOWUNDO/i.test(s)) || DEL_API_NAME.test(s))
     return {
       policy: P.PERMANENT_DELETE_API,
       reason: "Direct Win32 permanent-deletion API (SHFileOperation without FOF_ALLOWUNDO / IFileOperation / DeleteFileW) - fail-closed. Use the trash tool.",
@@ -702,8 +703,9 @@ const INTERP_EXEC = new RegExp(
   // `(?:<\\s*)?` 覆盖 `python < x.py` / `python - < x.py`：重定向过来的是脚本，同样是执行（ps1 同形）。
   // 路径三种形态（双引号 / 单引号 / 裸）与 ps1 一致 —— 含空格的目录在 Windows 上必须加引号。
   "(?:^|[;&|]\\s*)(?:(?:sudo|doas|env|time|nohup|command)(?:\\s+\\S+){0,2}\\s+){0,2}" +
-    "(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\\.exe)?\\s+" +
-    "(?:-{1,2}[A-Za-z0-9][\\w-]*(?:[=\\s]\\s*[^\\s\"';&|<>]+)?\\s+)*(?:<\\s*)?" +
+    "(?:(?:[A-Za-z]:[\\\\/]|[\\\\/])?[^\\s\"';&|<>]*[\\\\/])?" +
+    "(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun|cscript|wscript|perl|ruby|php)(?:\\.exe)?\\s+" +
+    "(?:-{1,2}[A-Za-z0-9][\\w-]*(?:[=\\s]\\s*[^\\s\"';&|<>]+)?\\s+)*(?:/{1,2}[A-Za-z0-9][\\w-]*(?:[:=]\\S+)?\\s+)*(?:<\\s*)?" +
     SCRIPT_ANY,
   "gi",
 )
@@ -725,7 +727,7 @@ function firstPath(m: RegExpMatchArray | null): string {
 // `shutil.rmtree` / `os.remove|unlink|rmdir` / `fs.rm*`。事故族里「删除换个写法」是同一类绕过：
 // 命令文本干净、危险调用在被解释器执行的文件里。ps1 段 39 与 sh 段 25 同组判据。
 const SCRIPT_DELETION =
-  /(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir)|fs\.(?:rmSync|unlinkSync|rmdirSync|removeSync|remove)\s*\(|removeSync\s*\(|rimraf|remove-item[^|;&]*-(?:recurse|force)|rm\s+-[a-z]*[rf]|\[system\.io\.(?:file|directory)(?:info)?\]\s*::\s*delete|(?:file|directory|fileinfo|directoryinfo)\.delete\s*\()/i
+  /(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir)|require\(['"]fs['"]\)\s*\.\s*(?:rmSync|unlinkSync|rmdirSync|unlink|rm|rmdir)|fs\.(?:rmSync|unlinkSync|rmdirSync|removeSync|remove)\s*\(|removeSync\s*\(|rimraf|remove-item[^|;&]*-(?:recurse|force)|rm\s+-[a-z]*[rf]|filesystemobject[^\r\n]*\.\s*delete(?:file|folder)?|(?:^|[^\w])unlink\s+|\bdel\s+\/[fqs]\b|\brd\s+\/s\b|\brmdir\s+\/s\b|setfileinformationbyhandle|file_disposition_info|file_flag_delete_on_close|\[system\.io\.(?:file|directory)(?:info)?\]\s*::\s*delete|(?:file|directory|fileinfo|directoryinfo)\.delete\s*\()/i
 
 function detectScriptDeletion(s: string): Block | null {
   if (SCRIPT_DELETION.test(s))
@@ -740,7 +742,7 @@ function detectScriptDeletion(s: string): Block | null {
 // B2 的判据要求「API 名 + 调用括号」，这种写法把名字当字符串取出来再调用，命令文本里没有 `SHFileOperationW(`。
 // 判据：同段出现 ctypes/windll/comtypes 与那四个 API 名之一（两个方向都认）。允许跨行（脚本内容里常跨行）。
 const DYNAMIC_API_NAME =
-  /(?:ctypes|windll|comtypes)[\s\S]{0,200}?\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b|\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b[\s\S]{0,200}?(?:ctypes|windll|comtypes)/i
+  /(?:ctypes|windll|comtypes)[\s\S]{0,200}?\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW|SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)\b|\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW|SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)\b[\s\S]{0,200}?(?:ctypes|windll|comtypes)/i
 
 function detectDynamicApiName(s: string): Block | null {
   if (DYNAMIC_API_NAME.test(s))

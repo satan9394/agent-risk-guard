@@ -142,6 +142,7 @@
           # ---- B2（2026-12-04 事件）：Win32/COM 永久删除 API ----
           - { re: '\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\s*\(', reason: '高危：直接调用 Win32 永久删除 API（SHFileOperation 无 ALLOWUNDO / IFileOperation / DeleteFileW），删除请走回收站（B2）' }
           - { re: '\bMOVEFILE_DELAY_UNTIL_REBOOT\b', reason: '高危：注册重启后删除（MoveFileEx DELAY_UNTIL_REBOOT），不可恢复（B2）' }
+          - { re: '\b(?:SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)\b', reason: '高危：直接调用 Win32 文件处置 API（SetFileInformationByHandle / FILE_DISPOSITION_INFO / FILE_FLAG_DELETE_ON_CLOSE），不经回收站（B2）' }
           # ---- B3（2026-12-04）：PowerShell -EncodedCommand 族（base64 载荷无法静态验证）----
           # 与 B2 同思路：命令文本干净、危险内容在载荷里。判据只认「解释器 + 编码命令开关」，
           # 别名按 PowerShell 的无歧义前缀枚举，避免 -e 命中 -ExecutionPolicy 这类正常参数。
@@ -160,8 +161,8 @@
           # ---- B5（2026-12-04 探针）：用 ctypes 字典取 API 名 ----
           # `ctypes.windll.shell32['SHFileOperationW']` 没有调用括号，B2 的「名 + 括号」判据抓不到。
           # 判据：同段出现 ctypes/windll/comtypes 与那四个 API 名之一；纯文档提及不受影响。
-          - { re: '(?:ctypes|windll|comtypes)[^|;&\r\n]{0,200}?\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b', reason: '高危：动态取出 Win32 永久删除 API 名字再调用（不经回收站）（B5）' }
-          - { re: '\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b[^|;&\r\n]{0,200}?(?:ctypes|windll|comtypes)', reason: '高危：动态取出 Win32 永久删除 API 名字再调用（反向写法）（B5）' }
+          - { re: '(?:ctypes|windll|comtypes)[^|;&\r\n]{0,200}?\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW|SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)\b', reason: '高危：动态取出 Win32 永久删除 API 名字再调用（不经回收站）（B5）' }
+          - { re: '\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW|SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)\b[^|;&\r\n]{0,200}?(?:ctypes|windll|comtypes)', reason: '高危：动态取出 Win32 永久删除 API 名字再调用（反向写法）（B5）' }
           # ---- B6（2026-12-04 探针）：不是删除动词、但同样不可逆丢数据 ----
           - { re: '(?:^|[;&|])\s*vssadmin(?:\.exe)?\s+delete\s+(?:shadows|catalog)\b', reason: '高危：删卷影副本，删完无法回滚（B6）' }
           - { re: '(?:^|[;&|])\s*wbadmin(?:\.exe)?\s+delete\s+(?:catalog|backup|systemstatebackup)\b', reason: '高危：删备份目录/备份集（B6）' }
