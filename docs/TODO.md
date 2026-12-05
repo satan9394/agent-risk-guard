@@ -43,6 +43,12 @@
   本轮**未**单独跑 PTC 会话取证：`dsh headless` 用的 headless profile 没有 dsh-ops（无 `run_code`），
   而 web profile 的 ops-ptc 只能从 GUI 驱动；结论基于 0.2.2-rc.2 安装包源码。真实 PTC 会话复验仍待一次
   「web profile + ops-ptc」的会话。
+- [x] **`workspace-write` 能不能收口（2026-12-04 实测，结论：不采用）**：引擎级对照 + `dsh headless --patch`
+  端到端都跑了。机制可用（干净目录上写工作区成功、写用户目录拒、`git status` 正常），但**本仓工作区缺调用者
+  显式 `FullControl` ACE**，`grantWrite` 报 `SetNamedSecurityInfoW failed (Win32 5)`，且授权失败会让**全部**
+  工具调用失败（实测 0/4，不是降级放行）。裁决与重开条件见 `docs/decisions.md` 2026-12-04 那行，证据与复现
+  命令见 `tasks/orchestrator/DSH_SANDBOX_PROBE_20261204.md`。三个日常 profile 维持 `danger-full-access` +
+  `approval: never`，机器级拦截仍由 `deny-risk-commands` 承担。
 
 ## 本地 Agent 适配审计遗留（2026-12-03）
 
@@ -96,6 +102,12 @@
 - **Pattern Policy 不是 Capability Policy**：这是仓库 `AGENTS.md` 写明的前提。规则是正则，
   它拦「已知的危险形态」，不承诺「一切危险都拦得住」。真正的边界在宿主权限与沙箱（DSH 的
   `danger-full-access`、WorkBuddy 的 sandbox、Cursor 的 approval 层）。
+- **`RG_STRICT` 默认关闭的「严格包」：REJECT（2026-12-04 裁决）**。设想是把 `--purge`/`--wipe`/`--clean-all`、
+  `unzip -o` 覆盖、`tar -x` 到已有目录、`mv` 覆盖已有文件收进一个 `RG_STRICT=1` 才启用的集合。不做的理由与上面
+  两条同一条政策轴：这些动作在日常开发里高频出现（包管理器清缓存、解包到已有目录、覆盖式搬运），
+  拦住它们产生的过拦与「多一次确认」的成本，大于它挡下的残余风险；而且它仍然只是正则，换一批工具就失效。
+  **真要防这一层，方向是能力层（沙箱/权限/回收站），不是加规则**。重开条件：出现真实的、由这类命令造成的数据损失，
+  再按个案补规则，而不是上「严格包」。
 
 **已补掉的（本轮）**：MCP 工具面（Claude `mcp__.*` + `onFailure:block`、Cursor `beforeMCPExecution`）、
 非脚本扩展名的执行（`python x.txt`）、未登记 Agent 的覆盖扫描（`scripts/check-agent-coverage.ts`）。
