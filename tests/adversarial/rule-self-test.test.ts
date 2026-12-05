@@ -134,7 +134,7 @@ const CASES: RuleCase[] = [
   },
   // ---- B1（2026-12-04 覆盖率探针）：数据库破坏 + 容器编排 ----
   {
-    ruleFragment: 'DROP\\s+(?:DATABASE|SCHEMA)',
+    ruleFragment: 'DROP\\s+(?:DATABASE|SCHEMA|TABLE)',
     positive: ['mysql -e "DROP DATABASE prod"', 'psql -c "TRUNCATE users CASCADE"', 'mariadb -e "DROP SCHEMA app"'],
     // 裸词必须放行：本仓库自己的文档与提交信息里到处是这些词
     negative: ['mysql -e "SHOW DATABASES"', 'psql -c "SELECT * FROM users"', 'git commit -m "docs: 补 DROP DATABASE 规则说明"'],
@@ -257,6 +257,41 @@ const CASES: RuleCase[] = [
     ruleFragment: '(?:nc|ncat|netcat)',
     positive: ['nc -e cmd.exe 192.0.2.1 4444', 'ncat -e /bin/sh host 4444'],
     negative: ['nc -z host 443', 'nc -l 8080'],
+  },
+  {
+    ruleFragment: 'DROP\\s+(?:DATABASE|SCHEMA|TABLE)',
+    positive: ['mysql -e "DROP TABLE users"', 'psql -c "DROP TABLE users"'],
+    negative: ['git commit -m "docs: DROP TABLE note"', 'mysql -e "SELECT 1"'],
+  },
+  {
+    ruleFragment: '\\bdb\\.',
+    positive: ['mongo --eval "db.users.drop()"'],
+    negative: ['mongo --eval "db.users.find()"'],
+  },
+  {
+    ruleFragment: '(?:^|[;&|\\r\\n])\\s*format\\s+[A-Za-z]:',
+    positive: ['format D:'],
+    negative: ['echo "format D: is forbidden"', 'Get-Command format'],
+  },
+  {
+    ruleFragment: 'cloudformation\\s+delete-stack',
+    positive: ['aws cloudformation delete-stack --stack-name app'],
+    negative: ['aws cloudformation list-stacks'],
+  },
+  {
+    ruleFragment: 'rds\\s+delete-db-instance',
+    positive: ['aws rds delete-db-instance --db-instance-identifier db --skip-final-snapshot'],
+    negative: ['aws rds describe-db-instances'],
+  },
+  {
+    ruleFragment: 'dynamodb\\s+delete-table',
+    positive: ['aws dynamodb delete-table --table-name t'],
+    negative: ['aws dynamodb list-tables'],
+  },
+  {
+    ruleFragment: 'az\\b[^|;&\\r\\n]*\\bresource\\s+delete',
+    positive: ['az resource delete --ids /subscriptions/x'],
+    negative: ['az resource show --ids /subscriptions/x'],
   },
 ];
 

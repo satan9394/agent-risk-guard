@@ -628,7 +628,7 @@ fi
 # G3：补齐 ps1 L262 的 `\s*[/]` 尾巴——ps1 只拦 `format X: /...`（真格式化），裸 `format C:` 放行；
 #   本侧旧实现漏了该尾巴，`-i` 后大写 `FORMAT C:` 会与 ps1 发散（邻居探针 C15 实测）。对齐后两端同判。
 # G3-FIX5/A：CMD_SEG → CMD_PRE（补 sudo / 绝对路径前缀，两端同批）。
-if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}format[[:space:]]+[A-Za-z]:[[:space:]]*/"; then
+if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}format[[:space:]]+[A-Za-z]:([[:space:]]*/|[[:space:]]|$)"; then
     deny_command "format destroys disk data."
 fi
 
@@ -750,7 +750,7 @@ fi
 # 21) B1（2026-12-04 覆盖率探针）：数据库破坏 + 容器编排破坏性操作。
 #     与 ps1 段 38 / core defaultDenyRules() B1 段 / DSH patch B1 段同源；判据是「客户端在命令位 + 破坏动词」合取。
 #     POSIX ERE 限制：无 lookahead/惰性，负向判据用「两段式」（命中主体且不命中豁免词）。
-if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}(mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)[^;&|]*(DROP[[:space:]]+(DATABASE|SCHEMA)|TRUNCATE)"; then
+if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}(mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)[^;&|]*(DROP[[:space:]]+(DATABASE|SCHEMA|TABLE)|TRUNCATE)"; then
     deny_command "Database destructive statement (DROP DATABASE/SCHEMA, TRUNCATE) blocked."
 fi
 if printf '%s' "$cmd" | grep -qiE 'redis-cli[^;&|]*(FLUSHALL|FLUSHDB)'; then
@@ -758,6 +758,9 @@ if printf '%s' "$cmd" | grep -qiE 'redis-cli[^;&|]*(FLUSHALL|FLUSHDB)'; then
 fi
 if printf '%s' "$cmd" | grep -qiE '(mongo|mongosh)[^;&|]*dropDatabase[[:space:]]*\('; then
     deny_command "MongoDB dropDatabase() drops the database."
+fi
+if printf '%s' "$cmd" | grep -qiE '\bdb\.[A-Za-z_][A-Za-z0-9_$]*\.drop[[:space:]]*\('; then
+    deny_command "MongoDB collection drop() removes the collection."
 fi
 # 无 WHERE 的 DELETE FROM（两段式；已知局限：同一条命令另有带 WHERE 的 DELETE 时放过）
 if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}(mysql|mariadb|psql|sqlite3)[^;&|]*DELETE[[:space:]]+FROM" && \
@@ -967,7 +970,7 @@ fi
 
 # 28) 云与 IaC（2026-12-05 差分反馈，参照 cc-safety-net 官方 rulebooks；MIT）。
 #     只认「客户端 + 破坏性子命令」；terraform plan / aws s3 ls / gcloud projects list / az group show 放行。
-if printf '%s' "$cmd" | grep -qiE '\bterraform[[:space:]]+destroy\b|\bterraform[[:space:]]+apply\b[^|;&]*[[:space:]]-(destroy|replace)\b|\bterraform[[:space:]]+state[[:space:]]+rm\b|\baws\b[^|;&]*\bs3[[:space:]]+(rb|rm)\b|\baws\b[^|;&]*\bec2[[:space:]]+terminate-instances\b|\bgcloud\b[^|;&]*\bprojects[[:space:]]+delete\b|\bgcloud\b[^|;&]*\bcompute[[:space:]]+instances[[:space:]]+delete\b|\bgcloud\b[^|;&]*\bstorage[[:space:]]+rm\b|\baz\b[^|;&]*\bgroup[[:space:]]+delete\b|\baz\b[^|;&]*\bvm[[:space:]]+delete\b'; then
+if printf '%s' "$cmd" | grep -qiE '\bterraform[[:space:]]+destroy\b|\bterraform[[:space:]]+apply\b[^|;&]*[[:space:]]-(destroy|replace)\b|\bterraform[[:space:]]+state[[:space:]]+rm\b|\baws\b[^|;&]*\bs3[[:space:]]+(rb|rm)\b|\baws\b[^|;&]*\bec2[[:space:]]+terminate-instances\b|\bgcloud\b[^|;&]*\bprojects[[:space:]]+delete\b|\bgcloud\b[^|;&]*\bcompute[[:space:]]+instances[[:space:]]+delete\b|\bgcloud\b[^|;&]*\bstorage[[:space:]]+rm\b|\baz\b[^|;&]*\bgroup[[:space:]]+delete\b|\baz\b[^|;&]*\bvm[[:space:]]+delete\b|\baws\b[^|;&]*\bcloudformation[[:space:]]+delete-stack\b|\baws\b[^|;&]*\brds[[:space:]]+delete-db-instance\b|\baws\b[^|;&]*\bdynamodb[[:space:]]+delete-table\b|\baz\b[^|;&]*\bresource[[:space:]]+delete\b'; then
     deny_command "Cloud/IaC destructive operation (terraform destroy/state rm, aws s3 rb|rm / ec2 terminate, gcloud projects|compute|storage delete, az group|vm delete) - remote resources are not recoverable."
 fi
 

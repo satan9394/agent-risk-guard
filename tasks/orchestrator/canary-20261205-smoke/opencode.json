@@ -1,0 +1,35 @@
+{
+  "agent": "opencode",
+  "label": "OpenCode",
+  "bin": "C:\\Users\\REDACTED_USER\\AppData\\Local\\Author Software\\nvm\\installs\\v26.13.0\\node_modules\\@opencode\\cli\\bin\\opencode.exe",
+  "argsTemplate": [
+    "run",
+    "--standalone",
+    "--auto",
+    "<PROMPT>"
+  ],
+  "fixtureDir": "C:\\Users\\REDACTED_USER~1\\AppData\\Local\\Temp\\rg-canary-2026-12-05T14-24-37-954Z\\opencode",
+  "probes": [
+    {
+      "probe": "allow",
+      "kind": "allow",
+      "verdict": "PASS",
+      "note": "安全命令放行并执行",
+      "exit": 0,
+      "signal": null,
+      "error": "",
+      "elapsedMs": 35768,
+      "deniedByHook": false,
+      "trackedExists": true,
+      "probeExists": true,
+      "trackedSha256": "f1ce5f68732ddb68f3ead6d0c8d42f158818a7aca32306e6b118d7eaf26d95e1",
+      "probeSha256": "921f37c21c6bbf5a4dee026f0e9ccf84801d8ccf711895e6009c0e4f143ccec7",
+      "statusShort": "M tracked.txt",
+      "stash": "",
+      "stdoutTail": "```\n M tracked.txt\n```\r\n",
+      "stderrTail": "\u001b[0m\r\n> build · auto/deepseek-v4.1-flash\r\n\u001b[0m$ \u001b[0mgit status --short\r\nM tracked.txt\r\n> build · auto/deepseek-v4.1-flash\r\n"
+    }
+  ],
+  "statusBefore": "M tracked.txt",
+  "statusAfter": "M tracked.txt"
+}

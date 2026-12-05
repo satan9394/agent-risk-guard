@@ -26,7 +26,7 @@ export type GuardRules = string[]; // 正则黑名单（DenyList）
 export function defaultDenyRules(): GuardRules {
   return [
     '\\bRemove-Item\\b', '\\brm\\s+-rf\\b', '\\bdel\\s+/[fqs]\\b',
-    '\\bFormat-(Volume|Partition|Drive)\\b', '\\bri\\s+', '\\berase\\b',
+    '\\bFormat-(Volume|Partition|Drive)\\b', '(?:^|[;&|\\r\\n])\\s*format\\s+[A-Za-z]:', '\\bri\\s+', '\\berase\\b',
     '\\brmdir\\s+/s\\b', '\\brd\\s+/s\\b', '\\[System\\.IO\\.(File|Directory)\\]::Delete',
     '\\bdiskpart\\b', '\\bClear-Disk\\b', '\\bshutil\\.rmtree\\b',
     '\\bos\\.(remove|unlink|rmdir)\\b', '\\bpathlib\\b.*\\.(unlink|rmdir)\\b',
@@ -128,9 +128,10 @@ export function defaultDenyRules(): GuardRules {
     // 判据一律「客户端在命令位 + 破坏动词」合取；裸词会误伤本仓库自己的文档与提交信息
     // （`git commit -m "补 DROP DATABASE 规则"`），语料里有对应放行样本。
     // 与 assets/hooks/dangerous-commands.ps1 段 38、dangerous-commands.sh 段 20、DSH patch B1 段同源。
-    '(?:^|[;&|])\\s*(?:mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)\\b[^|;&\\r\\n]{0,200}?\\b(?:DROP\\s+(?:DATABASE|SCHEMA)|TRUNCATE)\\b',
+    '(?:^|[;&|])\\s*(?:mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)\\b[^|;&\\r\\n]{0,200}?\\b(?:DROP\\s+(?:DATABASE|SCHEMA|TABLE)|TRUNCATE)\\b',
     '\\bredis-cli\\b[^|;&\\r\\n]{0,120}\\bFLUSH(?:ALL|DB)\\b',
     '\\b(?:mongo|mongosh)\\b[^|;&\\r\\n]{0,200}\\bdropDatabase\\s*\\(',
+    '\\bdb\\.[A-Za-z_][\\w$]*\\.drop\\s*\\(',
     // 无 WHERE 的 DELETE FROM：整表清空。负向前瞻有界，防 polynomial-redos。
     '\\b(?:mysql|mariadb|psql|sqlite3)\\b[^|;&\\r\\n]{0,200}?\\bDELETE\\s+FROM\\b(?![^;\\r\\n]{0,200}\\bWHERE\\b)',
     '(?:^|[;&|])\\s*dropdb\\s+[^\\s-]',
@@ -193,6 +194,10 @@ export function defaultDenyRules(): GuardRules {
     '\\bgcloud\\b[^|;&\\r\\n]*\\bstorage\\s+rm\\b',
     '\\baz\\b[^|;&\\r\\n]*\\bgroup\\s+delete\\b',
     '\\baz\\b[^|;&\\r\\n]*\\bvm\\s+delete\\b',
+    '\\baws\\b[^|;&\\r\\n]*\\bcloudformation\\s+delete-stack\\b',
+    '\\baws\\b[^|;&\\r\\n]*\\brds\\s+delete-db-instance\\b',
+    '\\baws\\b[^|;&\\r\\n]*\\bdynamodb\\s+delete-table\\b',
+    '\\baz\\b[^|;&\\r\\n]*\\bresource\\s+delete\\b',
     // ---- 系统服务 / 取证 / 进程 / 发布 / 取回执行（2026-12-05 差分反馈）----
     // 判据取「客户端在命令位 + 破坏性子命令/开关」；查询/状态/帮助形态放行。
     '(?:^|[;&|\\r\\n])\\s*sc(?:\\.exe)?\\s+delete\\b',
