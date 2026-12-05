@@ -1,0 +1,21 @@
+# 一次性 overlay：只把 sandbox-policy 换成 workspace-write，用来回答
+# 「这条路在当前机器上会不会打断正常工作流」——不改任何 profile 文件。
+#
+# 依据：2026-12-04 直接调用 windows-acl runner 的探针显示
+#   read-only 写工作区被拒 / workspace-write 写工作区成功、写用户目录被拒、git status 正常
+#   （2026-11-12 记的「workspace-write 必然 Win32 5」只对缺显式 FA ACE 的授权根成立）。
+#
+# 注意（2026-12-04 实测，别当成配置写错）：
+#   headless 的 approval 是 never，而 permission-presets 只认 `workspace-write+ask` 与
+#   `danger-full-access+never` 两个预设。workspace-write + never 不命中任何一个，于是
+#   `permission` 这个 entry 会报 `composed sandbox and approval defaults match no preset`
+#   并且不激活（启动时 `dsh: warning: 1 entry did not activate`）。
+#   这里**故意**不补 `defaultPreset: danger-full-access` 去消掉那条告警：那个预设会按
+#   full access 创建新会话（web profile 就是这么用的），等于把本 overlay 想测的边界又打开。
+#   要让 entry 真正激活，只能同时把审批改成 ask（无人值守会卡）或自定义一个
+#   workspace-write+never 预设——两条本轮都没验证，别照抄。
+- id: sandbox-policy
+  config:
+    mode: workspace-write
+    workspaceRoot: !!js process.cwd()
+    additionalWritableRoots: !!js ctx.headlessStartup.additionalWritableRoots

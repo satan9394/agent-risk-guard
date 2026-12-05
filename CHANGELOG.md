@@ -13,6 +13,20 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **DSH 的沙箱边界有了实测结论：`workspace-write` 机制可用，但本机不采用（2026-12-04）**。用
+  `dsh-sandbox-windows-acl` 的 runner 做五组 ACL 对照（A/B/C/D/F2）：`%TEMP%` 干净目录上写工作区成功、写用户目录被拒、
+  `git status` 正常；而本仓工作区 `grantWrite` 报 `SetNamedSecurityInfoW failed (Win32 5)`，根因是授权根
+  缺调用者的显式 `FullControl` ACE（写强制完整性标签要 `WRITE_OWNER`），同机显式 `(F)` 后立刻成功。
+  `dsh headless --patch` 端到端证实：授权失败会让**全部** `pwsh` 调用失败（0/4），不是降级放行。
+  三个日常 profile 维持 `danger-full-access` + `approval: never`，机器级拦截仍由 `deny-risk-commands` 承担；
+  裁决与代价见 `docs/decisions.md`，重开条件、原始输出与复现命令见
+  `tasks/orchestrator/DSH_SANDBOX_PROBE_20261204.md`（§四 / §五）。
+
+- **驳回 `RG_STRICT` 严格包（2026-12-04）**：`--purge`/解包覆盖/`mv` 覆盖这类「正常开发里高频、字符串层面
+  拦不干净」的形态不进规则，维持「已知残余」的既定裁决；理由与重开条件见 `docs/TODO.md`。
+
 ### Fixed
 
 - **脚本内的 Win32 永久删除 API 绕过门禁（2026-12-04 真实事故，P0）**。某 Kimi 宿主里的 Claude Code 会话先用

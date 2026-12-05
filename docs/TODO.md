@@ -20,7 +20,7 @@
 ## v0.2.0 遗留（下一阶段，见 docs/devlog-2026-09-05-v0.2.0.md）
 
 - [ ] **真实 Agent D3 Conformance（P1 顺序 §二十八）**：Cursor 已于 2026-11-08 完成（preToolUse hook 真机 deny/allow，见 `compatibility.json`）；剩余 **Copilot CLI / Windsurf** 的真实会话执行。Cursor 的 official payload fixture → adapter contract test 已补齐；conformance harness（§二十九）仍待接入。Cursor 侧的已知边界登记在本节下方。
-- [ ] **Cursor 已登记边界（2026-11-08 实测）**：① `beforeShellExecution` 只是审批层，`--force` 下 deny 会被绕过 → 不作为硬闸门，只挂 `preToolUse`；② `failClosed` 未启用（ps1 引擎以空输出表示放行，设 true 会误拦正常命令），hook 崩溃/超时因此 fail-open；③ 非 shell 工具（Delete / Write）目前只有适配器 D2 单元测试，尚无生产 hook 覆盖；④ Cursor 默认会读 `~/.claude/settings.json` 的 Claude hooks，但那边 matcher 是 `Bash|PowerShell`，对不上 Cursor 的 `Shell` 工具名，不能当兜底。
+- [ ] **Cursor 已登记边界（2026-11-08 实测）**：① `beforeShellExecution` 只是审批层，`--force` 下 deny 会被绕过 → 不作为硬闸门，只挂 `preToolUse`；② ~~`failClosed` 未启用…~~ **2026-12-04 已改**：适配器对 allow 现在输出显式 `{"permission":"allow"}`，两个入口（`preToolUse` / `beforeMCPExecution`）都设了 `failClosed: true`，因此 hook 崩溃/超时改判拦截；**真实会话复验仍缺**（cursor-agent 额度耗尽），判据见 `tasks/orchestrator/HOST_EVIDENCE_20261204.md` §2；③ 非 shell 工具（Delete / Write）目前只有适配器 D2 单元测试，尚无生产 hook 覆盖；④ Cursor 默认会读 `~/.claude/settings.json` 的 Claude hooks，但那边 matcher 是 `Bash|PowerShell`，对不上 Cursor 的 `Shell` 工具名，不能当兜底。
 - [ ] **Copilot CLI machine Policy Hook PoC**：system policy（`/etc/github-copilot/policy.d/` / `C:\ProgramData\GitHub\Copilot\policy.d\` / Registry）→ RiskGuard Machine Guard（§三十，本轮只预留 policyScope）
 - [ ] **MCP canonical capability 深化**：`mcp.invoke` 从近似映射升级为一等 capability（server/tool identity，tool poisoning 门禁，P1）
 - [ ] **Gemini BeforeTool adapter（D2）**：P2 顺序（§二十八）
@@ -43,6 +43,20 @@
   本轮**未**单独跑 PTC 会话取证：`dsh headless` 用的 headless profile 没有 dsh-ops（无 `run_code`），
   而 web profile 的 ops-ptc 只能从 GUI 驱动；结论基于 0.2.2-rc.2 安装包源码。真实 PTC 会话复验仍待一次
   「web profile + ops-ptc」的会话。
+- [x] **`workspace-write` 能不能收口（2026-12-04 实测，结论：不采用）**：引擎级对照 + `dsh headless --patch`
+  端到端都跑了。机制可用（干净目录上写工作区成功、写用户目录拒、`git status` 正常），但**本仓工作区缺调用者
+  显式 `FullControl` ACE**，`grantWrite` 报 `SetNamedSecurityInfoW failed (Win32 5)`，且授权失败会让**全部**
+  `pwsh` 调用失败（实测 0/4，不是降级放行）。裁决与代价见 `docs/decisions.md` 2026-12-04 那行；重开条件（含
+  「`additionalWritableRoots` 目前只对文件工具生效、Windows 子进程忽略」这一条）、证据与复现命令见
+  `tasks/orchestrator/DSH_SANDBOX_PROBE_20261204.md` §四 / §五。三个日常 profile 维持 `danger-full-access` +
+  `approval: never`，机器级拦截仍由 `deny-risk-commands` 承担。
+- [ ] **`compatibility.json` 里 DSH 的 2026-11-12 notes 已被实测推翻（2026-12-04 登记，随下次版本刷新同步）**：
+  那段写「web/desktop profile 未改，仍按默认审批」，而 profile 文件实测是：`headless` / `desktop` 显式
+  `danger-full-access` + `never`，`web` 同样显式 full + never 并另钉 `permission.defaultPreset`
+  （dsh-mgr 的 daily overlay 会把 `sandbox-policy` 覆盖成 `workspace-write`），`acp` 无覆盖、取 bundle 默认
+  `workspace-write` + `ask`。`skills/agent-risk-guard/references/agent-matrix.md` 的同一句本轮已改
+  （风险等级「中」→「低」）；`compatibility.json` 属包文件，本轮零包改动，留待版本刷新时一并改，
+  `check-compatibility-docs` 不校验这一层。
 
 ## 本地 Agent 适配审计遗留（2026-12-03）
 
@@ -96,6 +110,12 @@
 - **Pattern Policy 不是 Capability Policy**：这是仓库 `AGENTS.md` 写明的前提。规则是正则，
   它拦「已知的危险形态」，不承诺「一切危险都拦得住」。真正的边界在宿主权限与沙箱（DSH 的
   `danger-full-access`、WorkBuddy 的 sandbox、Cursor 的 approval 层）。
+- **`RG_STRICT` 默认关闭的「严格包」：REJECT（2026-12-04 裁决）**。设想是把 `--purge`/`--wipe`/`--clean-all`、
+  `unzip -o` 覆盖、`tar -x` 到已有目录、`mv` 覆盖已有文件收进一个 `RG_STRICT=1` 才启用的集合。不做的理由与上面
+  两条同一条政策轴：这些动作在日常开发里高频出现（包管理器清缓存、解包到已有目录、覆盖式搬运），
+  拦住它们产生的过拦与「多一次确认」的成本，大于它挡下的残余风险；而且它仍然只是正则，换一批工具就失效。
+  **真要防这一层，方向是能力层（沙箱/权限/回收站），不是加规则**。重开条件：出现真实的、由这类命令造成的数据损失，
+  再按个案补规则，而不是上「严格包」。
 
 **已补掉的（本轮）**：MCP 工具面（Claude `mcp__.*` + `onFailure:block`、Cursor `beforeMCPExecution`）、
 非脚本扩展名的执行（`python x.txt`）、未登记 Agent 的覆盖扫描（`scripts/check-agent-coverage.ts`）。
@@ -108,6 +128,12 @@
 > **仍在等真机取证的 2 项**（Cursor 的显式 allow + `failClosed`、WorkBuddy 的 hook 失败语义；
 > DSH `desktop` 已按「与 web/外部端同机制」收口，见下方条目）照
 > `tasks/orchestrator/HOST_EVIDENCE_20261204.md` 做，每项 2–5 分钟；结果按文末格式回填到本文。
+>
+> **2026-12-04 更新**：WorkBuddy 这条**已关掉一半**——四种情形（引擎缺失 / 引擎抛异常 / 安全命令 / 危险命令）
+> 都在命令行取到了原样的 exit code 与输出，前两种由包装脚本自己转成 `permissionDecision: deny` 且 `exit 0`
+> （见 `HOST_EVIDENCE_20261204.md` §3 末，脚本 `tasks/orchestrator/dsh-sandbox-20261204/probe-workbuddy-hook.ps1`）。
+> 仍要 GUI 一次的只剩「宿主对 hook 进程本身没跑起来/超时怎么处理」。Cursor 这条未动：`~/.cursor/hooks.json`
+> 两个入口现在都是 `failClosed: true`，但额度耗尽，真实会话的 deny/allow 复验仍缺。
 
 - [x] **sh 引擎缺「读被解释器执行的脚本」这一层（2026-12-04 补齐）**：判据与 ps1 段 39 同源
       （永久删除 API / `SHFileOperation` 无 `FOF_ALLOWUNDO` / `shutil.rmtree`·`os.remove`·`fs.rmSync`·
@@ -224,16 +250,18 @@
       `profile "desktop" is managed exclusively by the Electron application`（CLI 无权管理），但
       **机制与外部端 / 网页端相同**（2026-12-04 用户确认；仓内 2026-11-12 的 web 会话记录也写着
       「Web 与 Desktop 同一套 profile/前端机制，web 覆盖 desktop」）。据此：
-      ① desktop 的 `cordis.patch.yml` 与 web / headless / acp 一样是 **103 条逐条一致**（巡检每次核对）；
+      ① desktop 的 `cordis.patch.yml` 与 web / headless / acp 逐条一致（条数以 `scripts/riskguard-wiring-check.ps1`
+      的打印为准，不在此写死；巡检每次核对）；
       ② 生效性由 **web 端真实会话**覆盖 —— 那次 `git -C <repo> reset` 的会话被 deny-risk-commands 拒绝、
       `tracked.txt` 的未提交改动保留；headless 侧今天又复取了同族证据；
       ③ 故**不再要求单独启一次 desktop 取会话**。若日后 desktop 侧出现「规则不生效」，第一步仍是
-      「跑巡检看该 profile 的 103 条是否仍一致」，而不是重新取证整端。
+      「跑巡检看该 profile 的规则条数是否仍与单源一致」，而不是重新取证整端。
 - [ ] **`-Fix` 仍不能自动补齐缺 `# N3 预算闸门` 标记的 DSH profile**（`scripts/riskguard-wiring-check.ps1` 的
       `Repair-DshPatchFromSource`，2026-12-04 复核后仍成立）：试过「按 rules 列表边界插入」的实现，
       会因块式条目（`- {` / re / reason / `/` 分行）与文件末尾注释段判错位置，YAML 复验随即失败 ——
       那版没进仓（宁可不写，也不留「报成功但没补上」的假修复）。当前行为：明确点名是哪个 profile、
-      说明需人工补齐，不再静默放弃。**B3 这条规则已在四个 profile 手工补齐（各 89 条、巡检 exit 0）**。
+      说明需人工补齐，不再静默放弃。**B3 这条规则已在四个 profile 手工补齐（当时读数各 89 条、巡检 exit 0；
+      条数以巡检打印为准）**。
       要真正自动化，二选一：① 给四个 profile 补上那个标记；② 用 `ruamel.yaml` 做保留注释的结构化插入。
 - [ ] **文档过期**：`docs/TODO.md` 里「Codex 双注册未合并」已不成立（现为单引擎）；`assets/dsh/deny-risk-commands.patch.yml`
       第 7–9 行说「一条坏正则让整个 apply() 抛错」，而插件实际是逐条 try/catch。

@@ -122,6 +122,17 @@ DSH 的 `deny-risk-commands` 插件用 **JS** `new RegExp(rule.re, 'i')` 逐条�
 - 权限预设：`workspace-write+ask`（默认）、`danger-full-access+never`
 - 已知漏洞 [discussion #250](https://github.com/deepseek-ai/deepseek-harness/discussions/250)：沙箱内模型可通过 Web approval 回环通道自批准 `danger-full-access` 升权——在修复前，升权请求保持人工确认，不在不可信内容下跑 Web 会话
 - **门禁是唯一机器级硬拦截**：danger-full-access + never 时沙箱和审批都不拦，全靠 pre-execute 黑名单
+- **`workspace-write` 的前置条件（2026-12-04 引擎级实测，证据 `tasks/orchestrator/DSH_SANDBOX_PROBE_20261204.md`）**：
+  机制本身可用——`%TEMP%` 干净目录上写工作区成功、写用户目录被拒、`git status` 正常。但**授权根必须有调用者的
+  显式 `FullControl` ACE**；只有继承来的 `Authenticated Users:(M)` 时 `grantWrite` 报
+  `SetNamedSecurityInfoW failed (Win32 5)`（写强制完整性标签要 `WRITE_OWNER`，它只在 `FA` 里）。本仓工作区属后者，
+  所以直接切 `workspace-write` 会让**所有** `pwsh`/`bash` 调用失败（实测 0/4；`fs` 类工具未单测，
+  按「初始化失败即不可用」推断），不是降级放行。
+  要试就先跑 `dsh-sandbox-windows-acl` 自带的 `assets/diagnose-windows-sandbox-acl` 补 ACE；
+  并且要知道 `permission` entry 在 `workspace-write` + `never` 下不命中任何预设、**不会激活**
+  （`composed … match no preset`），别拿 `defaultPreset: danger-full-access` 去消这条告警——
+  那个预设会按 full access 建新会话，边界等于打开。
+  授权是常驻 ACL（能力 SID + Low 标签），包 README 明确 `icacls` 撤不掉。
 
 ## 参考文档
 
