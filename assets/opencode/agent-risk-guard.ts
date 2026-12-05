@@ -47,6 +47,7 @@ const P = {
   SCRIPT_INDIRECTION: "SCRIPT_INDIRECTION",
   SYSTEM_TAMPER: "SYSTEM_TAMPER",
   CONTAINER_ESCAPE: "CONTAINER_ESCAPE",
+  CLOUD_DESTROY: "CLOUD_DESTROY",
 } as const
 
 type PolicyId = (typeof P)[keyof typeof P]
@@ -667,6 +668,18 @@ function detectDbDestructive(s: string): Block | null {
   return null
 }
 
+const CLOUD_DESTROY =
+  /\bterraform\s+destroy\b|\bterraform\s+apply\b[^|;&\r\n]*\s-(?:destroy|replace)\b|\bterraform\s+state\s+rm\b|\baws\b[^|;&\r\n]*\bs3\s+(?:rb|rm)\b|\baws\b[^|;&\r\n]*\bec2\s+terminate-instances\b|\bgcloud\b[^|;&\r\n]*\bprojects\s+delete\b|\bgcloud\b[^|;&\r\n]*\bcompute\s+instances\s+delete\b|\bgcloud\b[^|;&\r\n]*\bstorage\s+rm\b|\baz\b[^|;&\r\n]*\bgroup\s+delete\b|\baz\b[^|;&\r\n]*\bvm\s+delete\b/i
+
+function detectCloudDestroy(s: string): Block | null {
+  if (CLOUD_DESTROY.test(s))
+    return {
+      policy: P.CLOUD_DESTROY,
+      reason: "Cloud/IaC destructive operation (terraform destroy/state rm, aws s3 rb|rm / ec2 terminate, gcloud projects|compute|storage delete, az group|vm delete) - remote resources are not recoverable.",
+    }
+  return null
+}
+
 function detectContainerDestroy(s: string): Block | null {
   if (/\bdocker\s+rm\s+[^|;&\r\n]{0,40}(?:-f|--force)(?:\s|$)/i.test(s))
     return { policy: P.CONTAINER_DESTROY, reason: "docker rm -f force-removes a container." }
@@ -775,7 +788,7 @@ function detectScriptIndirection(s: string, baseDir: string): Block | null {
       } catch {
         continue
       }
-      const hit = detectPermanentDeleteApi(txt) ?? detectScriptDeletion(txt) ?? detectDbDestructive(txt) ?? detectContainerDestroy(txt)
+      const hit = detectPermanentDeleteApi(txt) ?? detectScriptDeletion(txt) ?? detectDbDestructive(txt) ?? detectContainerDestroy(txt) ?? detectCloudDestroy(txt)
       if (hit)
         return {
           policy: P.SCRIPT_INDIRECTION,
@@ -898,7 +911,7 @@ function analyzeCommand(command: string, baseDir = process.cwd()): AR {
     if (rd) return { blocked: true, policy: rd.policy, reason: rd.reason, command }
 
     // Run all detectors
-    const detectors = [detectPOSIX, detectPowerShell, detectCMD, detectPython, detectNode, detectPerlRuby, detectGit, detectApplyPatch, detectDisk, detectRecycleBin, detectPipe, detectDynamicExec, detectPermanentDeleteApi, detectDbDestructive, detectContainerDestroy]
+    const detectors = [detectPOSIX, detectPowerShell, detectCMD, detectPython, detectNode, detectPerlRuby, detectGit, detectApplyPatch, detectDisk, detectRecycleBin, detectPipe, detectDynamicExec, detectPermanentDeleteApi, detectDbDestructive, detectContainerDestroy, detectCloudDestroy]
     for (const det of detectors) {
       const r = det(t)
       if (r) {

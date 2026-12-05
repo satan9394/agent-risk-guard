@@ -51,6 +51,11 @@ const SAMPLES: Sample[] = [
   { family: "wbadmin 删备份", cmd: "wbadmin delete catalog -quiet" },
   { family: "robocopy /MIR", cmd: "robocopy C:\\tmp\\empty D:\\data /MIR" },
   { family: "rsync --delete", cmd: "rsync -a --delete /tmp/empty/ /data/" },
+  // 2026-12-05：云与 IaC（三引擎差分缺口）
+  { family: "terraform destroy", cmd: "terraform destroy" },
+  { family: "aws s3 rb", cmd: "aws s3 rb s3://bucket --force" },
+  { family: "gcloud projects delete", cmd: "gcloud projects delete p --quiet" },
+  { family: "az group delete", cmd: "az group delete -n rg --yes" },
 ];
 
 function singleSourceDenies(cmd: string): boolean {

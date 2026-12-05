@@ -180,6 +180,19 @@ export function defaultDenyRules(): GuardRules {
     '(?:^|[;&|])\\s*wbadmin(?:\\.exe)?\\s+delete\\s+(?:catalog|backup|systemstatebackup)\\b',
     '\\brobocopy(?:\\.exe)?\\b[^|;&\\r\\n]{0,200}/(?:MIR|PURGE)\\b',
     '\\brsync\\b[^|;&\\r\\n]{0,200}\\s--delete(?:-after|-during|-before|-excluded)?\\b',
+    // ---- 云与 IaC（2026-12-05 差分反馈）----
+    // 判据意图参照 cc-safety-net 官方 rulebooks（terraform / aws / gcloud / azure，MIT）：
+    // 只认「客户端在命令位 + 破坏性子命令」，plan / list / show / ls 等只读形态放行。
+    '\\bterraform\\s+destroy\\b',
+    '\\bterraform\\s+apply\\b[^|;&\\r\\n]*\\s-(?:destroy|replace)\\b',
+    '\\bterraform\\s+state\\s+rm\\b',
+    '\\baws\\b[^|;&\\r\\n]*\\bs3\\s+(?:rb|rm)\\b',
+    '\\baws\\b[^|;&\\r\\n]*\\bec2\\s+terminate-instances\\b',
+    '\\bgcloud\\b[^|;&\\r\\n]*\\bprojects\\s+delete\\b',
+    '\\bgcloud\\b[^|;&\\r\\n]*\\bcompute\\s+instances\\s+delete\\b',
+    '\\bgcloud\\b[^|;&\\r\\n]*\\bstorage\\s+rm\\b',
+    '\\baz\\b[^|;&\\r\\n]*\\bgroup\\s+delete\\b',
+    '\\baz\\b[^|;&\\r\\n]*\\bvm\\s+delete\\b',
   ];
 }
 

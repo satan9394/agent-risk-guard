@@ -955,6 +955,12 @@ if ($cmd -match '(?i)\brsync\b[^|;&\r\n]{0,200}\s--delete(?:-after|-during|-befo
     Deny-Command 'rsync --delete 会删掉目标端多余文件，属不可逆操作'
 }
 
+# 44) 云与 IaC（2026-12-05 差分反馈，判据意图参照 cc-safety-net 官方 rulebooks；MIT）。
+#     只认「客户端 + 破坏性子命令」；terraform plan、aws s3 ls、gcloud projects list、az group show 放行。
+if ($cmd -match '(?i)\bterraform\s+destroy\b|\bterraform\s+apply\b[^|;&\r\n]*\s-(?:destroy|replace)\b|\bterraform\s+state\s+rm\b|\baws\b[^|;&\r\n]*\bs3\s+(?:rb|rm)\b|\baws\b[^|;&\r\n]*\bec2\s+terminate-instances\b|\bgcloud\b[^|;&\r\n]*\bprojects\s+delete\b|\bgcloud\b[^|;&\r\n]*\bcompute\s+instances\s+delete\b|\bgcloud\b[^|;&\r\n]*\bstorage\s+rm\b|\baz\b[^|;&\r\n]*\bgroup\s+delete\b|\baz\b[^|;&\r\n]*\bvm\s+delete\b') {
+    Deny-Command '云与 IaC 的破坏性操作（terraform destroy/state rm、aws s3 rb|rm / ec2 terminate、gcloud projects|compute|storage delete、az group|vm delete）会销毁远端资源，Agent 不应自行执行'
+}
+
 # ===== 未匹配 — 放行 =====
 # G3-FIX5/B：日志读**原文** $cmdOrig（归一前的检测文本会让日志与用户输入不一致）。
 Write-HookLog 'allow' $cmdOrig

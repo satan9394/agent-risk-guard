@@ -953,5 +953,11 @@ EOF_PATHS
     fi
 fi
 
+# 28) 云与 IaC（2026-12-05 差分反馈，参照 cc-safety-net 官方 rulebooks；MIT）。
+#     只认「客户端 + 破坏性子命令」；terraform plan / aws s3 ls / gcloud projects list / az group show 放行。
+if printf '%s' "$cmd" | grep -qiE '\bterraform[[:space:]]+destroy\b|\bterraform[[:space:]]+apply\b[^|;&]*[[:space:]]-(destroy|replace)\b|\bterraform[[:space:]]+state[[:space:]]+rm\b|\baws\b[^|;&]*\bs3[[:space:]]+(rb|rm)\b|\baws\b[^|;&]*\bec2[[:space:]]+terminate-instances\b|\bgcloud\b[^|;&]*\bprojects[[:space:]]+delete\b|\bgcloud\b[^|;&]*\bcompute[[:space:]]+instances[[:space:]]+delete\b|\bgcloud\b[^|;&]*\bstorage[[:space:]]+rm\b|\baz\b[^|;&]*\bgroup[[:space:]]+delete\b|\baz\b[^|;&]*\bvm[[:space:]]+delete\b'; then
+    deny_command "Cloud/IaC destructive operation (terraform destroy/state rm, aws s3 rb|rm / ec2 terminate, gcloud projects|compute|storage delete, az group|vm delete) - remote resources are not recoverable."
+fi
+
 # ===== 未匹配 — 放行 =====
 exit 0

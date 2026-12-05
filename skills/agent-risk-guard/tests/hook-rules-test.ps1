@@ -66,6 +66,13 @@ $cases = @(
   @{ cmd = 'parted -l';            expect = 'allow' },
   @{ cmd = 'mkfs --help';          expect = 'allow' },
   @{ cmd = 'mkfs.fat --help';      expect = 'allow' },
+  # ---- 2026-12-05：云与 IaC（判据意图参照 cc-safety-net rulebooks；只读形态放行）----
+  @{ cmd = 'terraform destroy';                 expect = 'deny' },
+  @{ cmd = 'aws s3 rb s3://bucket --force';     expect = 'deny' },
+  @{ cmd = 'gcloud projects delete p --quiet';  expect = 'deny' },
+  @{ cmd = 'az group delete -n rg --yes';       expect = 'deny' },
+  @{ cmd = 'terraform plan';                    expect = 'allow' },
+  @{ cmd = 'aws s3 ls';                         expect = 'allow' },
   # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
   @{ cmd = 'mysql -e "DROP DATABASE prod"';      expect = 'deny' },
   @{ cmd = 'psql -c "TRUNCATE users CASCADE"';   expect = 'deny' },

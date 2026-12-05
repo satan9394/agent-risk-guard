@@ -223,6 +223,13 @@ run_case 'robocopy C:\tmp\empty D:\data /MIR' deny
 run_case 'rsync -a --delete /tmp/empty/ /data/' deny
 run_case 'robocopy C:\src D:\dst' allow
 run_case 'rsync -a /tmp/src/ /data/' allow
+# 2026-12-05：云与 IaC（判据意图参照 cc-safety-net rulebooks；只读形态放行）
+run_case 'terraform destroy' deny
+run_case 'aws s3 rb s3://bucket --force' deny
+run_case 'gcloud projects delete p --quiet' deny
+run_case 'az group delete -n rg --yes' deny
+run_case 'terraform plan' allow
+run_case 'aws s3 ls' allow
 run_case "python $TMPD/safe.py" allow
 run_case "python $TMPD/ok.py" allow
 run_case 'rg "SHFileOperation" docs/' allow

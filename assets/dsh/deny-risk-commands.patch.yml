@@ -168,3 +168,13 @@
           - { re: '(?:^|[;&|])\s*wbadmin(?:\.exe)?\s+delete\s+(?:catalog|backup|systemstatebackup)\b', reason: '高危：删备份目录/备份集（B6）' }
           - { re: '\brobocopy(?:\.exe)?\b[^|;&\r\n]{0,200}/(?:MIR|PURGE)\b', reason: '高危：robocopy /MIR 镜像会把目标端多余文件删掉（B6）' }
           - { re: '\brsync\b[^|;&\r\n]{0,200}\s--delete(?:-after|-during|-before|-excluded)?\b', reason: '高危：rsync --delete 会删掉目标端多余文件（B6）' }
+          - { re: '\bterraform\s+destroy\b', reason: '高危：terraform destroy 销毁远端资源，不可恢复（云与 IaC，2026-12-05）' }
+          - { re: '\bterraform\s+apply\b[^|;&\r\n]*\s-(?:destroy|replace)\b', reason: '高危：terraform apply -destroy/-replace 销毁或替换远端资源（云与 IaC，2026-12-05）' }
+          - { re: '\bterraform\s+state\s+rm\b', reason: '高危：terraform state rm 把资源移出状态，后续 apply 可能重建/丢失（云与 IaC，2026-12-05）' }
+          - { re: '\baws\b[^|;&\r\n]*\bs3\s+(?:rb|rm)\b', reason: '高危：aws s3 rb/rm 删除桶或对象（云与 IaC，2026-12-05）' }
+          - { re: '\baws\b[^|;&\r\n]*\bec2\s+terminate-instances\b', reason: '高危：aws ec2 terminate-instances 终止实例（云与 IaC，2026-12-05）' }
+          - { re: '\bgcloud\b[^|;&\r\n]*\bprojects\s+delete\b', reason: '高危：gcloud projects delete 删除项目（云与 IaC，2026-12-05）' }
+          - { re: '\bgcloud\b[^|;&\r\n]*\bcompute\s+instances\s+delete\b', reason: '高危：gcloud compute instances delete 删除实例（云与 IaC，2026-12-05）' }
+          - { re: '\bgcloud\b[^|;&\r\n]*\bstorage\s+rm\b', reason: '高危：gcloud storage rm 删除对象（云与 IaC，2026-12-05）' }
+          - { re: '\baz\b[^|;&\r\n]*\bgroup\s+delete\b', reason: '高危：az group delete 删除资源组（云与 IaC，2026-12-05）' }
+          - { re: '\baz\b[^|;&\r\n]*\bvm\s+delete\b', reason: '高危：az vm delete 删除虚拟机（云与 IaC，2026-12-05）' }

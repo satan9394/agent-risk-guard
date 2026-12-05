@@ -33,6 +33,14 @@
   剩余 16 条缺口全部在六族（云 9 / 服务 2 / 取证 1 / 进程 1 / 发布 2 / 取回执行 1）。
   证据 `tasks/orchestrator/oracle-diff-20261205/fix-matrix.json`。
 
+- **云与 IaC 族补齐（2026-12-05，差分反馈第 2 批）**。单源 / 两份 DSH patch / ps1 两份 / sh / OpenCode 插件
+  同批补 10 条：`terraform destroy`、`terraform apply -destroy|-replace`、`terraform state rm`、
+  `aws s3 rb|rm`、`aws ec2 terminate-instances`、`gcloud projects delete`、`gcloud compute instances delete`、
+  `gcloud storage rm`、`az group delete`、`az vm delete`。判据意图参照 cc-safety-net 官方 rulebooks（MIT），
+  只读形态（`terraform plan`、`aws s3 ls`、`gcloud projects list`、`az group show`）放行。
+  三引擎差分：cloud 族 gap 0；剩余 7 条（服务 2 / 取证 1 / 进程 1 / 发布 2 / 取回执行 1）。
+  证据 `tasks/orchestrator/oracle-diff-20261205/cloud-matrix.json`。
+
 ### Changed
 
 - **磁盘类的判据统一成「必须指向设备节点」（2026-12-05）**。三条只读形态原先被误拦：`fdisk -l`、`parted -l`、

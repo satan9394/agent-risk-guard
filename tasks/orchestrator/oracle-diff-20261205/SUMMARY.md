@@ -75,3 +75,8 @@
 
 `fix-matrix.json`：repo 引擎重跑 66 条，21 条绕过向量全部 AG deny、0 误伤；`FOF_ALLOWUNDO` 对照仍 allow。
 剩余 16 条缺口不变，全部在六族（云 9 / 服务 2 / 取证 1 / 进程 1 / 发布 2 / 取回执行 1），下一批按 cc-safety-net rulebook 意图与 dcg 判定落地。
+
+## 2026-12-05 云与 IaC 批次（差分反馈第 2 批）
+
+`cloud-matrix.json`：cloud 族 gap 0（14 条里 9 条危险全 deny、只读全 allow）。
+剩余 7 条：服务 2 / 取证 1 / 进程 1 / 发布 2 / 取回执行 1。
