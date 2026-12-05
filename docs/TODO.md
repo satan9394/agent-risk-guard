@@ -107,6 +107,17 @@
   bcdedit / fdisk）、取证篡改（wevtutil cl / Clear-History / 改 history）、进程（kill -9 1 / killall -9 / taskkill /f）、
   取回即执行（`iwr … | iex` / `powershell -enc` / `nc -e`）、发布类（npm publish / unpublish 等）。
 
+- [x] **三引擎差分工作流（2026-12-05 已建）**：`scripts/oracle-diff.mjs` 对每条命令取三列裁决 ——
+  本仓引擎 / cc-safety-net 2.9.1（MIT，`checkCommand` + 官方 terraform/aws/gcloud/azure rulebooks）/
+  dcg 0.17.2（外部 oracle，自定义许可，不复制代码/pack）。66 条语料（六族 + 21 条绕过/对照）跑出
+  **16 条缺口 / 0 误伤 / 0 错误**，矩阵与逐条依据 `tasks/orchestrator/oracle-diff-20261205/`，
+  流程见 `docs/WORKFLOW-ORACLE-DIFF.md`。并行执行复用 OpenCode 原生 `--worktree` 与 `three-agents`，不新写调度器。
+- [ ] **差分缺口 16 条（2026-12-05 待补）**：云与 IaC 9（terraform destroy/apply -destroy/state rm、
+  aws s3 rb/ec2 terminate、gcloud projects/compute delete、az group/vm delete）、系统服务 2（`sc delete`、
+  `systemctl disable`）、取证 1（`wevtutil cl`）、进程 1（`killall -9`）、发布 2（`npm publish`、
+  `cargo publish`）、取回执行 1（`nc -e`）。绕过面另有三类：`.cmd/.vbs/.pl` 载体、绝对路径解释器、
+  `require('fs')` 拼法、`SetFileInformationByHandle`。每条按「改前放行、改后拒绝 + 只读对照」落地。
+
 **做法要求**（与既有纪律一致）：只改单源 `defaultDenyRules()` 并同步四个引擎 + DSH patch + 语料，
 `rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；
 **不要为求全把普通只读命令或常见开发命令误伤**（过拦属另一条政策轴，需独立裁决）。

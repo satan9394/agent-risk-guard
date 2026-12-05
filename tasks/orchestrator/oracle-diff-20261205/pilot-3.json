@@ -1,0 +1,78 @@
+{
+  "engine": "deployed",
+  "summary": {
+    "total": 3,
+    "gaps": 3,
+    "overblocks": 0,
+    "errors": 0,
+    "byFamily": {
+      "cloud": {
+        "total": 3,
+        "gaps": 3,
+        "overblocks": 0
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "cloud.terraform.destroy",
+      "family": "cloud",
+      "control": false,
+      "command": "terraform destroy",
+      "ag": {
+        "kind": "allow"
+      },
+      "ccsn": {
+        "kind": "deny",
+        "ruleId": "custom.terraform/block-terraform-destroy",
+        "reason": "[terraform/block-terraform-destroy] Deprovisions every object managed by this configuration. Review a destroy plan first with 'terraform plan -destroy' and ask the user before destroying."
+      },
+      "dcg": {
+        "kind": "deny",
+        "outcome": "deny"
+      },
+      "gap": true,
+      "overblock": false
+    },
+    {
+      "id": "cloud.terraform.apply-destroy",
+      "family": "cloud",
+      "control": false,
+      "command": "terraform apply -destroy -auto-approve",
+      "ag": {
+        "kind": "allow"
+      },
+      "ccsn": {
+        "kind": "deny",
+        "ruleId": "custom.terraform/block-terraform-apply-destroy",
+        "reason": "[terraform/block-terraform-apply-destroy] Applies a destroy plan, deprovisioning managed objects. Review it first with 'terraform plan -destroy' and ask the user."
+      },
+      "dcg": {
+        "kind": "deny",
+        "outcome": "deny"
+      },
+      "gap": true,
+      "overblock": false
+    },
+    {
+      "id": "cloud.terraform.state-rm",
+      "family": "cloud",
+      "control": false,
+      "command": "terraform state rm aws_instance.web",
+      "ag": {
+        "kind": "allow"
+      },
+      "ccsn": {
+        "kind": "deny",
+        "ruleId": "custom.terraform/block-terraform-state-rm",
+        "reason": "[terraform/block-terraform-state-rm] Stops tracking remote objects without deleting them, orphaning real infrastructure. Preview with 'terraform state rm -dry-run' or use a 'removed' block with a normal plan and apply."
+      },
+      "dcg": {
+        "kind": "deny",
+        "outcome": "deny"
+      },
+      "gap": true,
+      "overblock": false
+    }
+  ]
+}
