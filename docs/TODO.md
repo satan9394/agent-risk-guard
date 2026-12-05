@@ -58,6 +58,14 @@
   （风险等级「中」→「低」）；`compatibility.json` 属包文件，本轮零包改动，留待版本刷新时一并改，
   `check-compatibility-docs` 不校验这一层。
 
+- [ ] **巡检的「哈希一致」对换行敏感（2026-12-04 观察，先登记不改）**：`.gitattributes` 把 `*.ps1` 规范成 CRLF，
+  而部署副本有可能是 LF（内容逐行相同，字节差恰好等于行数）。于是**任何一次 checkout 把单源重写成 CRLF 之后，
+  巡检立刻报 `[!!] ps1: claude mcp adapter` / `[!!] ps1: cursor mcp adapter`，直到 `RiskGuard_WiringCheck`
+  在 5 分钟内用 `-Fix` 覆盖回来**。实测（2026-12-04 23:4x）：`git switch main` 后单源 6260 字节 / CRLF 120 行、
+  副本 6140 字节 / CRLF 0 行，`Compare-Object` 无差异而巡检红；计划任务跑完后副本变 6260 / CRLF 120、巡检绿。
+  影响只是假警报（门禁行为不变），但会让人白查一轮。真要消掉：比对前统一换行（读入后 normalize 再算哈希），
+  或部署时按 `.gitattributes` 归一写出。
+
 ## 本地 Agent 适配审计遗留（2026-12-03）
 
 > A 段报告：`tasks/orchestrator/LOCAL_AGENT_AUDIT_REPORT_20261203.md`；已落地的六条 P0 见 `CHANGELOG.md` 同日条目。
