@@ -29,6 +29,17 @@
   12 端全量 **PASS 32 / WARN 4 / FAIL 0 / SKIP 0**，无永久删除穿透；4 个 WARN 均为模型自行拒绝
   或改送回收站，不是门禁放行。证据 `tasks/orchestrator/canary-20261205*/`。
 
+### Security
+
+- **WorkBuddy 删除委派失效（2026-12-05 真实会话实测）**：一次真实会话里四条删除路径全部真删、回收站无记录
+  （PowerShell `Remove-Item`、Python 解释器内删除调用、`.NET File::Delete`、bash `rm`）。hook 侧按委派设计
+  记为 `decision=allow reason=[delete-exempted:RG_ALLOW_DELETE]`，而平台 safe-delete shim 没有生效：`safe-bin/rm`、
+  `sitecustomize.py`、`node-safe-delete-shim.cjs` 都以 `CODEBUDDY_SESSION_ID` / `CLAUDE_SESSION_ID` 为启用条件，
+  沙箱日志里两者均未注入。平台能力本身正常（`vendor/genie-trash/win32-x64.exe` 实测可进回收站）。
+  **修法：关闭委派** —— 包装脚本把 `RG_ALLOW_DELETE` 压回 `'0'`（同时压制旧 settings.json 的遗留前缀），
+  WorkBuddy 与其余 Agent 同判：删除类一律 deny，合规删除走回收站写法。真实部署后实测四条路径全 deny、
+  无害命令 allow、回收站写法 allow；`doctor` 14 PASS，`workbuddy-injection.test.ts` 3/3。
+
 ### Fixed
 
 - **ps1 引擎路径候选健壮性（2026-12-05）**：`node -e "require('./packages/...')"` 这类命令里，

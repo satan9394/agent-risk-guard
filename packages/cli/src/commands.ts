@@ -140,9 +140,9 @@ function doctorFixHint(id: string, kind: 'config' | 'wiring' | 'dsh' | 'runtime'
   // agy 与 dsh 一样不在 CLI install 覆盖范围内（由 skill / 文档手工接线）——
   // 把它指到 `install --agent agy` 是误导：那条命令根本不会去动 ~/.gemini/config/hooks.json。
   if (id === 'agy') return '重新注册 agy 适配器（见 docs/adding-an-agent.md 与 skills/agent-risk-guard/SKILL.md）：~/.gemini/config/hooks.json 的 PreToolUse.matcher=run_command 需指向 assets/hooks/agy-dangerous-commands.ps1，再重跑: node bin/riskguard.mjs doctor';
-  // WorkBuddy：可 CLI 安装，但**必须**让 hook 以 RG_ALLOW_DELETE=1 运行（平台自带 safe-delete shim）。
-  // 手工把前缀去掉会退回「hook 拦删除 → 命令不执行 → shim 无机会改道」的死锁，所以这里显式说清。
-  if (id === 'workbuddy') return '重跑: node bin/riskguard.mjs install --agent workbuddy（接线指向 ~/.workbuddy/hooks/dangerous-commands-workbuddy.ps1 包装脚本，开关写在脚本里；' +
+  // WorkBuddy：可 CLI 安装，接线指向包装脚本。2026-12-05 起包装脚本把 RG_ALLOW_DELETE 压回 '0'
+  // （平台 safe-delete shim 在本机 5.12.3 上不生效，委派会让真删除绕过回收站，见 docs/TODO.md）。
+  if (id === 'workbuddy') return '重跑: node bin/riskguard.mjs install --agent workbuddy（接线指向 ~/.workbuddy/hooks/dangerous-commands-workbuddy.ps1 包装脚本；' +
     '不要手工改回 `RG_ALLOW_DELETE=1 "exe" …` 的 POSIX 前缀写法 —— cmd.exe 派发下那一行直接失败、门禁等于关闭），再重跑: node bin/riskguard.mjs doctor';
   // 2026-11-17：cursor / copilot / grok / devin / pi / omp / kimi-code / minimax-code 的接线由
   // `scripts/riskguard-wiring-check.ps1 -Fix` 从单源刷新（本 CLI 的 install 不覆盖它们）。
@@ -236,14 +236,13 @@ const installers: Record<string, AgentInstaller> = {
       return { files: [dst] };
     },
   },
-  // WorkBuddy（CodeBuddy Code 桌面版）：CC 兼容 PreToolUse，且**必须**以 RG_ALLOW_DELETE=1 运行。
-  // 平台自带 safe-delete shim（bash safe-bin/*、Node shim、Python sitecustomize.py、覆写 Remove-Item），
-  // 会把删除改道进回收站；hook 若照常拦下「删除类」，命令就不执行、shim 没机会改道 → 死锁。
-  // 委派后仍拦不可逆操作：rm -rf /、系统目录、shred、wmic shadowcopy、回收站清空族（Clear-RecycleBin/
-  // cleanmgr/$Recycle.Bin），Clear-Content 显式排除（见 assets/hooks/dangerous-commands.ps1 顶部说明）。
-  // 2026-12-04：命令不再写 `RG_ALLOW_DELETE=1 "<exe>" …` 这种 POSIX 前缀形态 —— WorkBuddy 用 cmd.exe
-  // 派发时那一行直接失败（实测 `'RG_ALLOW_DELETE' is not recognized`、exit 1、零输出＝放行）。
-  // 现在指向 `dangerous-commands-workbuddy.ps1` 包装，开关写在脚本里，cmd.exe / pwsh / POSIX 都能跑。
+  // WorkBuddy（CodeBuddy Code 桌面版）：CC 兼容 PreToolUse。
+  // 2026-09-21 曾把删除委派给平台 safe-delete shim（RG_ALLOW_DELETE=1）。
+  // 2026-12-05 实测推翻了这个前提：shim 以 CODEBUDDY_SESSION_ID / CLAUDE_SESSION_ID 为启用条件，
+  // 而两者都没被注入，四条删除路径（Remove-Item / Python 删除调用 / .NET File::Delete / bash rm）
+  // 全部真删且回收站无记录。现在包装脚本把开关压回 '0'，WorkBuddy 与其余 Agent 同判。
+  // 命令仍不写 `RG_ALLOW_DELETE=1 "<exe>" …` 这种 POSIX 前缀 —— cmd.exe 派发下那一行直接失败。
+  // 接线指向 `dangerous-commands-workbuddy.ps1` 包装，cmd.exe / pwsh / POSIX 都能跑。
   workbuddy: {
     id: 'workbuddy', display: 'WorkBuddy (CodeBuddy Code desktop)',
     planConfigPath: (h) => join(h, '.workbuddy', 'settings.json'),
@@ -273,7 +272,7 @@ const installers: Record<string, AgentInstaller> = {
       await copyFile(srcWrapper, dstWrapper);
       return {
         files: [dstEngine, dstWrapper],
-        notes: ['WorkBuddy delegates deletion to its platform safe-delete shim; the wrapper sets RG_ALLOW_DELETE=1 so the hook command itself stays free of POSIX env-prefix syntax (which fails under cmd.exe dispatch).'],
+        notes: ['Delegation to the platform safe-delete shim is disabled (2026-12-05): the shim never activated in a real session (CODEBUDDY_SESSION_ID not injected), so deletions bypassed the recycle bin. The wrapper forces RG_ALLOW_DELETE=0 and keeps the hook command free of POSIX env-prefix syntax (which fails under cmd.exe dispatch).'],
       };
     },
   },
@@ -801,19 +800,19 @@ export async function cmdDoctor(opts: { home?: string; verbose?: boolean; json?:
         checks.push({ level: 'WARN', agent: id, message: msg });
       } else { counts.pass++; lines.push(`PASS  ${id.padEnd(14)} PreToolUse hook + adapter self-test`); checks.push({ level: 'PASS', agent: id, message: 'PreToolUse hook + adapter self-test' }); }
     } else if (id === 'workbuddy') {
-      // WorkBuddy：与 claude/codex 同形（CC 兼容 PreToolUse + 可真实 spawn 的 ps1 hook），
-      // 但注册命令必须带 RG_ALLOW_DELETE=1（平台自带 safe-delete shim，删除委派而不是拦下）。
+      // WorkBuddy：与 claude/codex 同形（CC 兼容 PreToolUse + 可真实 spawn 的 ps1 hook）。
+      // 2026-12-05 起删除不再委派：self-test 要求删除类被 deny（见 runtime-probe.ts 的说明）。
       if (!probe.configValid) { fail(id, '配置损坏', 'config'); }
       else if (!probe.wired) { fail(id, 'RiskGuard hook 未注册（settings.json 的 PreToolUse）', 'wiring'); }
       else if (!probe.hookTargetExists) { fail(id, 'hook 目标文件缺失', 'wiring'); }
       else if (!probe.runtimeAvailable) { fail(id, 'node 运行时不可用', 'runtime'); }
-      else if (!probe.selfTestPassed) { fail(id, 'runtime self-test 未通过（委派模式下仍须拦不可逆操作）', 'wiring'); }
+      else if (!probe.selfTestPassed) { fail(id, 'runtime self-test 未通过（删除类与不可逆操作都必须被拦）', 'wiring'); }
       else if (probe.hookScriptFreshness === false) {
         counts.warn++;
         const msg = 'hook 脚本与仓库单源不一致（可能陈旧，详情见 --verbose）';
         lines.push(`WARN  ${id.padEnd(14)} ${msg}`);
         checks.push({ level: 'WARN', agent: id, message: msg });
-      } else { counts.pass++; lines.push(`PASS  ${id.padEnd(14)} PreToolUse hook + safe-delete delegation self-test`); checks.push({ level: 'PASS', agent: id, message: 'PreToolUse hook + safe-delete delegation self-test' }); }
+      } else { counts.pass++; lines.push(`PASS  ${id.padEnd(14)} PreToolUse hook + delete/irreversible self-test`); checks.push({ level: 'PASS', agent: id, message: 'PreToolUse hook + delete/irreversible self-test' }); }
     } else if (HOOK_FILE_AGENT_IDS.includes(id)) {
       // 2026-11-17：cursor / copilot / grok / devin(windsurf) / pi / omp / kimi-code / minimax-code。
       // 这 8 端此前既不在 order、也没有 runtime-probe 分支 —— 已安装却在 doctor 里一行都不输出

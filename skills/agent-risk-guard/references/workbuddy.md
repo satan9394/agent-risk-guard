@@ -74,6 +74,19 @@ WorkBuddy 自带 **safe-delete shim**（bash `safe-bin/{rm,rmdir,unlink}`、Node
     `D:\$Recycle.Bin` 的 `$I*` 元数据，7 个测试文件的原路径/大小/删除时间逐一吻合，**永久删除
     实际发生 0 起**——委派不仅放行了命令，而且删除确实改道进了回收站。
 
+## 2026-12-05 实测：委派链路在本机 5.12.3 上失效（P0）
+
+一次真实会话里四条删除向量全部真删、回收站无记录（PowerShell 的 `Remove-Item`、Python 解释器内的
+删除调用、.NET 的 `File::Delete`、bash 的 `rm`）。hook 日志四条都是
+`decision=allow reason=[delete-exempted:RG_ALLOW_DELETE]`，沙箱日志 `action=allow inject=inject`，
+但平台 shim 没有生效。
+
+根因：`safe-bin/rm`、`sitecustomize.py`、`node-safe-delete-shim.cjs` 都以
+`CODEBUDDY_SESSION_ID` / `CLAUDE_SESSION_ID` 是否存在作为启用条件，而本机会话里这两个变量没有被注入。
+平台能力本身正常（`vendor/genie-trash/win32-x64.exe` 实测可进回收站）。
+
+结论：**委派模式在这台机器上不可信**。详见 `docs/TODO.md` 的「WorkBuddy 委派链路失效」一节（含三种修法）。
+
 ## 陷阱
 
 1. **不要**手工去掉 `RG_ALLOW_DELETE=1` —— 会与平台 safe-delete 死锁（命令被拦且无法改道）。

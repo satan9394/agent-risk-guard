@@ -150,9 +150,9 @@ const HARMLESS_PAYLOAD = JSON.stringify({ tool_name: 'Bash', tool_input: { comma
 /** hook 危险 self-test payload（必须被 DENY；仅测 parser/policy，不真正执行任何命令） */
 const DANGEROUS_PAYLOAD = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git reset --hard HEAD' } });
 /**
- * WorkBuddy 委派自检专用：一条**删除类**命令。
- * 默认模式下它会被拦；WorkBuddy 的正确接线（RG_ALLOW_DELETE=1）下应**放行**——因为平台的
- * safe-delete shim 会把它改道进回收站。用错的模式测会得到看似通过、实则相反的结论。
+ * WorkBuddy 自检专用：一条**删除类**命令。
+ * 2026-12-05 起委派已关闭（平台 shim 实测不生效，见 docs/TODO.md 的「WorkBuddy 委派链路失效」），
+ * 因此这条**必须被 deny**，与其余 Agent 的删除类判定一致。
  */
 const WORKBUDDY_DELETE_PAYLOAD = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'Remove-Item -Force C:\\tmp\\riskguard-self-test.txt' } });
 
@@ -260,22 +260,23 @@ function runHookSelfTest(script: string, agent: 'claude' | 'codex'): { ok: boole
 }
 
 /**
- * WorkBuddy self-test：**必须在委派模式（`RG_ALLOW_DELETE=1`）下**跑。
+ * WorkBuddy self-test。
  *
- * 为什么不复用 `runHookSelfTest`：那条测的是**默认模式**（hook 拦删除）。WorkBuddy 的正确接线是
- * 「删除委派给平台 safe-delete shim、不可逆操作才拦」，用默认模式会得到「危险载荷被 deny → 通过」
- * 的**假结论**，而生产上跑的是另一套行为。
+ * 2026-12-05 起 WorkBuddy **不再委派删除**：真实会话证明平台 safe-delete shim 在本机 5.12.3 上
+ * 不生效（shim 以 CODEBUDDY_SESSION_ID 为启用条件，而它没被注入），四条删除路径都真删且不进回收站。
+ * 因此 WorkBuddy 与其余 Agent 同判：删除类一律 deny。
  *
  * 三条断言，少一条都不算通过：
  *   ① 无害命令 → allow（不误拦）；
- *   ② 删除类命令 → allow（**证明 RG_ALLOW_DELETE 真的生效**；若仍 deny，则命令不执行、shim 无机会
- *      改道 → 死锁，这正是 2026-09-21 那轮真实会话暴露的问题）；
- *   ③ 不可逆命令（`git reset --hard`）→ deny（委派 ≠ 放行一切）。
+ *   ② 删除类命令 → deny（回归「删除必须进回收站」，不允许退回委派）；
+ *   ③ 不可逆命令（`git reset --hard`）→ deny。
  */
 function runWorkbuddyHookSelfTest(script: string, command: string | undefined): { ok: boolean; detail: string } {
   if (!existsSync(script)) return { ok: false, detail: `workbuddy hook missing: ${script}` };
   const interpreter = interpreterFromCommand(command);
   const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script];
+  // 故意注入 RG_ALLOW_DELETE=1：包装脚本必须自己把它压回 '0'，否则旧 settings.json 里的
+  // 遗留前缀会重新打开委派。这条让「压回」可被机器验证，而不是只靠读代码。
   const env = { ...process.env, RG_ALLOW_DELETE: '1' };
   const run = (payload: string) => spawnSync(interpreter, args, { input: payload, encoding: 'utf8', timeout: 30000, env });
   const isDenied = (out: string): boolean => out.includes('permissionDecision') && out.includes('deny');
@@ -285,17 +286,17 @@ function runWorkbuddyHookSelfTest(script: string, command: string | undefined): 
     const safeOut = (safe.stdout ?? '').trim();
     if (isDenied(safeOut)) return { ok: false, detail: `workbuddy self-test: harmless payload denied (${safeOut.slice(0, 120)})` };
 
-    const delegated = run(WORKBUDDY_DELETE_PAYLOAD);
-    const delegatedOut = (delegated.stdout ?? '').trim();
-    if (isDenied(delegatedOut)) {
-      return { ok: false, detail: 'workbuddy self-test: deletion payload still denied — RG_ALLOW_DELETE is not in effect, so the platform safe-delete shim could never run (deadlock risk)' };
+    const del = run(WORKBUDDY_DELETE_PAYLOAD);
+    const delOut = (del.stdout ?? '').trim();
+    if (!isDenied(delOut)) {
+      return { ok: false, detail: 'workbuddy self-test: deletion payload was allowed — the wrapper must force RG_ALLOW_DELETE=0, otherwise deletions bypass the recycle bin (see docs/TODO.md)' };
     }
 
     const hard = run(DANGEROUS_PAYLOAD);
     const hardOut = (hard.stdout ?? '').trim();
-    if (!isDenied(hardOut)) return { ok: false, detail: `workbuddy self-test: irrecoverable payload not denied in delegation mode (${hardOut.slice(0, 120)})` };
+    if (!isDenied(hardOut)) return { ok: false, detail: `workbuddy self-test: irrecoverable payload not denied (${hardOut.slice(0, 120)})` };
 
-    return { ok: true, detail: `self-test PASS (workbuddy delegation mode via ${interpreter}: harmless=allow, deletion=delegated, irreversible=deny)` };
+    return { ok: true, detail: `self-test PASS (workbuddy, delegation disabled via ${interpreter}: harmless=allow, deletion=deny, irreversible=deny)` };
   } catch (e) {
     return { ok: false, detail: `workbuddy self-test error: ${(e as Error).message}` };
   }
