@@ -25,6 +25,17 @@
 
 ### Fixed
 
+- **ps1 引擎路径候选健壮性（2026-12-05）**：`node -e "require('./packages/...')"` 这类命令里，
+  解释器后第一个「像路径」的 token 含引号/括号，`Test-Path -LiteralPath` 会抛「路径中具有非法字符」，
+  引擎以 exit 1 退出、桥按 fail-closed 误拒整条命令。现把候选路径的 `Test-Path`/`Resolve-Path`
+  包进 try/catch，非法 token 跳过；新增两条 allow 回归（`hook-rules-test` 139/139）。
+- **OpenCode 包装壳与 ps1 引号 `cmd /c`（2026-12-05）**：OpenCode 插件原先只在 segment 行首/分隔符后看
+  `del/rd`，`cmd /c "del ..."`、`powershell -Command "Remove-Item ..."`、`bash -c "rm ..."` 的内层命令不进判据；
+  ps1 引擎的 `$CMD_PRE` 也不认 `cmd /c` 后的引号。现在插件加 `detectWrappedShell`（深度 3），ps1 的
+  `cmd /c` 前缀允许可选引号；新增族对齐/插件回归/ps1 正负例（插件 81/81、ps1 141/141）。
+- **心跳与 ACL 边界（2026-12-05）**：新增 `scripts/riskguard-heartbeat.ps1`（共享引擎日志 + OpenCode 插件日志，
+  超阈值 `[STALE]` exit 1）与 `scripts/check-delete-rights.ps1`（只读报告显式 Deny Delete），
+  配方写入 `docs/CAPABILITY-BOUNDARY.md`；不改系统 ACL。
 - **脚本载体与 API 族的永久删除判据补齐（2026-12-05，差分反馈第 1 批）**。ps1 / sh / OpenCode 插件 /
   单源 / DSH patch 同批补：解释器绝对路径与 `python.exe` 形态、`cscript`/`wscript`/`perl`/`ruby`/`php`、
   `cmd /c *.cmd` 操作数、`.vbs` 的 `FileSystemObject.Delete*`、`require('fs').unlinkSync` 拼法、

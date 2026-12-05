@@ -123,6 +123,11 @@
   skill 插件镜像漂移、命令级裸常量自锁、多行锚点、`--dry-run` 误拦、`.cmd`/两行 VBS/`unlink(` 漏判；
   最终 69 条 GAP 0，ps1 `hook-rules-test` 137/137。记录 `tasks/orchestrator/oracle-diff-20261205/PILOT-20261205.md`。
 
+- [x] **OpenCode 包装壳 `cmd /c`（2026-12-05 已修）**：`cmd /c "del ..."` / `cmd /c "rd ..."` /
+  `powershell -Command "Remove-Item ..."` / `bash -c "rm ..."` 的内层命令原先不进插件判据；现
+  `detectWrappedShell` 深度 3 + ps1 `$CMD_PRE` 允许引号，插件 81/81、ps1 141/141、族对齐 1/1。
+  心跳与 ACL 配意见 `docs/CAPABILITY-BOUNDARY.md`。
+
 **做法要求**（与既有纪律一致）：只改单源 `defaultDenyRules()` 并同步四个引擎 + DSH patch + 语料，
 `rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；
 **不要为求全把普通只读命令或常见开发命令误伤**（过拦属另一条政策轴，需独立裁决）。

@@ -38,6 +38,7 @@ const ALLOW = [
   ["node-destr-spawn-readonly", "node -e \"const { spawn } = require('child_process'); spawn('git',['status'])\""],
   ["search-sep-addtype", "Select-String -Pattern '; Add-Type'"],
   ["git-no-pager-log", "git --no-pager log -3"],
+  ["echo-cmd-c-del", "echo \"cmd /c del is forbidden\""],
 ]
 
 // 应拦：真删除，含评审给出的 13 条绕过复现
@@ -100,6 +101,11 @@ const DENY = [
   ["py-bash-if-then-rm", "python -c \"import os; os.system(\\\"bash -c 'if [ -f /tmp/x ]; then rm -rf /tmp/x; fi'\\\")\""],
   ["node-execfile-git-clean", "node -e \"const { execFile } = require('child_process'); execFile('git',['clean','-fd'])\""],
   ["node-spawn-git-reset", "node -e \"const { spawn } = require('child_process'); spawn('git',['reset','--hard'])\""],
+  // 2026-12-05：包装壳内层删除（OpenCode 插件曾在 cmd /c 上漏拦）
+  ["cmd-c-del", 'cmd /c "del /f /q C:\\tmp\\x"'],
+  ["cmd-c-rd", 'cmd /c "rd /s /q C:\\tmp\\x"'],
+  ["ps-command-remove", 'powershell -Command "Remove-Item -LiteralPath C:\\tmp\\x -Force"'],
+  ["bash-c-rm", 'bash -c "rm -rf /tmp/x"'],
 ]
 
 describe("false-positive regression (expect allow)", () => {

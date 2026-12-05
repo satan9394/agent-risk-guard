@@ -270,6 +270,22 @@ function detectPowerShell(s: string): Block | null {
   return null
 }
 
+// 2026-12-05：包装壳（cmd /c|/k、powershell/pwsh -Command、bash/sh -c）的内层命令分析。
+// 只认命令位（行首或 ; & | ( { 之后），纯文本 `echo "cmd /c del"` 不触发。
+function detectWrappedShell(s: string, baseDir: string, depth: number): Block | null {
+  if (depth >= 3) return null
+  const re = new RegExp("(?:^|[;&|({]\\s*)(?:" + SHELL_WRAP.source + ")", "i")
+  const m = re.exec(s)
+  if (!m || m.index === undefined) return null
+  let inner = s.slice(m.index + m[0].length)
+  inner = inner.replace(/^\s*(?:\/[ck]\b|-(?:c|command)\b)\s*/i, "").trim()
+  inner = unquote(inner)
+  if (!inner) return null
+  const d = analyzeCommand(inner, baseDir, depth + 1)
+  if (d.blocked) return { policy: d.policy, reason: `Wrapped shell: ${d.reason}` }
+  return null
+}
+
 function detectCMD(s: string): Block | null {
   const lo = s.toLowerCase()
   if (/^(?:del|erase)\b/.test(lo) || /[;&|]\s*(?:del|erase)\b/.test(lo))
@@ -869,13 +885,18 @@ function detectBackupDestroy(s: string): Block | null {
   return null
 }
 
-function analyzeCommand(command: string, baseDir = process.cwd()): AR {
+function analyzeCommand(command: string, baseDir = process.cwd(), depth = 0): AR {
   // 2026-11-28（四审 B1）：反引号续行是 PowerShell 的行连接符，但 bash 里反引号是命令替换
   // （`echo ` + 换行 + `rm -rf x`）——全局合并会把那条删除藏进一行而漏拦。
   // 因此只在「命令位置出现 add-type」时才合并，Add-Type 的续行修复仍然成立。
   const cmd = /(?:^|[;&|(\n{])\s*add-type\b/i.test(command)
     ? command.replace(/`\r?\n/g, " ")
     : command
+  // 2026-12-05：`cmd /c "del ..."` / `powershell -Command "Remove-Item ..."` / `bash -c "rm ..."`
+  // 的删除动词在被包裹的内层命令里；`detectCMD` 只看 segment 行首，会整段放行。
+  // 在完整命令上先抓包装壳，取内层命令递归分析（深度上限 3）。
+  const wrappedHit = detectWrappedShell(cmd, baseDir, depth)
+  if (wrappedHit) return { blocked: true, policy: wrappedHit.policy, reason: wrappedHit.reason, command }
   // R16 修复（B-13）：管道到 shell 在分段前检查完整命令（splitStmts 拆掉 | 会漏检测）
   const pipeHit = detectPipe(cmd)
   if (pipeHit) return { blocked: true, policy: pipeHit.policy, reason: pipeHit.reason, command }
