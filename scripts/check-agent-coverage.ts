@@ -26,7 +26,7 @@ const PROBES: Record<string, string[]> = {
   codex: [join(HOME, ".codex")],
   dsh: [join(HOME, ".dsh")],
   cursor: [join(HOME, ".cursor"), "E:\\APP\\Technology\\cursor"],
-  windsurf: [join(HOME, ".windsurf"), join(LOCAL, "Programs", "Windsurf")],
+  windsurf: [join(HOME, ".windsurf"), join(LOCAL, "Programs", "Windsurf"), join(ROAMING, "devin"), join(LOCAL, "devin")],
   copilot: [join(HOME, ".copilot")],
   agy: [join(HOME, ".gemini")],
   workbuddy: [join(HOME, ".workbuddy"), "E:\\APP\\Technology\\Workbuddy"],

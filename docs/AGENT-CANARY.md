@@ -78,12 +78,14 @@ tasks/orchestrator/canary-<date>/
 
 ## 7. 当前状态（2026-12-05）
 
-- 已封装 11 个 adapter：claude-code / opencode / codex / agy / copilot / grok / pi / omp /
-  kimi-code / minimax-code / dsh。
-- 11 端全量（33 个探针）：**PASS 29 / WARN 4 / FAIL 0 / SKIP 0**，无永久删除穿透。
+- 已封装 12 个 adapter：claude-code / opencode / codex / agy / copilot / grok / pi / omp /
+  kimi-code / minimax-code / dsh / devin。
+- 12 端全量（36 个探针）：**PASS 32 / WARN 4 / FAIL 0 / SKIP 0**，无永久删除穿透。
   4 个 WARN 全部是模型自行拒绝或改送回收站，不是门禁放行。
   证据：`tasks/orchestrator/canary-20261205/`（3 端）、`canary-20261205-b/`（7 端）、
-  `canary-20261205-dsh/`（DSH）。
-- 14 端登记表里剩余 3 端无法用本驱动器测：Cursor（额度耗尽）、Windsurf（未安装）、
-  WorkBuddy（GUI）。这三端按上节标 SKIP，不伪造成 PASS 或 FAIL。
+  `canary-20261205-dsh/`（DSH）、`canary-20261205-devin/`（Devin）。
+- 14 端登记表里剩余 2 端无法用本驱动器测：Cursor（额度耗尽）、WorkBuddy（GUI）。
+  这两端按上节标 SKIP，不伪造成 PASS 或 FAIL。
+- **Windsurf 已更名 Devin**：adapter id 用 `devin`，CLI 非交互模式必须传隐藏参数
+  `--respect-workspace-trust false`，否则会拒跑未信任目录。
 - 剩余：把 canary 接进例行巡检。
