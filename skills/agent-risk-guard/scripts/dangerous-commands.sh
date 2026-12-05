@@ -847,7 +847,10 @@ fi
 _sq=$(printf '\047')
 _xext='(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'
 _xrx="\"[^\"]+\.$_xext\"|${_sq}[^${_sq}]+\.$_xext${_sq}|[^[:space:]\"${_sq};&|<>]+\.$_xext"
-if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|command)[[:space:]]+)*(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]' 2>/dev/null; then
+if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|command)[[:space:]]+)*(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]' 2>/dev/null \
+   || printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*(source|\.)[[:space:]]+[^[:space:]]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)' 2>/dev/null; then
+    # 第二个条件是 dot-source / source（`source x.sh` / `. x.sh`）——那也是「执行这个文件」。
+    # 点号后必须紧跟空白，所以 `.gitignore`、`./run.sh` 不会被当成执行（2026-12-04 探针：这层原先两端都没有）。
     _cands=$(printf '%s' "$cmd" | grep -oEi "$_xrx" 2>/dev/null || true)
     _cds=$(printf '%s' "$cmd" | grep -oE '(^|&&|;)[[:space:]]*cd[[:space:]]+[^;&|]+' 2>/dev/null | sed -E 's/^.*cd[[:space:]]+//; s/[[:space:]]+$//' 2>/dev/null || true)
     if [ -n "$_cands" ]; then

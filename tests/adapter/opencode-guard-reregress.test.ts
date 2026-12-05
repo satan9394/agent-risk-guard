@@ -101,6 +101,11 @@ const dotnetScript = join(tmpDir, "dotnet.ps1");
 writeFileSync(dotnetScript, "[System.IO.File]::Delete('C:/tmp/a.txt')\n", "utf8");
 const fsRemoveScript = join(tmpDir, "fsremove.js");
 writeFileSync(fsRemoveScript, "const fs = require('fs-extra');\nfs.removeSync('C:/tmp/x')\n", "utf8");
+// 2026-12-04 探针：另外两条「执行文件」的路径 —— 重定向喂脚本、dot-source / source。
+const redirectScript = join(tmpDir, "redirect.js");
+writeFileSync(redirectScript, "const fs = require('fs')\nfs.rmSync('C:/tmp/y', { recursive: true })\n", "utf8");
+const dotSourceScript = join(tmpDir, "dotsource.sh");
+writeFileSync(dotSourceScript, "rm -rf /tmp/x\n", "utf8");
 
 test('SCRIPT_INDIRECTION python -X utf8 <script>', () =>
   assert.equal(blocked(`python -X utf8 ${purgeScript}`), true));
@@ -125,6 +130,14 @@ test('DYNAMIC-API getattr 拼名', () =>
   assert.equal(blocked('python -c "import ctypes; getattr(ctypes.windll.shell32,\'SHFile\'+\'OperationW\')(0)"'), true));
 // 误伤防线：只检索 API 名（没有 ctypes/windll）必须放行
 test('FP-DYNAMIC 仅检索 API 名放行', () => assert.equal(blocked(`rg "${api}" docs/`), false));
+
+// 另外两条「执行文件」的路径（2026-12-04 探针）：重定向喂脚本、dot-source / source
+test('SCRIPT_INDIRECTION node < script.js（重定向）', () =>
+  assert.equal(blocked(`node < "${redirectScript}"`), true));
+test('SCRIPT_INDIRECTION source script.sh（dot-source）', () =>
+  assert.equal(blocked(`source "${dotSourceScript}"`), true));
+test('SCRIPT_INDIRECTION . script.sh（POSIX dot）', () =>
+  assert.equal(blocked(`. "${dotSourceScript}"`), true));
 
 // B3（2026-12-04）：powershell -EncodedCommand 族的 base64 载荷无法静态验证 → 一律拒。
 // 与 core defaultDenyRules() B3 段 / ps1 段 40 / sh 段 23 / DSH patch B3 同源。

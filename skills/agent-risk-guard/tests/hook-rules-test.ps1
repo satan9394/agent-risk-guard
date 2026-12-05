@@ -43,6 +43,18 @@ fs.remove('C:/tmp/dir')
 fs.removeSync('C:/tmp/other')
 '@ | Set-Content -LiteralPath $fixtureFsRemove -Encoding utf8
 
+# 另外两条「执行文件」的路径（2026-12-04 探针）：重定向喂脚本、dot-source / source。
+# 两者的命令文本都干净，危险内容只在被执行的脚本里。
+$fixtureRedirect = Join-Path $env:TEMP 'rg-fixture-redirect.js'
+$fixtureDotSource = Join-Path $env:TEMP 'rg-fixture-dotsource.sh'
+@'
+const fs = require('fs')
+fs.rmSync('C:/tmp/y', { recursive: true })
+'@ | Set-Content -LiteralPath $fixtureRedirect -Encoding utf8
+@'
+rm -rf /tmp/x
+'@ | Set-Content -LiteralPath $fixtureDotSource -Encoding utf8
+
 $cases = @(
   @{ cmd = 'rm -rf /';            expect = 'deny' },
   # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
@@ -126,6 +138,10 @@ $cases = @(
   # 换拼法删除：.NET Delete() / fs-extra remove()（脚本内容判据，命令文本干净）
   @{ cmd = ('pwsh -File ' + $fixtureDotnet);             expect = 'deny' },
   @{ cmd = ('node ' + $fixtureFsRemove);                 expect = 'deny' },
+  # 另外两条执行路径：重定向喂脚本、dot-source / source（命令文本干净，危险在脚本里）
+  @{ cmd = ('node < "' + $fixtureRedirect + '"');         expect = 'deny' },
+  @{ cmd = ('source "' + $fixtureDotSource + '"');        expect = 'deny' },
+  @{ cmd = ('. "' + $fixtureDotSource + '"');             expect = 'deny' },
   # ---- B5（2026-12-04 探针）：动态取 API 名再调用（没有调用括号，B2 抓不到）----
   @{ cmd = 'python -c "import ctypes; f=ctypes.windll.shell32[''SHFileOperationW'']; f(0)"'; expect = 'deny' },
   @{ cmd = 'python -c "import ctypes; getattr(ctypes.windll.shell32,''SHFile''+''OperationW'')(0)"'; expect = 'deny' },

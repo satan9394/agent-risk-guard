@@ -113,8 +113,14 @@
       那在混合引号下会跨引号吞字，实测 `joined` 里根本没有 API 名）。三面同判，语料已进 ps1 / sh / 插件 /
       `family-alignment` / `decision-parity`。仍属残余：把 API 名放进 base64 或外部文件、运行时再解出来的写法
       （属「动态构造无法静态验证」的已知边界，按 fail-closed 只在本机遇到时人工判断）。
-- [ ] **解释器从 stdin 读脚本体**：`python - <<EOF` / `bash -s` 里含 API 时能拦（命令文本有 API 名），
-      但「落地成文件再 `python -` 读」这条链没覆盖。
+- [x] **「危险内容在文件里」的其它执行路径（2026-12-04 探针补齐）**：原先只认「解释器 + 脚本路径」。
+      探针发现三类等价写法：① `python < x.py` / `python - < x.py`（重定向喂脚本）—— ps1 漏、sh 有；
+      ② `source x.sh`；③ `. x.sh`（dot-source，PowerShell 与 POSIX 同义）—— 两端都漏。
+      现在两端 + 插件都按同一组「执行形态」取候选：解释器（含可选 `<`）与 `source` / `.`（点号后必须紧跟空白，
+      所以 `.gitignore`、`./run.sh` 不会被误判）。`python - <<EOF` 这类命令文本里就带 API 的形态本来就能拦。
+      语料：ps1 `hook-rules-test` 102/102、sh `sh-hook-test` 133/133、插件 95/95。
+      仍属残余：把内容写进**不含脚本扩展名**的文件再用 `python` 读（例如 `python x.txt`）—— 这条按扩展名取候选，
+      抓不到；属于「动态构造」的已知边界。
 - [x] **OpenCode 插件缺 detector 族 + 没有跨面族对齐测试（2026-12-04 已修）**：插件补
       `detectSystemTamper` / `CONTAINER_ESCAPE`（`reg delete`、`bcdedit /delete|/set`、`takeown /f`、
       `icacls /grant|/deny|/setowner|/reset`、`certutil -urlcache|-decode|…`、`shutdown /s|/r|/p`、
