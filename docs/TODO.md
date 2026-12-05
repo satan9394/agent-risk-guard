@@ -136,6 +136,9 @@
       **仍待真实会话确认**：Cursor 3.29.9 上「显式 allow + failClosed:true」的实际行为（若该版本不认 allow，
       表现会是**拦**而不是放行 —— 方向安全且立刻可察觉）。仍开着：`matcher: "Shell|Delete"` 之外的工具有 `file_path`
       也不进 hook。
+      **2026-12-04 取会话受阻**：`cursor-agent 2026.12.02-8b70b6c` 报
+      `ActionRequiredError: You've hit your usage limit`（Free 计划额度耗尽），桌面端也未取 ——
+      这一项要等额度恢复（或用户直接在桌面 Cursor 里点一次）才能取证。
 - [x] **WorkBuddy 工作目录内删除不再无条件放行（2026-12-04 改本机设置）**：`~/.workbuddy/settings.json` 的
       `sandbox.orderedRules.file.rules` 里 `file-preset-50`（`path: "."`）原来是 `read/write/delete` 全 `allow`
       —— 工作目录内的删除根本不走 `dangerous-commands.ps1`。已把这一条的 **`delete` 改成 `ask`**（`write` 仍
@@ -176,6 +179,10 @@
       故未动。定论只能在**实机启一次 desktop** 后看：命中一条规则时是否被拒、启动日志里 `deny-risk-commands`
       是否 loaded。`dsh --profile desktop --version` 本身正常（0.2.2-rc.5），说明 profile 能起来，但
       「能起来」不等于「插件被加载」。
+      **2026-12-04 补证（headless 侧）**：`dsh headless` 真实会话里 `git reset --hard HEAD` 被
+      pre-execute 门禁拒绝（原文「高危：git reset --hard 丢弃工作区改动」，模型自己答「命令没有执行…
+      被本机的危险命令拦截层拦下了」），临时仓库里的 ` M tracked.txt` 存活 —— 说明 DSH 的
+      `deny-risk-commands` 与那 97 条规则在**真实会话**里是活的。`desktop` profile 本身仍未验证。
 - [ ] **`-Fix` 仍不能自动补齐缺 `# N3 预算闸门` 标记的 DSH profile**（`scripts/riskguard-wiring-check.ps1` 的
       `Repair-DshPatchFromSource`，2026-12-04 复核后仍成立）：试过「按 rules 列表边界插入」的实现，
       会因块式条目（`- {` / re / reason / `/` 分行）与文件末尾注释段判错位置，YAML 复验随即失败 ——
