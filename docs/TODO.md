@@ -85,11 +85,19 @@
   适配器按 fail-closed 返回"rules engine returned no decision"。**安全性无损**（仍拒绝），只是丢了原因文案；
   修它要动编码链，独立切片。
 
-## 高危命令覆盖面缺口（2026-12-04 探针登记，待开一轮规则扩展）
+## 高危命令覆盖面缺口（2026-12-04 探针登记，2026-12-05 开始按批补）
 
 > 探针与逐条结果：`tasks/orchestrator/RISK_COVERAGE_20261204.txt`
 > （直接问规则引擎「判不判 deny」，不执行命令；ps1 与 sh 两端并列，端到端接线另见 `rg-evidence-*`）。
 > 下面是**规则层**的放行项，按「安全方向」分类：先补会毁数据/毁基础设施的，再补取证与持久化。
+
+- [x] **磁盘族：只读形态误拦 + ps1 漏拦设备写（2026-12-05 批 0）**：改前 `fdisk -l`、`parted -l`、
+  `mkfs.fat --help` 在 sh 引擎与 OpenCode 插件里**整条被拦**（单源判据是 `\b(?:mkfs…|fdisk|parted)\s`），
+  而 ps1 引擎又**漏拦** `fdisk /dev/sda`（它只认 `mkfs.\w+ /dev/`）。现三面统一成「必须后接设备节点」：
+  `fdisk /dev/sda`、`parted /dev/sdb`、`wipefs -a /dev/sdb`、`mkfs.ext4 /dev/sdb1` deny；
+  `fdisk -l`、`parted -l`、`mkfs --help`、`mkfs.fat --help` allow。语料落在 `rule-self-test`、
+  `decision-parity`（D1–D6）、`hook-rules-test.ps1`、`hook-fp-regression.ps1`、`sh-hook-test.sh`。
+  **已知残余**：`fdisk -l /dev/sda`（带设备的只读）仍会命中——为保持正则简单而接受的过拦。
 
 - [x] **数据库破坏 / 容器编排 / Win32 删除 API**（2026-12-04 已修，见 `defaultDenyRules` 的 B1/B2 段与 ps1 段 38/39）：
   `DROP DATABASE|SCHEMA` / `TRUNCATE` / `dropdb` / `FLUSHALL` / `dropDatabase()` / 无 WHERE 的 `DELETE FROM`；

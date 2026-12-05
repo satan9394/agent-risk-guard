@@ -611,7 +611,12 @@ fi
 
 # 8) 磁盘操作（diskpart/format 用命令边界匹配以防 echo 字符串误伤）
 # G3-FIX5/A：CMD_SEG → CMD_PRE（补 sudo / 绝对路径前缀，两端同批；ps1 rule 8 同步由 `\bdiskpart\b` 改为同形锚）。
-if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}diskpart\b|${CMD_PRE}mkfs\.|${CMD_PRE}fdisk|${CMD_PRE}parted|${CMD_PRE}wipefs"; then
+# 2026-12-05：mkfs/fdisk/parted/wipefs 要求后接设备节点——只读形态（fdisk -l、parted -l、mkfs --help）
+#   原先在这里被整条误拦；`fdisk -l /dev/sda` 仍会命中（已接受的过拦，见 docs/TODO.md 已知残余）。
+if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}diskpart\b"; then
+    deny_command "Disk formatting/partitioning detected (diskpart)."
+fi
+if printf '%s' "$cmd" | grep -qiE "${CMD_PRE}(mkfs(\.[a-z0-9]+)?|fdisk|parted|wipefs)[^|;&]*[[:space:]]/dev/"; then
     deny_command "Disk formatting/partitioning detected."
 fi
 if printf '%s' "$cmd" | grep -qiE 'dd[[:space:]].*of=/dev/'; then

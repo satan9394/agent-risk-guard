@@ -437,7 +437,7 @@ function detectDisk(s: string): Block | null {
     return { policy: P.DISK_FORMAT_WINDOWS, reason: "diskpart can perform destructive disk operations." }
   if (/^(?:clear-disk|initialize-disk|remove-partition|format-volume)\b/.test(lo))
     return { policy: P.DISK_FORMAT_WINDOWS, reason: "PowerShell disk cmdlets can perform destructive operations." }
-  if (/^(?:mkfs|fdisk|parted|wipefs)\b/.test(lo))
+  if (/^(?:mkfs|fdisk|parted|wipefs)\b[^;&|]*\/dev\//.test(lo))
     return { policy: P.DISK_FORMAT_POSIX, reason: "Disk formatting erases all data." }
   if (/^dd\b/.test(lo) && /\bof\s*=\s*\//.test(lo))
     return { policy: P.DISK_WRITE_DEVICE, reason: "dd writing to device can destroy data." }

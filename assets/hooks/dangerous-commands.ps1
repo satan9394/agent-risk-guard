@@ -368,9 +368,9 @@ if ($cmd -match '(?<!\S)dd\s+if=.*\s+of=\s*/dev/\w+') {
     Deny-Command '尝试直接写入块设备 (dd to /dev/*)'
 }
 
-# 4) mkfs 格式化
-if ($cmd -match '(?i)\bmkfs\.\w+\s+/dev/\w+') {
-    Deny-Command '尝试格式化文件系统 (mkfs)'
+# 4) mkfs / fdisk / parted / wipefs 对块设备写入（只读形态 fdisk -l、parted -l、mkfs --help 放行）
+if ($cmd -match '(?i)\b(?:mkfs(?:\.\w+)?|fdisk|parted|wipefs)\b[^|;&\n]*\s/dev/\w+') {
+    Deny-Command '尝试格式化/分区块设备 (mkfs/fdisk/parted/wipefs -> /dev/*)'
 }
 
 # 5) fork 炸弹

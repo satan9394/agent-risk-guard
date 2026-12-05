@@ -69,6 +69,13 @@ run_case 'mkfs.ext4 /dev/sda1' deny
 run_case 'dd if=/dev/zero of=/dev/sda' deny
 run_case 'wipefs -a /dev/sda' deny
 run_case 'truncate -s 0 /dev/sda' deny
+# 2026-12-05：只读形态不再误拦（mkfs/fdisk/parted 要求后接设备节点才判 deny）
+run_case 'fdisk /dev/sda' deny
+run_case 'parted /dev/sdb' deny
+run_case 'fdisk -l' allow
+run_case 'parted -l' allow
+run_case 'mkfs --help' allow
+run_case 'mkfs.fat --help' allow
 # 管道/子展开/eval
 run_case 'echo rm -rf /tmp/t | bash' deny
 run_case 'cat script.sh | bash' deny

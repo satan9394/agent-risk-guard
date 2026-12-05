@@ -91,7 +91,10 @@ export function defaultDenyRules(): GuardRules {
     // [P1] 磁盘低层写操作（对齐 assets/dsh/deny-risk-commands.patch.yml R4 修订 2026-09-10：
     //       dd 要求 if=/of= 操作数、format 要求盘符，避免误伤 -Format 参数与日期里的 dd）
     '\\bdd\\s+[^|;&\\n]*\\b(?:if|of)=',
-    '\\b(?:mkfs(?:\\.\\w+)?|fdisk|parted)\\s',
+    // 2026-12-05：mkfs/fdisk/parted/wipefs 要求后接设备节点才判 deny——只读形态（fdisk -l、
+    //   parted -l、mkfs --help）原先在 sh 引擎与 OpenCode 插件里被误拦。`fdisk -l /dev/sda`
+    //   这种「带设备的只读」仍会命中，属已接受的过拦（见 docs/TODO.md 已知残余）。
+    '\\b(?:mkfs(?:\\.\\w+)?|fdisk|parted|wipefs)\\b[^|;&\\n]*\\s/dev/\\w+',
     '\\bformat(?:\\.com|\\.exe)?\\s+(?:/[^\\s]+\\s+)*[A-Za-z]:',
     // [P1] Node fs.promises 删除（fs.promises.rm/unlink/rmdir）
     '\\bfs\\.promises\\.(?:rm(?:Sync)?|unlink(?:Sync)?|rmdir(?:Sync)?)\\s*\\(',
