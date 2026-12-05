@@ -685,12 +685,13 @@ function detectContainerDestroy(s: string): Block | null {
 // 不对「命令里出现的任意 .ps1 路径」判定 —— 否则 diff/巡检/读文件会在自己身上自锁
 // （2026-12-04 审计实测：命令里提到引擎文件路径就会被 SCRIPT_INDIRECTION 拒）。
 const EXTS = "(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)"
-// 三种路径形态：双引号 / 单引号 / 裸（含空格的目录在 Windows 上必须加引号，ps1 侧一直支持）。
-// 用模板字符串拼接：普通字符串里写 `+ EXTS +` 会变成字面量，正则畸形且只匹配到路径（实测）。
+// 三种路径形态：双引号 / 单引号 / 裸。
+// 2026-12-04（#4）：**不再要求脚本扩展名** —— `python x.txt` / `python ./run` 同样会被执行；
+// 「像不像路径」在 detectScriptIndirection 里按 `.` `/` `\` 过滤，避免把模块名/参数值当文件读。
 const SCRIPT_PATH_ALT =
-  `"([^"]+\\.${EXTS})"` +
-  `|'([^']+\\.${EXTS})'` +
-  `|([^\\s"';&|<>]+\\.${EXTS})`
+  `"([^"]+)"` +
+  `|'([^']+)'` +
+  `|([^\\s"';&|<>]+)`
 
 // 必须再包一层非捕获组再拼进别的正则：`PREFIX + A|B|C` 会被解析成 `(PREFIX+A)|B|C`，
 // 于是第三支（裸路径）**不需要前缀**，任意 `.py` 都会被当成「被执行」——实测把 `git diff -- x.py` 判成 deny。
@@ -757,6 +758,8 @@ function detectScriptIndirection(s: string, baseDir: string): Block | null {
   for (const m of s.matchAll(DOT_SOURCE)) raws.push(firstPath(m))
   for (const raw of raws) {
     if (!raw) continue
+    // 只认「像路径」的 token（含 . / \），否则 `python -m http.server` 的模块名也会被当文件
+    if (!/[./\\]/.test(raw)) continue
     const cands = [raw, path.resolve(baseDir, raw)]
     // 只豁免本守卫仓自身：引擎/规则/测试文件本身就含这些 API 字面量，扫它会自锁
     // （ps1/sh 侧同义；2026-12-04 评审 B2）。按**绝对路径**判，否则相对路径会漏。

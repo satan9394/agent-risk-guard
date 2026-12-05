@@ -49,6 +49,17 @@
   当成命令替换的结尾，于是 `;;` 落在替换外面，`bash -n` 直接 `syntax error near unexpected token ';;'`。
   现改成纯 `if` 判断（前导 `/`、`盘符:/`、相对路径三分支），不再有 `case` 出现在命令替换里。
 
+- **MCP 工具面接入门禁 + 非脚本扩展名执行（2026-12-04）**。两条结构缺口：
+  ① **MCP 工具调用根本不经过 shell hook** —— 一个自带 `run_command` / `delete_file` 的 MCP 服务器等于绕过门禁。
+  新增 `assets/hooks/mcp-riskguard-adapter.ps1`：命令类参数交给**同一个规则引擎**判；非命令参数但工具名是
+  破坏性动词（delete/remove/drop/truncate/purge/wipe/…）直接拒；读不懂的载荷 fail-closed。
+  接线：Claude Code 挂 `matcher: "mcp__.*"` 的 PreToolUse 并给所有 RiskGuard 入口加 `onFailure:"block"`
+  （hook 崩溃/超时改判拦截，官方 ≥2.1.295 支持，本机 2.1.337）；Cursor 挂 `beforeMCPExecution` + `failClosed:true`。
+  ② **`python x.txt` 这类无脚本扩展名的执行**原先按扩展名取候选，抓不到；候选改为「解释器后第一个像路径的 token」
+  （含 `.` `/` `\` 才算），三面同步。
+  另外新增 `scripts/check-agent-coverage.ts`：把「本机装了」与「compatibility.json 登记了」对照，
+  防新装 Agent 静默无门禁。
+
 - **「不是删除动词、但同样不可逆丢数据」的四类（2026-12-04 探针）**。命令里没有 rm/del 之类动词，
   所以旧判据全放行：`vssadmin delete shadows`（删卷影，勒索第一步）、`wbadmin delete catalog|backup`（删备份）、
   `robocopy /MIR`（镜像 = 删目标端多余文件）、`rsync --delete`（同步时删目标端）。四条已进五面；

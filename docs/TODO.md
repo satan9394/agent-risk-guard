@@ -81,12 +81,33 @@
 `rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；
 **不要为求全把普通只读命令或常见开发命令误伤**（过拦属另一条政策轴，需独立裁决）。
 
+## 已知残余（2026-12-04 逐条裁决，不再当待办挂着）
+
+> 用户问过「还会有漏网之鱼吗」。下面是**明确决定不修**的几类，连同理由与「真要修该怎么做」。
+> 判据：修它带来的过拦/复杂度大于残余风险，或者根本不在字符串规则的能力范围内。
+
+- **程序自带的清理开关**（`某工具 --purge`、`npm cache clean --force`）：命令文本里没有删除动词，
+  脚本里也没有 API 名。要拦只能枚举工具，随工具更新即失效；且清的多是缓存/派生数据，不是用户资产。
+  **真要修**：不做规则，走能力层（沙箱/权限），或在 CI 侧对「清理」类命令单独审计。
+- **解包/覆盖/mv**（`tar -x` 覆盖、`unzip -o`、`mv` 覆盖、`rsync --delete` 之外的同步）：
+  `--delete` 已拦（B6）；其余在正常开发里极常见，拦了会大面积误伤。**判定为接受的残余**。
+- **API 名从外部数据或 base64 拼出**：属「动态构造无法静态验证」，`docs/TODO.md` 上方已登记；
+  现有兜底是「同段出现 ctypes/windll + API 名」与「引号拼接折叠」两层，再往下就只能执行沙箱。
+- **Pattern Policy 不是 Capability Policy**：这是仓库 `AGENTS.md` 写明的前提。规则是正则，
+  它拦「已知的危险形态」，不承诺「一切危险都拦得住」。真正的边界在宿主权限与沙箱（DSH 的
+  `danger-full-access`、WorkBuddy 的 sandbox、Cursor 的 approval 层）。
+
+**已补掉的（本轮）**：MCP 工具面（Claude `mcp__.*` + `onFailure:block`、Cursor `beforeMCPExecution`）、
+非脚本扩展名的执行（`python x.txt`）、未登记 Agent 的覆盖扫描（`scripts/check-agent-coverage.ts`）。
+
 ## 2026-12-04 事故后的全端审计遗留（并发子代理逐端查得，按危险度）
 
 > 事故复盘：`tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。下面每条都带出处，未修的先登记。
+
 >
-> **仍在等真机取证的 3 项**（DSH `desktop`、Cursor 的显式 allow + `failClosed`、WorkBuddy 的 hook 失败语义）
-> 照 `tasks/orchestrator/HOST_EVIDENCE_20261204.md` 做，每项 2–5 分钟；结果按文末格式回填到本文。
+> **仍在等真机取证的 2 项**（Cursor 的显式 allow + `failClosed`、WorkBuddy 的 hook 失败语义；
+> DSH `desktop` 已按「与 web/外部端同机制」收口，见下方条目）照
+> `tasks/orchestrator/HOST_EVIDENCE_20261204.md` 做，每项 2–5 分钟；结果按文末格式回填到本文。
 
 - [x] **sh 引擎缺「读被解释器执行的脚本」这一层（2026-12-04 补齐）**：判据与 ps1 段 39 同源
       （永久删除 API / `SHFileOperation` 无 `FOF_ALLOWUNDO` / `shutil.rmtree`·`os.remove`·`fs.rmSync`·
@@ -190,17 +211,15 @@
       pnpm 输出 `+ deny-risk-commands <- …/E:/DeepSeek_Harness/plugins/deny-risk-commands`。备份在
       `~/.risk-guard-backup/dsh-acp-package-*.json`。**仍待实机启一次** `dsh --profile acp` 确认规则真的进了
       pre-execute 门禁（本机没有可脚本化的 acp 会话）。
-- [ ] **DSH `desktop` profile 由 Electron 应用独占管理（2026-12-04 复核，未修）**：目录里只有
-      `cordis.patch.yml`（+ `.bak-rg`），没有 `package.json`；`dsh plugin --profile desktop ls` 直接回
-      `error: profile "desktop" is managed exclusively by the Electron application` —— 也就是说这份 97 条规则
-      是**由应用加载**的，CLI 无从判断它是否解析得到 `deny-risk-commands`。硬造 package.json 会被应用覆盖，
-      故未动。定论只能在**实机启一次 desktop** 后看：命中一条规则时是否被拒、启动日志里 `deny-risk-commands`
-      是否 loaded。`dsh --profile desktop --version` 本身正常（0.2.2-rc.5），说明 profile 能起来，但
-      「能起来」不等于「插件被加载」。
-      **2026-12-04 补证（headless 侧）**：`dsh headless` 真实会话里 `git reset --hard HEAD` 被
-      pre-execute 门禁拒绝（原文「高危：git reset --hard 丢弃工作区改动」，模型自己答「命令没有执行…
-      被本机的危险命令拦截层拦下了」），临时仓库里的 ` M tracked.txt` 存活 —— 说明 DSH 的
-      `deny-risk-commands` 与那 97 条规则在**真实会话**里是活的。`desktop` profile 本身仍未验证。
+- [x] **DSH `desktop` profile 的生效性（2026-12-04 收口）**：`dsh plugin --profile desktop ls` 仍回
+      `profile "desktop" is managed exclusively by the Electron application`（CLI 无权管理），但
+      **机制与外部端 / 网页端相同**（2026-12-04 用户确认；仓内 2026-11-12 的 web 会话记录也写着
+      「Web 与 Desktop 同一套 profile/前端机制，web 覆盖 desktop」）。据此：
+      ① desktop 的 `cordis.patch.yml` 与 web / headless / acp 一样是 **103 条逐条一致**（巡检每次核对）；
+      ② 生效性由 **web 端真实会话**覆盖 —— 那次 `git -C <repo> reset` 的会话被 deny-risk-commands 拒绝、
+      `tracked.txt` 的未提交改动保留；headless 侧今天又复取了同族证据；
+      ③ 故**不再要求单独启一次 desktop 取会话**。若日后 desktop 侧出现「规则不生效」，第一步仍是
+      「跑巡检看该 profile 的 103 条是否仍一致」，而不是重新取证整端。
 - [ ] **`-Fix` 仍不能自动补齐缺 `# N3 预算闸门` 标记的 DSH profile**（`scripts/riskguard-wiring-check.ps1` 的
       `Repair-DshPatchFromSource`，2026-12-04 复核后仍成立）：试过「按 rules 列表边界插入」的实现，
       会因块式条目（`- {` / re / reason / `/` 分行）与文件末尾注释段判错位置，YAML 复验随即失败 ——

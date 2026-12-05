@@ -861,7 +861,9 @@ fi
 #     豁免本守卫仓自身：引擎与语料本来就写着这些字面量，扫它只会自锁。
 _sq=$(printf '\047')
 _xext='(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'
-_xrx="\"[^\"]+\.$_xext\"|${_sq}[^${_sq}]+\.$_xext${_sq}|[^[:space:]\"${_sq};&|<>]+\.$_xext"
+# 2026-12-04（#4）：候选不再要求脚本扩展名（`python x.txt` 也会被执行）；
+# 像不像路径在下面对 stdin 过滤时按 `.` `/` 判。
+_xrx="\"[^\"]+\"|${_sq}[^${_sq}]+${_sq}|[^[:space:]\"${_sq};&|<>]+"
 if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|command)[[:space:]]+)*(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]' 2>/dev/null \
    || printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*(source|\.)[[:space:]]+[^[:space:]]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)' 2>/dev/null; then
     # 第二个条件是 dot-source / source（`source x.sh` / `. x.sh`）——那也是「执行这个文件」。
@@ -885,6 +887,8 @@ if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|
                 _c=$(printf '%s' "$_raw" | sed -e 's/^"//' -e 's/"$//' -e "s/^${_sq}//" -e "s/${_sq}\$//" 2>/dev/null)
                 _c=$(printf '%s' "$_c" | sed -e 's|\\|/|g' 2>/dev/null)
                 [ -n "$_c" ] || continue
+                # 只认「像路径」的 token（含 `.` 或 `/`），避免把模块名/参数值当文件读
+                printf '%s' "$_c" | grep -q '[./]' 2>/dev/null || continue
                 _lead=$(printf '%s' "$_c" | cut -c1)
                 _c2=$(printf '%s' "$_c" | cut -c2)
                 _c3=$(printf '%s' "$_c" | cut -c3)

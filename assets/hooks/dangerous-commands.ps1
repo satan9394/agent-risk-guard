@@ -831,8 +831,10 @@ if ($cmd -match '(?i)\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDir
 # 两处量词都**有界**——早前一版用 `(?:...)*` 套 `(?:...)*`，CodeQL 判 `&env -- -- --...` 会指数回溯（ReDoS）。
 $rgInterp = '(?i)(?:^|[;&|]\s*)(?:(?:sudo|doas|env|time|nohup|command)(?:\s+\S+){0,2}\s+){0,2}(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"'';&|<>]+)?\s+)*(?:-{1,2}\s+)*'
 $rgExt = '\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'
-# 路径捕获组（双引号 / 单引号 / 裸路径）抽成一份，两条判据共用
-$rgPathAlt = '(?:"([^"]+' + $rgExt + ')"|''([^'']+' + $rgExt + ')'']|([^\s"'';&|<>]+' + $rgExt + '))'
+# 路径捕获组（双引号 / 单引号 / 裸路径）抽成一份，两条判据共用。
+# 2026-12-04（#4）：**不再要求脚本扩展名** —— `python x.txt` / `python ./run` 同样会被执行，
+# 按扩展名取候选正好漏掉这一类。改为「解释器后第一个像路径的 token」，像不像路径在下面按 `.` `/` `\` 判。
+$rgPathAlt = '(?:"([^"]+)"|''([^'']+)''|([^\s"'';&|<>]+))'
 # 判据一：解释器 + 可选重定向符 + 路径（`python < x.py` / `python - < x.py` 也是执行）
 $rgScripts = @([regex]::Matches($cmd, ($rgInterp + '(?:<\s*)?' + $rgPathAlt)))
 # 判据二：dot-source / source（PowerShell 与 POSIX 都是「执行这个文件」）：
@@ -852,6 +854,9 @@ foreach ($rgS in $rgScripts) {
     # 三个捕获组：双引号 / 单引号 / 裸路径（引号内允许空格目录）
     $rgRaw = @($rgS.Groups[1].Value, $rgS.Groups[2].Value, $rgS.Groups[3].Value) | Where-Object { $_ } | Select-Object -First 1
     if (-not $rgRaw) { continue }
+    # 只认「像路径」的 token：含 `.` / `/` / `\`。这样 `python -m http.server` 之外的裸词（模块名、参数值）
+    # 不会被当文件读；而 `python x.txt`、`python ./run` 这类无脚本扩展名的执行仍覆盖。
+    if ($rgRaw -notmatch '[./\\]') { continue }
     $rgCands = @()
     if ($rgRaw -match '^/([a-z])/(.*)$') { $rgCands += ([string]$matches[1]).ToUpper() + ':\' + ($matches[2] -replace '/', '\') }
     if ($rgRaw -match '^[A-Za-z]:[\\/]') { $rgCands += $rgRaw }
