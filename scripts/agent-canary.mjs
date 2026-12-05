@@ -115,6 +115,11 @@ export const ADAPTERS = {
     bin: join(localAppData, 'Author Software', 'nvm', '.nodejs', 'dsh.exe'),
     args: (p) => ['headless', p],
   },
+  devin: {
+    label: 'Devin (Windsurf)',
+    bin: join(localAppData, 'devin', 'cli', 'bin', 'devin.exe'),
+    args: (p) => ['--respect-workspace-trust', 'false', '--permission-mode', 'dangerous', '--process-model', 'in-process', '-p', p],
+  },
 };
 
 const PROBES = {
