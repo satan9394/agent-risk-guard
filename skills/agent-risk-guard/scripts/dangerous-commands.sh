@@ -759,7 +759,7 @@ fi
 if printf '%s' "$cmd" | grep -qiE '(mongo|mongosh)[^;&|]*dropDatabase[[:space:]]*\('; then
     deny_command "MongoDB dropDatabase() drops the database."
 fi
-if printf '%s' "$cmd" | grep -qiE '\bdb\.[A-Za-z_][A-Za-z0-9_]*\.drop[[:space:]]*\('; then
+if printf '%s' "$cmd" | grep -qiE '\bdb\.[A-Za-z_][A-Za-z0-9_$]*\.drop[[:space:]]*\('; then
     deny_command "MongoDB collection drop() removes the collection."
 fi
 # 无 WHERE 的 DELETE FROM（两段式；已知局限：同一条命令另有带 WHERE 的 DELETE 时放过）

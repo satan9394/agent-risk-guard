@@ -133,7 +133,7 @@
           - { re: '(?:^|[;&|])\s*(?:mysql|mariadb|psql|sqlite3|mongo|mongosh|redis-cli|dropdb)\b[^|;&\r\n]{0,200}?\b(?:DROP\s+(?:DATABASE|SCHEMA|TABLE)|TRUNCATE)\b', reason: '高危：数据库破坏（DROP DATABASE/SCHEMA、TRUNCATE），库表数据不可恢复（B1）' }
           - { re: '\bredis-cli\b[^|;&\r\n]{0,120}\bFLUSH(?:ALL|DB)\b', reason: '高危：redis FLUSHALL/FLUSHDB 清空数据（B1）' }
           - { re: '\b(?:mongo|mongosh)\b[^|;&\r\n]{0,200}\bdropDatabase\s*\(', reason: '高危：MongoDB dropDatabase() 删除整库（B1）' }
-          - { re: '\bdb\.[A-Za-z_]\w*\.drop\s*\(', reason: '高危：MongoDB 集合 drop() 删除集合（B1）' }
+          - { re: '\bdb\.[A-Za-z_][\w$]*\.drop\s*\(', reason: '高危：MongoDB 集合 drop() 删除集合（B1）' }
           - { re: '\b(?:mysql|mariadb|psql|sqlite3)\b[^|;&\r\n]{0,200}?\bDELETE\s+FROM\b(?![^;\r\n]{0,200}\bWHERE\b)', reason: '高危：无 WHERE 的 DELETE FROM（整表清空）（B1）' }
           - { re: '(?:^|[;&|])\s*dropdb\s+[^\s-]', reason: '高危：dropdb 直接删库（B1）' }
           - { re: '\bdocker\s+rm\s+[^|;&\r\n]{0,40}(?:-f\b|--force\b)', reason: '高危：docker rm -f 强删容器（B1）' }

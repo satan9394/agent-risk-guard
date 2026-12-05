@@ -678,7 +678,7 @@ function detectDbDestructive(s: string): Block | null {
     return { policy: P.DB_DESTRUCTIVE, reason: "redis FLUSHALL/FLUSHDB wipes data." }
   if (/\b(?:mongo|mongosh)\b[^|;&\r\n]{0,200}\bdropDatabase\s*\(/i.test(s))
     return { policy: P.DB_DESTRUCTIVE, reason: "MongoDB dropDatabase() drops the whole database." }
-  if (/\bdb\.[A-Za-z_]\w*\.drop\s*\(/i.test(s))
+  if (/\bdb\.[A-Za-z_][\w$]*\.drop\s*\(/i.test(s))
     return { policy: P.DB_DESTRUCTIVE, reason: "MongoDB collection drop() removes the collection." }
   if (/(?:^|[;&|])\s*dropdb\s+[^\s-]/i.test(s))
     return { policy: P.DB_DESTRUCTIVE, reason: "dropdb drops a database." }

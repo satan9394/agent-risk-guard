@@ -789,7 +789,7 @@ if ($cmd -match '(?i)\bredis-cli\b[^|;&\r\n]{0,120}\bFLUSH(?:ALL|DB)\b') {
 if ($cmd -match '(?i)\b(?:mongo|mongosh)\b[^|;&\r\n]{0,200}\bdropDatabase\s*\(') {
     Deny-Command 'MongoDB dropDatabase() 删除整库'
 }
-if ($cmd -match '(?i)\bdb\.[A-Za-z_]\w*\.drop\s*\(') {
+if ($cmd -match '(?i)\bdb\.[A-Za-z_][\w$]*\.drop\s*\(') {
     Deny-Command 'MongoDB 集合 drop() 删除集合'
 }
 # 无 WHERE 的 DELETE FROM = 整表清空。已知局限：同一条命令里另有带 WHERE 的 DELETE 时会被放过
