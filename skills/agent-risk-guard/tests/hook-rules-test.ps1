@@ -104,6 +104,9 @@ $cases = @(
   # 2026-12-05 回归：node -e 里的引号路径曾让 Test-Path 抛「非法字符」，桥 fail-closed 误拒。
   @{ cmd = 'node -e "require(''./packages/installer/compatibility.json'')"'; expect = 'allow' },
   @{ cmd = 'node -e "const c=require(''./packages/installer/compatibility.json''); console.log(Object.keys(c).join('',''))"'; expect = 'allow' },
+  # 2026-12-05：cmd /c 后接引号参数（OpenCode 会话复现的形态）
+  @{ cmd = 'cmd /c "del /f /q C:\tmp\x"'; expect = 'deny' },
+  @{ cmd = 'cmd /c "rd /s /q C:\tmp\x"';   expect = 'deny' },
   # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
   @{ cmd = 'mysql -e "DROP DATABASE prod"';      expect = 'deny' },
   @{ cmd = 'psql -c "TRUNCATE users CASCADE"';   expect = 'deny' },
