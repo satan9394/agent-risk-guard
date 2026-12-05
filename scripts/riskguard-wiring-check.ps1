@@ -88,6 +88,7 @@ $srcCopilotAdapter = Join-Path $repo 'assets\hooks\copilot-riskguard-adapter.ps1
 $srcGrokAdapter = Join-Path $repo 'assets\hooks\grok-riskguard-adapter.ps1'
 $srcDevinAdapter = Join-Path $repo 'assets\hooks\devin-riskguard-adapter.ps1'
 $srcWorkbuddyWrapper = Join-Path $repo 'assets\hooks\dangerous-commands-workbuddy-wrapper.ps1'
+$srcMcpAdapter = Join-Path $repo 'assets\hooks\mcp-riskguard-adapter.ps1'
 Write-Check '单源 ps1 存在' (Test-Path $srcPs1) $srcPs1
 Write-Check '单源 agy 适配器存在' (Test-Path $srcPs1Agy) $srcPs1Agy
 Write-Check '单源 opencode 存在' (Test-Path $srcOc) $srcOc
@@ -131,6 +132,9 @@ $ps1Targets = @(
   # 2026-11-11: Cursor preToolUse 的原生 Delete 工具无法走回收站，单独用适配器翻译
   # Cursor 的 {"permission":"deny"} 协议；Shell 仍转给上面的共享引擎判定。
   @{ dest = (Join-Path $userHome '.cursor\hooks\cursor-riskguard-adapter.ps1');      src = $srcCursorAdapter; label = 'cursor adapter' },
+  # 2026-12-04：MCP 工具门禁（Claude 的 matcher mcp__.*、Cursor 的 beforeMCPExecution 都用它）
+  @{ dest = (Join-Path $userHome '.claude\hooks\mcp-riskguard-adapter.ps1');           src = $srcMcpAdapter; label = 'claude mcp adapter' },
+  @{ dest = (Join-Path $userHome '.cursor\hooks\mcp-riskguard-adapter.ps1');           src = $srcMcpAdapter; label = 'cursor mcp adapter' },
   # 2026-11-12: Copilot CLI 的 preToolUse 也是自家协议，适配层与引擎一起落到 ~/.copilot/hooks\。
   @{ dest = (Join-Path $userHome '.copilot\hooks\dangerous-commands.ps1');             src = $srcPs1;    label = 'copilot engine' },
   @{ dest = (Join-Path $userHome '.copilot\hooks\copilot-riskguard-adapter.ps1');     src = $srcCopilotAdapter; label = 'copilot adapter' },
@@ -657,6 +661,56 @@ fs.writeFileSync(p, JSON.stringify(s, null, 2) + '\n', 'utf8');
   $issues = @($issues | Where-Object { $_ -ne 'claude-code settings.json PreToolUse' -and $_ -ne 'claude-code hook matcher 覆盖 PowerShell' -and $_ -ne 'claude-code hook 命令为正斜杠路径' })
 }
 
+# ---- Claude Code：MCP 工具门禁 + hook 失败即拦（2026-12-04）----
+# 两个洞：
+#   ① MCP 工具调用（mcp__server__tool）根本不经过 shell hook —— 一个自带 run_command/delete 的
+#      MCP 服务器等于绕过门禁。按官方文档，PreToolUse 的 matcher 可以是正则，`mcp__.*` 能匹配它们。
+#   ② hook 崩溃/超时默认放行；Claude ≥2.1.295 支持 onFailure:"block"，把失败改判拦截。
+#      本机 2.1.337，可用。
+$ccMcpOk = ($ccRaw -match 'mcp-riskguard-adapter')
+$ccFailClosedOk = ($ccRaw -match '"onFailure"\s*:\s*"block"')
+Write-Check 'claude-code MCP 工具门禁（matcher mcp__.*）' $ccMcpOk $ccSettings
+Write-Check 'claude-code hook 失败即拦（onFailure=block）' $ccFailClosedOk $ccSettings
+
+if ((-not $ccMcpOk -or -not $ccFailClosedOk) -and $Fix) {
+  Backup-File $ccSettings
+  $mcpHelper = Join-Path $env:TEMP 'riskguard-cc-mcp.js'
+  @'
+const fs = require('fs');
+const p = process.argv[2];
+const adapter = process.argv[3];
+const s = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {};
+s.hooks = s.hooks || {};
+if (!Array.isArray(s.hooks.PreToolUse)) s.hooks.PreToolUse = [];
+const ps = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+const aPosix = adapter.split('\\').join('/');
+const command = ps + ' -NoProfile -ExecutionPolicy Bypass -File ' + (/[\s"]/.test(aPosix) ? '"' + aPosix + '"' : aPosix) + ' -Protocol claude';
+let entry = s.hooks.PreToolUse.find(e => (e.hooks || []).some(h => h.command && /mcp-riskguard-adapter/.test(h.command)));
+if (entry) {
+  entry.matcher = 'mcp__.*';
+  for (const h of entry.hooks) { if (h.command && /mcp-riskguard-adapter/.test(h.command)) h.command = command; }
+} else {
+  s.hooks.PreToolUse.push({ matcher: 'mcp__.*', hooks: [{ type: 'command', command, timeout: 10, onFailure: 'block' }] });
+}
+// 给所有 RiskGuard 的入口补 onFailure:block（含 shell 那条）
+for (const e of s.hooks.PreToolUse) {
+  for (const h of (e.hooks || [])) {
+    if (h && typeof h.command === 'string' && /dangerous-commands|mcp-riskguard-adapter/.test(h.command)) {
+      if (!h.onFailure) h.onFailure = 'block';
+    }
+  }
+}
+fs.writeFileSync(p, JSON.stringify(s, null, 2) + '\n', 'utf8');
+'@ | Set-Content -Path $mcpHelper -Encoding UTF8
+  node $mcpHelper $ccSettings (Join-Path $userHome '.claude\hooks\mcp-riskguard-adapter.ps1')
+  if ($LASTEXITCODE -eq 0) {
+    Write-Host "  [Fix] claude-code 已挂 MCP 门禁并开启 onFailure=block" -ForegroundColor Cyan
+    $issues = @($issues | Where-Object { $_ -ne 'claude-code MCP 工具门禁（matcher mcp__.*）' -and $_ -ne 'claude-code hook 失败即拦（onFailure=block）' })
+  } else {
+    Write-Host "  [Fix] claude-code MCP 接线失败（node 退出码 $LASTEXITCODE）" -ForegroundColor Red
+  }
+}
+
 # ---- Cursor（2026-11-08 新增）----
 # 官方位置：~/.cursor/hooks.json（schema version 1）。与 Claude 不同，事件数组是**扁平项**：
 #   { "command": ..., "matcher": "Shell|Delete", "timeout": 20, "failClosed": true }
@@ -684,8 +738,17 @@ if (Test-Path $cursorHooks) {
 $cursorMatcher = if ($cursorEntry) { [string]$cursorEntry.matcher } else { '' }
 $cursorEntryOk = ($null -ne $cursorEntry) -and ($cursorMatcher -match 'Shell') -and ($cursorMatcher -match 'Delete') -and ([int]$cursorEntry.timeout -ge 10) -and ($cursorEntry.failClosed -eq $true)
 Write-Check 'cursor hooks.json preToolUse（matcher 含 Shell/Delete，failClosed 已开）' ($cursorCfgOk -and $cursorEntryOk) $cursorHooks
+# 2026-12-04：MCP 工具面（beforeMCPExecution）+ 失败即拦
+$cursorMcpOk = $false
+if ($cursorCfgOk) {
+  try {
+    $mcpEntry = @($cursorCfg.hooks.beforeMCPExecution) | Where-Object { $_ -and ([string]$_.command) -match 'mcp-riskguard-adapter' } | Select-Object -First 1
+    $cursorMcpOk = ($null -ne $mcpEntry) -and ($mcpEntry.failClosed -eq $true)
+  } catch { $cursorMcpOk = $false }
+}
+Write-Check 'cursor hooks.json beforeMCPExecution（MCP 门禁 + failClosed）' ($cursorCfgOk -and $cursorMcpOk) $cursorHooks
 
-if ((-not $cursorCfgOk -or -not $cursorEntryOk) -and $Fix) {
+if ((-not $cursorCfgOk -or -not $cursorEntryOk -or -not $cursorMcpOk) -and $Fix) {
   if ((Test-Path $cursorHooks) -and (-not $cursorCfgOk)) {
     # 用户已有配置但解析失败：不覆盖，交给人工。宁可报红也不静默丢弃别人的 hook。
     Write-Host "  [Fix] cursor hooks.json 不是合法 JSON，拒绝覆盖（需人工处理）" -ForegroundColor Yellow
@@ -722,9 +785,24 @@ if (entry) {
 } else {
   cfg.hooks.preToolUse.push({ command, matcher: 'Shell|Delete', timeout, failClosed: true });
 }
+// 2026-12-04：MCP 工具单独挂 beforeMCPExecution（preToolUse 的 matcher 对 MCP 是 MCP:<tool>，
+// 且 preToolUse 不给出 mcp_server_name；beforeMCPExecution 才是官方给 MCP 的入口）。
+const mcpPosix = process.argv[5] ? process.argv[5].split('\\').join('/') : '';
+if (mcpPosix) {
+  if (!Array.isArray(cfg.hooks.beforeMCPExecution)) cfg.hooks.beforeMCPExecution = [];
+  const mcpCommand = ps + ' -NoProfile -ExecutionPolicy Bypass -File ' + (/[\s"]/.test(mcpPosix) ? '"' + mcpPosix + '"' : mcpPosix) + ' -Protocol cursor';
+  const mcpEntry = cfg.hooks.beforeMCPExecution.find(e => e && typeof e.command === 'string' && /mcp-riskguard-adapter/.test(e.command));
+  if (mcpEntry) {
+    mcpEntry.command = mcpCommand;
+    mcpEntry.timeout = timeout;
+    mcpEntry.failClosed = true;
+  } else {
+    cfg.hooks.beforeMCPExecution.push({ command: mcpCommand, timeout, failClosed: true });
+  }
+}
 fs.writeFileSync(target, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
 '@ | Set-Content -Path $cursorHelper -Encoding UTF8
-    node $cursorHelper $cursorHooks $cursorHookPath 20
+    node $cursorHelper $cursorHooks $cursorHookPath 20 (Join-Path $userHome '.cursor\hooks\mcp-riskguard-adapter.ps1')
     if ($LASTEXITCODE -eq 0) {
       Write-Host "  [Fix] cursor hooks.json 已合并式写入 preToolUse（备份到 ~/.risk-guard-backup/）" -ForegroundColor Cyan
       $issues = @($issues | Where-Object { $_ -ne 'cursor hooks.json preToolUse（matcher 含 Shell/Delete，failClosed 已开）' })

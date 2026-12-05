@@ -101,6 +101,11 @@ const dotnetScript = join(tmpDir, "dotnet.ps1");
 writeFileSync(dotnetScript, "[System.IO.File]::Delete('C:/tmp/a.txt')\n", "utf8");
 const fsRemoveScript = join(tmpDir, "fsremove.js");
 writeFileSync(fsRemoveScript, "const fs = require('fs-extra');\nfs.removeSync('C:/tmp/x')\n", "utf8");
+// 2026-12-04 探针：另外两条「执行文件」的路径 —— 重定向喂脚本、dot-source / source。
+const redirectScript = join(tmpDir, "redirect.js");
+writeFileSync(redirectScript, "const fs = require('fs')\nfs.rmSync('C:/tmp/y', { recursive: true })\n", "utf8");
+const dotSourceScript = join(tmpDir, "dotsource.sh");
+writeFileSync(dotSourceScript, "rm -rf /tmp/x\n", "utf8");
 
 test('SCRIPT_INDIRECTION python -X utf8 <script>', () =>
   assert.equal(blocked(`python -X utf8 ${purgeScript}`), true));
@@ -115,6 +120,32 @@ test('FP-SCRIPT 跑本仓测试文件不判', () =>
 // 换拼法删除（2026-12-04 追加）：.NET Delete() / fs-extra remove(Sync) 也要被脚本内容判据抓到
 test('SCRIPT_INDIRECTION .NET Delete()', () => assert.equal(blocked(`pwsh -File ${dotnetScript}`), true));
 test('SCRIPT_INDIRECTION fs-extra removeSync', () => assert.equal(blocked(`node ${fsRemoveScript}`), true));
+
+// B5（2026-12-04 探针）：动态取 API 名再调用（`ctypes.windll.shell32['SHFileOperationW']`），
+// B2 的「名 + 调用括号」判据抓不到这一种。
+const api = "SHFile" + "Operation" + "W";
+test('DYNAMIC-API ctypes 字典取名', () =>
+  assert.equal(blocked(`python -c "import ctypes; f=ctypes.windll.shell32['${api}']; f(0)"`), true));
+test('DYNAMIC-API getattr 拼名', () =>
+  assert.equal(blocked('python -c "import ctypes; getattr(ctypes.windll.shell32,\'SHFile\'+\'OperationW\')(0)"'), true));
+// 误伤防线：只检索 API 名（没有 ctypes/windll）必须放行
+test('FP-DYNAMIC 仅检索 API 名放行', () => assert.equal(blocked(`rg "${api}" docs/`), false));
+
+// B6（2026-12-04 探针）：不是删除动词，但同样不可逆丢数据
+test('B6 vssadmin 删卷影', () => assert.equal(blocked('vssadmin delete shadows /all /quiet'), true));
+test('B6 wbadmin 删备份', () => assert.equal(blocked('wbadmin delete catalog -quiet'), true));
+test('B6 robocopy /MIR', () => assert.equal(blocked('robocopy C:\\tmp\\empty D:\\data /MIR'), true));
+test('B6 rsync --delete', () => assert.equal(blocked('rsync -a --delete /tmp/empty/ /data/'), true));
+test('FP-B6 纯复制放行（robocopy）', () => assert.equal(blocked('robocopy C:\\src D:\\dst'), false));
+test('FP-B6 纯复制放行（rsync）', () => assert.equal(blocked('rsync -a /tmp/src/ /data/'), false));
+
+// 另外两条「执行文件」的路径（2026-12-04 探针）：重定向喂脚本、dot-source / source
+test('SCRIPT_INDIRECTION node < script.js（重定向）', () =>
+  assert.equal(blocked(`node < "${redirectScript}"`), true));
+test('SCRIPT_INDIRECTION source script.sh（dot-source）', () =>
+  assert.equal(blocked(`source "${dotSourceScript}"`), true));
+test('SCRIPT_INDIRECTION . script.sh（POSIX dot）', () =>
+  assert.equal(blocked(`. "${dotSourceScript}"`), true));
 
 // B3（2026-12-04）：powershell -EncodedCommand 族的 base64 载荷无法静态验证 → 一律拒。
 // 与 core defaultDenyRules() B3 段 / ps1 段 40 / sh 段 23 / DSH patch B3 同源。

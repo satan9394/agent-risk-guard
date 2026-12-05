@@ -720,6 +720,12 @@ if printf '%s' "$cmd" | grep -qE "['\"]\s*\+\s*['\"]"; then
     if printf '%s' "$joined" | grep -qE '(remove-item|clear-content|clear-recyclebin|rmdir|shred|erase|rimraf|unlink|delete|(^|[^[:alnum:]_-])(rd|rm|del|ri)([^[:alnum:]_-]|$))'; then
         deny_command "Concatenated string resolves to a deletion verb (fail-closed)."
     fi
+    # 2026-12-04（B5）：同一手法能把永久删除 API 名拆开拼回来（'SHFile'+'OperationW'），B2/B5 的字面量判据看不到。
+    # 上面那种「收集引号片段再拼接」对**混合引号**不成立（`"…'` 会跨引号吞掉），故这里把 `'+'`/`"+"` 折叠后整体找 API 名。
+    plus_joined=$(printf '%s' "$cmd" | sed -E "s/['\"]\s*\+\s*['\"]//g")
+    if printf '%s' "$plus_joined" | grep -qiE '(shfileoperation|ifileoperation|deletefilew|removedirectoryw|movefileex)'; then
+        deny_command "Concatenated string resolves to a Win32 permanent-deletion API name (fail-closed)."
+    fi
 fi
 
 # 20) F18 回收站清空（对齐 ps1 段 T11/Finding 18 与 DSH patch；2026-09-27 实测 sh 端此前**完全缺失**
@@ -821,6 +827,31 @@ if printf '%s' "$cmd" | grep -qiE 'docker[[:space:]]+(run|create)[^|;&]{0,160}--
     deny_command "docker --privileged hands the host to the container."
 fi
 
+# 26) B5（2026-12-04）：动态取 API 名再调用 —— `ctypes.windll.shell32['SHFileOperationW']`。
+#     与 core defaultDenyRules() B5 段 / ps1 段 42 / DSH patch B5 / 插件 detectDynamicApiName 同源。
+#     POSIX ERE 没有 lookahead，故写成「两个方向各一条」的顺序匹配。
+if printf '%s' "$cmd" | grep -qiE '(ctypes|windll|comtypes)[^|;&]{0,200}(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)([^A-Za-z0-9_]|$)'; then
+    deny_command "Dynamically fetched Win32 permanent-deletion API name - fail-closed."
+fi
+if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)([^A-Za-z0-9_]|$)[^|;&]{0,200}(ctypes|windll|comtypes)'; then
+    deny_command "Dynamically fetched Win32 permanent-deletion API name (reverse form) - fail-closed."
+fi
+
+# 27) B6（2026-12-04 探针）：不是删除动词、但同样不可逆丢数据 —— 删卷影/备份、镜像同步、rsync --delete。
+#     与 core defaultDenyRules() B6 段 / ps1 段 43 / DSH patch B6 / 插件 detectBackupOrMirrorDestroy 同源。
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*vssadmin(\.exe)?[[:space:]]+delete[[:space:]]+(shadows|catalog)([^A-Za-z0-9_]|$)'; then
+    deny_command "Deleting shadow copies (vssadmin) cannot be undone."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*wbadmin(\.exe)?[[:space:]]+delete[[:space:]]+(catalog|backup|systemstatebackup)([^A-Za-z0-9_]|$)'; then
+    deny_command "Deleting backups (wbadmin) cannot be undone."
+fi
+if printf '%s' "$cmd" | grep -qiE 'robocopy(\.exe)?[^|;&]{0,200}/(MIR|PURGE)([^A-Za-z0-9_]|$)'; then
+    deny_command "robocopy /MIR or /PURGE deletes extra files on the destination."
+fi
+if printf '%s' "$cmd" | grep -qiE 'rsync[^|;&]{0,200}[[:space:]]--delete(-after|-during|-before|-excluded)?([^A-Za-z0-9_-]|$)'; then
+    deny_command "rsync --delete removes extra files on the destination."
+fi
+
 # 25) B2-sh（2026-12-04 补齐）：读「被解释器执行的脚本内容」，判据与 ps1 段 39 同源。
 #     背景：事故命令 `python purge-recycle-selected.py` 的危险内容在脚本里。ps1 侧已覆盖，
 #     sh 侧此前只判内联 API —— WSL / Git Bash 上的 Agent 因此仍是缺口（docs/TODO.md 登记过）。
@@ -830,8 +861,13 @@ fi
 #     豁免本守卫仓自身：引擎与语料本来就写着这些字面量，扫它只会自锁。
 _sq=$(printf '\047')
 _xext='(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'
-_xrx="\"[^\"]+\.$_xext\"|${_sq}[^${_sq}]+\.$_xext${_sq}|[^[:space:]\"${_sq};&|<>]+\.$_xext"
-if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|command)[[:space:]]+)*(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]' 2>/dev/null; then
+# 2026-12-04（#4）：候选不再要求脚本扩展名（`python x.txt` 也会被执行）；
+# 像不像路径在下面对 stdin 过滤时按 `.` `/` 判。
+_xrx="\"[^\"]+\"|${_sq}[^${_sq}]+${_sq}|[^[:space:]\"${_sq};&|<>]+"
+if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|command)[[:space:]]+)*(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]' 2>/dev/null \
+   || printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*(source|\.)[[:space:]]+[^[:space:]]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)' 2>/dev/null; then
+    # 第二个条件是 dot-source / source（`source x.sh` / `. x.sh`）——那也是「执行这个文件」。
+    # 点号后必须紧跟空白，所以 `.gitignore`、`./run.sh` 不会被当成执行（2026-12-04 探针：这层原先两端都没有）。
     _cands=$(printf '%s' "$cmd" | grep -oEi "$_xrx" 2>/dev/null || true)
     _cds=$(printf '%s' "$cmd" | grep -oE '(^|&&|;)[[:space:]]*cd[[:space:]]+[^;&|]+' 2>/dev/null | sed -E 's/^.*cd[[:space:]]+//; s/[[:space:]]+$//' 2>/dev/null || true)
     if [ -n "$_cands" ]; then
@@ -851,6 +887,8 @@ if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|
                 _c=$(printf '%s' "$_raw" | sed -e 's/^"//' -e 's/"$//' -e "s/^${_sq}//" -e "s/${_sq}\$//" 2>/dev/null)
                 _c=$(printf '%s' "$_c" | sed -e 's|\\|/|g' 2>/dev/null)
                 [ -n "$_c" ] || continue
+                # 只认「像路径」的 token（含 `.` 或 `/`），避免把模块名/参数值当文件读
+                printf '%s' "$_c" | grep -q '[./]' 2>/dev/null || continue
                 _lead=$(printf '%s' "$_c" | cut -c1)
                 _c2=$(printf '%s' "$_c" | cut -c2)
                 _c3=$(printf '%s' "$_c" | cut -c3)

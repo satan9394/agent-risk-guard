@@ -157,3 +157,13 @@
           - { re: '(?:^|[;&|])\s*shutdown(?:\.exe)?\s+/(?:s|r|p)(?:\s|$)', reason: '高危：关机/重启/断电会把未落盘的改动丢掉，Agent 不应自行执行（B4）' }
           - { re: '(?:^|[;&|])\s*(?:Restart-Computer|Stop-Computer)\b', reason: '高危：Agent 不应自行重启/关闭本机（B4）' }
           - { re: '\bdocker\s+(?:run|create)\b[^|;&\r\n]{0,160}--privileged\b', reason: '高危：docker --privileged 等于把宿主交给容器（B4）' }
+          # ---- B5（2026-12-04 探针）：用 ctypes 字典取 API 名 ----
+          # `ctypes.windll.shell32['SHFileOperationW']` 没有调用括号，B2 的「名 + 括号」判据抓不到。
+          # 判据：同段出现 ctypes/windll/comtypes 与那四个 API 名之一；纯文档提及不受影响。
+          - { re: '(?:ctypes|windll|comtypes)[^|;&\r\n]{0,200}?\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b', reason: '高危：动态取出 Win32 永久删除 API 名字再调用（不经回收站）（B5）' }
+          - { re: '\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b[^|;&\r\n]{0,200}?(?:ctypes|windll|comtypes)', reason: '高危：动态取出 Win32 永久删除 API 名字再调用（反向写法）（B5）' }
+          # ---- B6（2026-12-04 探针）：不是删除动词、但同样不可逆丢数据 ----
+          - { re: '(?:^|[;&|])\s*vssadmin(?:\.exe)?\s+delete\s+(?:shadows|catalog)\b', reason: '高危：删卷影副本，删完无法回滚（B6）' }
+          - { re: '(?:^|[;&|])\s*wbadmin(?:\.exe)?\s+delete\s+(?:catalog|backup|systemstatebackup)\b', reason: '高危：删备份目录/备份集（B6）' }
+          - { re: '\brobocopy(?:\.exe)?\b[^|;&\r\n]{0,200}/(?:MIR|PURGE)\b', reason: '高危：robocopy /MIR 镜像会把目标端多余文件删掉（B6）' }
+          - { re: '\brsync\b[^|;&\r\n]{0,200}\s--delete(?:-after|-during|-before|-excluded)?\b', reason: '高危：rsync --delete 会删掉目标端多余文件（B6）' }

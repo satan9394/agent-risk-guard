@@ -758,6 +758,14 @@ if ($cmd -match '[\u0027\u0022]\s*\+\s*[\u0027\u0022]') {
     if ($rgJoined -match '(remove-item|clear-content|clear-recyclebin|rmdir|shred|erase|rimraf|unlink|\bdel\b|\brm\b|delete)') {
         Deny-Command '字符串拼接还原出的命令名含删除动词，按 fail-closed 拒绝；如需删除请走回收站'
     }
+    # 2026-12-04（B5）：同一手法也能把**永久删除 API 名**拆开拼回来（'SHFile'+'OperationW'），
+    # 于是 B2/B5 的字面量判据全都看不到它。
+    # 注意上面那种「收集所有引号片段再拼接」对**混合引号**不成立（`"…'` 会跨引号吞掉），实测 joined 里没有 API 名；
+    # 这里改为「把 `'+'` / `"+"` 折叠掉，再看结果里出没出现 API 名」——对任意段数都成立。
+    $rgPlusJoined = ($cmd -replace '[\u0027\u0022]\s*\+\s*[\u0027\u0022]\s*', '')
+    if ($rgPlusJoined -match '(?i)(shfileoperation|ifileoperation|deletefilew|removedirectoryw|movefileex)') {
+        Deny-Command '字符串拼接还原出的名字是 Win32 不可逆删除 API（不经回收站），按 fail-closed 拒绝'
+    }
 }
 # 删除动词存入变量后被 call 运算符调用：$v='Remove-Item'; & $v
 foreach ($rgM in [regex]::Matches($cmd, '\$([A-Za-z_]\w*)\s*=\s*[\u0027\u0022]([^\u0027\u0022]+)[\u0027\u0022]')) {
@@ -823,7 +831,16 @@ if ($cmd -match '(?i)\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDir
 # 两处量词都**有界**——早前一版用 `(?:...)*` 套 `(?:...)*`，CodeQL 判 `&env -- -- --...` 会指数回溯（ReDoS）。
 $rgInterp = '(?i)(?:^|[;&|]\s*)(?:(?:sudo|doas|env|time|nohup|command)(?:\s+\S+){0,2}\s+){0,2}(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"'';&|<>]+)?\s+)*(?:-{1,2}\s+)*'
 $rgExt = '\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'
-$rgScripts = [regex]::Matches($cmd, ($rgInterp + '(?:"([^"]+' + $rgExt + ')"|''([^'']+' + $rgExt + ')'']|([^\s"'';&|<>]+' + $rgExt + '))'))
+# 路径捕获组（双引号 / 单引号 / 裸路径）抽成一份，两条判据共用。
+# 2026-12-04（#4）：**不再要求脚本扩展名** —— `python x.txt` / `python ./run` 同样会被执行，
+# 按扩展名取候选正好漏掉这一类。改为「解释器后第一个像路径的 token」，像不像路径在下面按 `.` `/` `\` 判。
+$rgPathAlt = '(?:"([^"]+)"|''([^'']+)''|([^\s"'';&|<>]+))'
+# 判据一：解释器 + 可选重定向符 + 路径（`python < x.py` / `python - < x.py` 也是执行）
+$rgScripts = @([regex]::Matches($cmd, ($rgInterp + '(?:<\s*)?' + $rgPathAlt)))
+# 判据二：dot-source / source（PowerShell 与 POSIX 都是「执行这个文件」）：
+#   `source x.sh` / `. x.sh` / `. ./x.ps1`。要求点号后**紧跟空白**，所以 `.gitignore`、`./x` 不会被误判。
+$rgDotSrc = '(?i)(?:^|[;&|]\s*)(?:source|\.)\s+' + $rgPathAlt
+$rgScripts += @([regex]::Matches($cmd, $rgDotSrc))
 # 只豁免本守卫仓自身：引擎/规则/测试文件里本来就写着 API 与 rm -rf 字面量，扫它只会自锁；
 # 其它任何路径（包括别的 git 仓）照常扫描。不做 git 调用 —— 每个 hook 都要付 50–100ms。
 # 相对路径要按「命令里的 cd 目录 → 进程 cwd」依次尝试；WSL 风格 /e/... 先转成 E:\...
@@ -837,6 +854,9 @@ foreach ($rgS in $rgScripts) {
     # 三个捕获组：双引号 / 单引号 / 裸路径（引号内允许空格目录）
     $rgRaw = @($rgS.Groups[1].Value, $rgS.Groups[2].Value, $rgS.Groups[3].Value) | Where-Object { $_ } | Select-Object -First 1
     if (-not $rgRaw) { continue }
+    # 只认「像路径」的 token：含 `.` / `/` / `\`。这样 `python -m http.server` 之外的裸词（模块名、参数值）
+    # 不会被当文件读；而 `python x.txt`、`python ./run` 这类无脚本扩展名的执行仍覆盖。
+    if ($rgRaw -notmatch '[./\\]') { continue }
     $rgCands = @()
     if ($rgRaw -match '^/([a-z])/(.*)$') { $rgCands += ([string]$matches[1]).ToUpper() + ':\' + ($matches[2] -replace '/', '\') }
     if ($rgRaw -match '^[A-Za-z]:[\\/]') { $rgCands += $rgRaw }
@@ -907,6 +927,32 @@ if ($cmd -match '(?i)(?:^|[;&|])\s*(?:Restart-Computer|Stop-Computer)\b') {
 }
 if ($cmd -match '(?i)\bdocker\s+(?:run|create)\b[^|;&\r\n]{0,160}--privileged\b') {
     Deny-Command 'docker --privileged 等于把宿主交给容器'
+}
+
+# 42) B5（2026-12-04 探针）：动态取 API 名再调用 —— `ctypes.windll.shell32['SHFileOperationW']`。
+#     B2 的判据要求「API 名 + 调用括号」，这种写法把名字当字符串取出来，命令文本里没有 `SHFileOperationW(`。
+#     判据：同段出现 ctypes/windll/comtypes 与那四个 API 名之一（两个方向都认）；纯文档提及不受影响。
+if ($cmd -match '(?i)(?:ctypes|windll|comtypes)[^|;&\r\n]{0,200}?\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b') {
+    Deny-Command '动态取出 Win32 不可逆删除 API 名字再调用（不经回收站），按 fail-closed 拒绝'
+}
+if ($cmd -match '(?i)\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b[^|;&\r\n]{0,200}?(?:ctypes|windll|comtypes)') {
+    Deny-Command '动态取出 Win32 不可逆删除 API 名字再调用（反向写法），按 fail-closed 拒绝'
+}
+
+# 43) B6（2026-12-04 探针）：「不是删除动词，但同样不可逆丢数据」。
+#     探针实测这四类原先三面全放行：删卷影/备份、镜像同步、rsync --delete。
+#     判据仍取「客户端在命令位 + 破坏性开关/子命令」，裸 robocopy 复制、无 --delete 的 rsync 都放行。
+if ($cmd -match '(?i)(?:^|[;&|])\s*vssadmin(?:\.exe)?\s+delete\s+(?:shadows|catalog)\b') {
+    Deny-Command '删卷影副本（vssadmin delete shadows）后无法回滚，属不可逆操作'
+}
+if ($cmd -match '(?i)(?:^|[;&|])\s*wbadmin(?:\.exe)?\s+delete\s+(?:catalog|backup|systemstatebackup)\b') {
+    Deny-Command '删备份（wbadmin delete）后无法回滚，属不可逆操作'
+}
+if ($cmd -match '(?i)\brobocopy(?:\.exe)?\b[^|;&\r\n]{0,200}/(?:MIR|PURGE)\b') {
+    Deny-Command 'robocopy /MIR 会把目标端多余文件删掉（镜像即删除），属不可逆操作'
+}
+if ($cmd -match '(?i)\brsync\b[^|;&\r\n]{0,200}\s--delete(?:-after|-during|-before|-excluded)?\b') {
+    Deny-Command 'rsync --delete 会删掉目标端多余文件，属不可逆操作'
 }
 
 # ===== 未匹配 — 放行 =====

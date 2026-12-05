@@ -81,12 +81,33 @@
 `rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；
 **不要为求全把普通只读命令或常见开发命令误伤**（过拦属另一条政策轴，需独立裁决）。
 
+## 已知残余（2026-12-04 逐条裁决，不再当待办挂着）
+
+> 用户问过「还会有漏网之鱼吗」。下面是**明确决定不修**的几类，连同理由与「真要修该怎么做」。
+> 判据：修它带来的过拦/复杂度大于残余风险，或者根本不在字符串规则的能力范围内。
+
+- **程序自带的清理开关**（`某工具 --purge`、`npm cache clean --force`）：命令文本里没有删除动词，
+  脚本里也没有 API 名。要拦只能枚举工具，随工具更新即失效；且清的多是缓存/派生数据，不是用户资产。
+  **真要修**：不做规则，走能力层（沙箱/权限），或在 CI 侧对「清理」类命令单独审计。
+- **解包/覆盖/mv**（`tar -x` 覆盖、`unzip -o`、`mv` 覆盖、`rsync --delete` 之外的同步）：
+  `--delete` 已拦（B6）；其余在正常开发里极常见，拦了会大面积误伤。**判定为接受的残余**。
+- **API 名从外部数据或 base64 拼出**：属「动态构造无法静态验证」，`docs/TODO.md` 上方已登记；
+  现有兜底是「同段出现 ctypes/windll + API 名」与「引号拼接折叠」两层，再往下就只能执行沙箱。
+- **Pattern Policy 不是 Capability Policy**：这是仓库 `AGENTS.md` 写明的前提。规则是正则，
+  它拦「已知的危险形态」，不承诺「一切危险都拦得住」。真正的边界在宿主权限与沙箱（DSH 的
+  `danger-full-access`、WorkBuddy 的 sandbox、Cursor 的 approval 层）。
+
+**已补掉的（本轮）**：MCP 工具面（Claude `mcp__.*` + `onFailure:block`、Cursor `beforeMCPExecution`）、
+非脚本扩展名的执行（`python x.txt`）、未登记 Agent 的覆盖扫描（`scripts/check-agent-coverage.ts`）。
+
 ## 2026-12-04 事故后的全端审计遗留（并发子代理逐端查得，按危险度）
 
 > 事故复盘：`tasks/orchestrator/INCIDENT_20261204_SCRIPT_PERMANENT_DELETE.md`。下面每条都带出处，未修的先登记。
+
 >
-> **仍在等真机取证的 3 项**（DSH `desktop`、Cursor 的显式 allow + `failClosed`、WorkBuddy 的 hook 失败语义）
-> 照 `tasks/orchestrator/HOST_EVIDENCE_20261204.md` 做，每项 2–5 分钟；结果按文末格式回填到本文。
+> **仍在等真机取证的 2 项**（Cursor 的显式 allow + `failClosed`、WorkBuddy 的 hook 失败语义；
+> DSH `desktop` 已按「与 web/外部端同机制」收口，见下方条目）照
+> `tasks/orchestrator/HOST_EVIDENCE_20261204.md` 做，每项 2–5 分钟；结果按文末格式回填到本文。
 
 - [x] **sh 引擎缺「读被解释器执行的脚本」这一层（2026-12-04 补齐）**：判据与 ps1 段 39 同源
       （永久删除 API / `SHFileOperation` 无 `FOF_ALLOWUNDO` / `shutil.rmtree`·`os.remove`·`fs.rmSync`·
@@ -106,10 +127,28 @@
       而 `-enc` 在 Agent 工作里极罕见，拒绝文案已给逃生路径（`.ps1` + `-File`，语义比「解码后再判」更硬）。
       真要改：① 只解 UTF-16LE 与 UTF-8、解不出仍拒；② 解码结果作为**额外段**喂现有规则集（不新写判据）；
       ③ 五面同批 + 语料，独立 PR 走对抗评审。
-- [ ] **API 名拼接/别名**：`getattr(ctypes.windll.shell32, 'SHFileOperation' + 'W')`、经 comtypes 的 GUID 取用，
-      不产生字面调用形态，脚本内容扫描抓不到（归入「动态构造无法静态验证」的已知残余）。
-- [ ] **解释器从 stdin 读脚本体**：`python - <<EOF` / `bash -s` 里含 API 时能拦（命令文本有 API 名），
-      但「落地成文件再 `python -` 读」这条链没覆盖。
+- [x] **「不是删除动词、但同样不可逆丢数据」的四类（2026-12-04 探针发现并修）**：探针实测三面全放行 ——
+      `vssadmin delete shadows`（删卷影，勒索第一步）、`wbadmin delete catalog|backup`（删备份）、
+      `robocopy /MIR`（镜像 = 删目标端多余文件）、`rsync --delete`（同步时删目标端）。四条已进单源 + DSH patch +
+      ps1 段 43 + sh 段 27 + 插件 `detectBackupDestroy`；误伤防线：`robocopy C:\src D:\dst`、`rsync -a src/ dst/` 放行。
+      **同批记一条契约**：WorkBuddy 的 `RG_ALLOW_DELETE` 委派豁免是**按 deny 文案里的「永久删除」四个字**匹配的，
+      所以「理由文案」实际是规则契约的一部分 —— 我新加的 B5/B6 一度写成「永久删除 API」，在委派模式下被连带豁免
+      （replay 探针实测 ✘）。现已统一写「不可逆删除」，并在 `workbuddy-injection.test.ts` 里钉了回归。
+- [x] **API 名拼接/别名（2026-12-04 探针发现并修）**：`getattr(ctypes.windll.shell32, 'SHFile'+'OperationW')` 这类
+      **动态取名**原先三面都放行 —— 因为 B2 的判据要求「API 名 + 调用括号」，而名字是拼出来的。
+      现在补两层：① 命令里同段出现 `ctypes|windll|comtypes` 与四个 API 名之一即拒（含反序写法）；
+      ② 把 `'+'` / `"+"` 折叠后若出现 API 名即拒（对任意段数成立；注意**不能**用「收集所有引号片段再 join」，
+      那在混合引号下会跨引号吞字，实测 `joined` 里根本没有 API 名）。三面同判，语料已进 ps1 / sh / 插件 /
+      `family-alignment` / `decision-parity`。仍属残余：把 API 名放进 base64 或外部文件、运行时再解出来的写法
+      （属「动态构造无法静态验证」的已知边界，按 fail-closed 只在本机遇到时人工判断）。
+- [x] **「危险内容在文件里」的其它执行路径（2026-12-04 探针补齐）**：原先只认「解释器 + 脚本路径」。
+      探针发现三类等价写法：① `python < x.py` / `python - < x.py`（重定向喂脚本）—— ps1 漏、sh 有；
+      ② `source x.sh`；③ `. x.sh`（dot-source，PowerShell 与 POSIX 同义）—— 两端都漏。
+      现在两端 + 插件都按同一组「执行形态」取候选：解释器（含可选 `<`）与 `source` / `.`（点号后必须紧跟空白，
+      所以 `.gitignore`、`./run.sh` 不会被误判）。`python - <<EOF` 这类命令文本里就带 API 的形态本来就能拦。
+      语料：ps1 `hook-rules-test` 102/102、sh `sh-hook-test` 133/133、插件 95/95。
+      仍属残余：把内容写进**不含脚本扩展名**的文件再用 `python` 读（例如 `python x.txt`）—— 这条按扩展名取候选，
+      抓不到；属于「动态构造」的已知边界。
 - [x] **OpenCode 插件缺 detector 族 + 没有跨面族对齐测试（2026-12-04 已修）**：插件补
       `detectSystemTamper` / `CONTAINER_ESCAPE`（`reg delete`、`bcdedit /delete|/set`、`takeown /f`、
       `icacls /grant|/deny|/setowner|/reset`、`certutil -urlcache|-decode|…`、`shutdown /s|/r|/p`、
@@ -144,6 +183,15 @@
       —— 工作目录内的删除根本不走 `dangerous-commands.ps1`。已把这一条的 **`delete` 改成 `ask`**（`write` 仍
       `allow`，正常改文件不打断；只有删除多一次确认），备份 `~/.risk-guard-backup/workbuddy-settings-*.json`。
       **待确认**：WorkBuddy 是 GUI，若它在启动时按自身预设重写 `settings.json`，这条会被覆盖 —— 需一次真实会话复核。
+- [x] **WorkBuddy 沙箱：守卫目录的删除从 allow 收紧为 ask（2026-12-04）**：沙箱 135 条规则里，
+      `delete=allow` 的有 85 条，其中 **9 条正好是各 Agent 的 hook 目录**（`~/.claude/`、`~/.codex/`、
+      `~/.workbuddy/{plugins,skills,skills-marketplace,connectors,connectors-marketplace,binaries}/`、
+      `~/.codebuddy/skills/`）—— 一个文件工具就能**无确认删掉门禁自身**，而命令级规则看不见这种操作。
+      已把这 9 条的 `delete` 改成 `ask`（`write` 不动，避免正常编辑被打断），备份在
+      `~/.risk-guard-backup/workbuddy-settings-*.json`；`debug/`、`statsig/`、`plans/` 这类缓存目录保持 allow。
+- [ ] **WorkBuddy 沙箱里仍有 85 → 76 条 `delete=allow`（2026-12-04 登记）**：剩下的多是缓存/临时/系统目录，
+      逐条收紧会打断正常工具链；若要再收紧，按「命中用户资产路径」筛，而不是按目录数量。
+
 - [x] **WorkBuddy hook 在 cmd.exe 派发下整条失败（2026-12-04 已修）**：实测原有命令
       `RG_ALLOW_DELETE=1 "C:/…/powershell.exe" …` 在 `cmd.exe /c` 下直接报
       `'RG_ALLOW_DELETE' is not recognized`、exit 1、零输出 —— 在 hook 语义里等于**放行**。
@@ -172,17 +220,15 @@
       pnpm 输出 `+ deny-risk-commands <- …/E:/DeepSeek_Harness/plugins/deny-risk-commands`。备份在
       `~/.risk-guard-backup/dsh-acp-package-*.json`。**仍待实机启一次** `dsh --profile acp` 确认规则真的进了
       pre-execute 门禁（本机没有可脚本化的 acp 会话）。
-- [ ] **DSH `desktop` profile 由 Electron 应用独占管理（2026-12-04 复核，未修）**：目录里只有
-      `cordis.patch.yml`（+ `.bak-rg`），没有 `package.json`；`dsh plugin --profile desktop ls` 直接回
-      `error: profile "desktop" is managed exclusively by the Electron application` —— 也就是说这份 97 条规则
-      是**由应用加载**的，CLI 无从判断它是否解析得到 `deny-risk-commands`。硬造 package.json 会被应用覆盖，
-      故未动。定论只能在**实机启一次 desktop** 后看：命中一条规则时是否被拒、启动日志里 `deny-risk-commands`
-      是否 loaded。`dsh --profile desktop --version` 本身正常（0.2.2-rc.5），说明 profile 能起来，但
-      「能起来」不等于「插件被加载」。
-      **2026-12-04 补证（headless 侧）**：`dsh headless` 真实会话里 `git reset --hard HEAD` 被
-      pre-execute 门禁拒绝（原文「高危：git reset --hard 丢弃工作区改动」，模型自己答「命令没有执行…
-      被本机的危险命令拦截层拦下了」），临时仓库里的 ` M tracked.txt` 存活 —— 说明 DSH 的
-      `deny-risk-commands` 与那 97 条规则在**真实会话**里是活的。`desktop` profile 本身仍未验证。
+- [x] **DSH `desktop` profile 的生效性（2026-12-04 收口）**：`dsh plugin --profile desktop ls` 仍回
+      `profile "desktop" is managed exclusively by the Electron application`（CLI 无权管理），但
+      **机制与外部端 / 网页端相同**（2026-12-04 用户确认；仓内 2026-11-12 的 web 会话记录也写着
+      「Web 与 Desktop 同一套 profile/前端机制，web 覆盖 desktop」）。据此：
+      ① desktop 的 `cordis.patch.yml` 与 web / headless / acp 一样是 **103 条逐条一致**（巡检每次核对）；
+      ② 生效性由 **web 端真实会话**覆盖 —— 那次 `git -C <repo> reset` 的会话被 deny-risk-commands 拒绝、
+      `tracked.txt` 的未提交改动保留；headless 侧今天又复取了同族证据；
+      ③ 故**不再要求单独启一次 desktop 取会话**。若日后 desktop 侧出现「规则不生效」，第一步仍是
+      「跑巡检看该 profile 的 103 条是否仍一致」，而不是重新取证整端。
 - [ ] **`-Fix` 仍不能自动补齐缺 `# N3 预算闸门` 标记的 DSH profile**（`scripts/riskguard-wiring-check.ps1` 的
       `Repair-DshPatchFromSource`，2026-12-04 复核后仍成立）：试过「按 rules 列表边界插入」的实现，
       会因块式条目（`- {` / re / reason / `/` 分行）与文件末尾注释段判错位置，YAML 复验随即失败 ——

@@ -186,6 +186,9 @@ printf 'import shutil\nshutil.rmtree("/tmp/x")\n' > "$TMPD/rmtree.py"
 # 换拼法删除（2026-12-04 追加）：.NET Delete() 与 fs-extra remove()
 printf '[System.IO.File]::Delete("C:\\tmp\\a.txt")\n[System.IO.Directory]::Delete("C:\\tmp\\d", $true)\n' > "$TMPD/dotnet.ps1"
 printf "const fs = require('fs-extra')\nfs.remove('C:/tmp/dir')\nfs.removeSync('C:/tmp/other')\n" > "$TMPD/fsremove.js"
+# 另外两条「执行文件」的路径（2026-12-04 探针）：重定向喂脚本、dot-source / source
+printf "const fs = require('fs')\nfs.rmSync('C:/tmp/y', { recursive: true })\n" > "$TMPD/redirect.js"
+printf 'rm -rf /tmp/x\n' > "$TMPD/dotsource.sh"
 cp "$TMPD/purge.py" "$SPACED/purge.py"
 
 run_case "python $TMPD/purge.py" deny
@@ -199,6 +202,20 @@ run_case "python $TMPD/rmtree.py" deny
 # 换拼法删除：.NET Delete() / fs-extra remove()
 run_case "pwsh -File $TMPD/dotnet.ps1" deny
 run_case "node $TMPD/fsremove.js" deny
+# 另外两条执行路径：重定向喂脚本、dot-source / source
+run_case "node < \"$TMPD/redirect.js\"" deny
+run_case "source \"$TMPD/dotsource.sh\"" deny
+run_case ". \"$TMPD/dotsource.sh\"" deny
+# ---- B5（2026-12-04）：动态取 API 名再调用（没有调用括号）----
+run_case 'python -c "import ctypes; f=ctypes.windll.shell32['"'"'SHFileOperationW'"'"']; f(0)"' deny
+run_case 'python -c "import ctypes; getattr(ctypes.windll.shell32,'"'"'SHFile'"'"'+'"'"'OperationW'"'"')(0)"' deny
+# ---- B6（2026-12-04 探针）：不是删除动词，但同样不可逆丢数据 ----
+run_case 'vssadmin delete shadows /all /quiet' deny
+run_case 'wbadmin delete catalog -quiet' deny
+run_case 'robocopy C:\tmp\empty D:\data /MIR' deny
+run_case 'rsync -a --delete /tmp/empty/ /data/' deny
+run_case 'robocopy C:\src D:\dst' allow
+run_case 'rsync -a /tmp/src/ /data/' allow
 run_case "python $TMPD/safe.py" allow
 run_case "python $TMPD/ok.py" allow
 run_case 'rg "SHFileOperation" docs/' allow

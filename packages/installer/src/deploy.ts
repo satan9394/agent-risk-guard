@@ -162,6 +162,20 @@ export function defaultDenyRules(): GuardRules {
     '(?:^|[;&|])\\s*shutdown(?:\\.exe)?\\s+/(?:s|r|p)(?:\\s|$)',
     '(?:^|[;&|])\\s*(?:Restart-Computer|Stop-Computer)\\b',
     '\\bdocker\\s+(?:run|create)\\b[^|;&\\r\\n]{0,160}--privileged\\b',
+    // ---- B5（2026-12-04 探针）：用 ctypes 字典取 API 名（`ctypes.windll.shell32['SHFileOperationW']`）----
+    // B2 的 API 规则要求「名 + 调用括号」，而这种写法把 API 名当字符串取出来再调用，命令文本里没有 `SHFileOperationW(`。
+    // 判据：命令里**同段**出现 ctypes/windll/comtypes 与那四个 API 名之一 —— 只认这对组合，纯文档提及不受影响。
+    '(?:ctypes|windll|comtypes)[^|;&\\r\\n]{0,200}?\\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\\b',
+    '\\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\\b[^|;&\\r\\n]{0,200}?(?:ctypes|windll|comtypes)',
+    // ---- B6（2026-12-04 探针）：「不是删除动词，但同样不可逆丢数据」 ----
+    // 探针实测这四类原先三面全放行。判据仍取「客户端在命令位 + 破坏性开关/子命令」：
+    //   · vssadmin / wbadmin 删卷影与备份（勒索软件第一步，删完就没法回滚）
+    //   · robocopy /MIR（镜像：源为空时等于清空目标）与 /PURGE（删除目标里多余的）
+    //   · rsync --delete（同步时删掉目标端多余文件）
+    '(?:^|[;&|])\\s*vssadmin(?:\\.exe)?\\s+delete\\s+(?:shadows|catalog)\\b',
+    '(?:^|[;&|])\\s*wbadmin(?:\\.exe)?\\s+delete\\s+(?:catalog|backup|systemstatebackup)\\b',
+    '\\brobocopy(?:\\.exe)?\\b[^|;&\\r\\n]{0,200}/(?:MIR|PURGE)\\b',
+    '\\brsync\\b[^|;&\\r\\n]{0,200}\\s--delete(?:-after|-during|-before|-excluded)?\\b',
   ];
 }
 

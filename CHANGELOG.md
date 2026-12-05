@@ -49,6 +49,40 @@
   当成命令替换的结尾，于是 `;;` 落在替换外面，`bash -n` 直接 `syntax error near unexpected token ';;'`。
   现改成纯 `if` 判断（前导 `/`、`盘符:/`、相对路径三分支），不再有 `case` 出现在命令替换里。
 
+- **MCP 工具面接入门禁 + 非脚本扩展名执行（2026-12-04）**。两条结构缺口：
+  ① **MCP 工具调用根本不经过 shell hook** —— 一个自带 `run_command` / `delete_file` 的 MCP 服务器等于绕过门禁。
+  新增 `assets/hooks/mcp-riskguard-adapter.ps1`：命令类参数交给**同一个规则引擎**判；非命令参数但工具名是
+  破坏性动词（delete/remove/drop/truncate/purge/wipe/…）直接拒；读不懂的载荷 fail-closed。
+  接线：Claude Code 挂 `matcher: "mcp__.*"` 的 PreToolUse 并给所有 RiskGuard 入口加 `onFailure:"block"`
+  （hook 崩溃/超时改判拦截，官方 ≥2.1.295 支持，本机 2.1.337）；Cursor 挂 `beforeMCPExecution` + `failClosed:true`。
+  ② **`python x.txt` 这类无脚本扩展名的执行**原先按扩展名取候选，抓不到；候选改为「解释器后第一个像路径的 token」
+  （含 `.` `/` `\` 才算），三面同步。
+  另外新增 `scripts/check-agent-coverage.ts`：把「本机装了」与「compatibility.json 登记了」对照，
+  防新装 Agent 静默无门禁。
+
+- **「不是删除动词、但同样不可逆丢数据」的四类（2026-12-04 探针）**。命令里没有 rm/del 之类动词，
+  所以旧判据全放行：`vssadmin delete shadows`（删卷影，勒索第一步）、`wbadmin delete catalog|backup`（删备份）、
+  `robocopy /MIR`（镜像 = 删目标端多余文件）、`rsync --delete`（同步时删目标端）。四条已进五面；
+  误伤防线：`robocopy C:\src D:\dst`、`rsync -a src/ dst/` 仍放行。
+  **同批记一条契约**：WorkBuddy 的 `RG_ALLOW_DELETE` 委派豁免是**按 deny 文案里的「永久删除」四个字**匹配的 ——
+  理由文案因此是规则契约的一部分；新加的 B5/B6 一度写成「永久删除 API」，在委派模式下被连带豁免（replay 实测），
+  现统一写「不可逆删除」，并在 `workbuddy-injection.test.ts` 钉了回归。
+
+- **「危险内容在文件里」的另外两条执行路径（2026-12-04 探针）**。前面几轮只认「解释器 + 脚本路径」。
+  探针发现三类等价写法在两端表现不一：`python < x.py` / `python - < x.py`（重定向喂脚本，ps1 漏、sh 有）、
+  `source x.sh`、`. x.sh`（dot-source，两端都漏）。现在两端与插件按同一组「执行形态」取候选：
+  解释器后允许可选 `<`，外加 `source` / `.`（点号后必须紧跟空白，所以 `.gitignore`、`./run.sh` 不会被误判）。
+  语料：ps1 102/102、sh 133/133、插件 95/95。
+
+- **动态取名调用永久删除 API（2026-12-04 探针发现）**。事故那条是「脚本里直接写 `SHFileOperationW(`」，
+  B2 的判据要求「名 + 调用括号」。于是这两种写法都不在判据里：`ctypes.windll.shell32['SHFileOperationW']`
+  （字典取名，没有括号）与 `getattr(…, 'SHFile'+'OperationW')`（名字拼出来）。实测三面（ps1 / sh / 插件）
+  **全部放行**。现在补两层：① 命令里同段出现 `ctypes|windll|comtypes` 与四个 API 名之一即拒（两个方向都认）；
+  ② 把 `'+'` / `"+"` 折叠后若出现 API 名即拒。
+  踩到的坑：原先的「拼接还原」判据用「收集所有引号片段再 join」，在**混合引号**下会从 `"` 一路吞到 `'`，
+  实测 `joined` 里根本没有 API 名 —— 所以这一层是重写，不是复用。语料进 ps1 / sh / 插件 /
+  `family-alignment` / `decision-parity`（跨端 2/2）。
+
 - **sh 引擎补齐「读被执行脚本内容」层（2026-12-04）**。事故那类绕过的根在「危险内容写在脚本里」：
   ps1 侧上一轮已覆盖，sh 侧只判内联 API —— WSL / Git Bash 上的 Agent 一直是缺口。
   这次重做而不是照抄：**先把候选路径解析成绝对路径再判「是否本守卫仓」**（上一版把 `/tmp/x.py` 拼成

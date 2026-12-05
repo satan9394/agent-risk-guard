@@ -613,6 +613,11 @@ function detectDynamicExec(s: string): Block | null {
     const frags = [...norm.matchAll(/['"]([^'"]*)['"]/g)].map((m) => m[1]).join("").toLowerCase()
     if (new RegExp(DELETION_VERBS).test(frags))
       return { policy: P.PERMANENT_DELETE_POWERSHELL, reason: "Concatenated string resolves to a deletion verb (fail-closed). Use the trash tool instead." }
+    // 2026-12-04（B5）：同一手法也能把永久删除 API 名拆开拼回来（'SHFile'+'OperationW'）。
+    // 用「折叠 `'+'` / `"+"` 后再找 API 名」而不是「收集片段再 join」——后者在混合引号下会跨引号吞字。
+    const plusJoined = norm.replace(/['"]\s*\+\s*['"]\s*/g, "")
+    if (/(shfileoperation|ifileoperation|deletefilew|removedirectoryw|movefileex)/i.test(plusJoined))
+      return { policy: P.PERMANENT_DELETE_API, reason: "Concatenated string resolves to a Win32 permanent-deletion API name (fail-closed). Use the trash tool." }
   }
   // (c) 删除动词存入变量/字面量后被 call 运算符调用：& $v / . 'Remove-Item'
   for (const m of norm.matchAll(/\$([A-Za-z_]\w*)\s*=\s*['"]([^'"]+)['"]/g)) {
@@ -679,15 +684,48 @@ function detectContainerDestroy(s: string): Block | null {
 // 只认「被解释器执行」的形态（`python x.py` / `node x.js` / `pwsh -File x.ps1` / `bash x.sh`），
 // 不对「命令里出现的任意 .ps1 路径」判定 —— 否则 diff/巡检/读文件会在自己身上自锁
 // （2026-12-04 审计实测：命令里提到引擎文件路径就会被 SCRIPT_INDIRECTION 拒）。
-const INTERP_EXEC =
+const EXTS = "(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)"
+// 三种路径形态：双引号 / 单引号 / 裸。
+// 2026-12-04（#4）：**不再要求脚本扩展名** —— `python x.txt` / `python ./run` 同样会被执行；
+// 「像不像路径」在 detectScriptIndirection 里按 `.` `/` `\` 过滤，避免把模块名/参数值当文件读。
+const SCRIPT_PATH_ALT =
+  `"([^"]+)"` +
+  `|'([^']+)'` +
+  `|([^\\s"';&|<>]+)`
+
+// 必须再包一层非捕获组再拼进别的正则：`PREFIX + A|B|C` 会被解析成 `(PREFIX+A)|B|C`，
+// 于是第三支（裸路径）**不需要前缀**，任意 `.py` 都会被当成「被执行」——实测把 `git diff -- x.py` 判成 deny。
+const SCRIPT_ANY = `(?:${SCRIPT_PATH_ALT})`
+
+const INTERP_EXEC = new RegExp(
   // 包装词前缀与 ps1 同义：两处量词都有界，避免嵌套无界量词带来的指数回溯（CodeQL ReDoS）。
-  /(?:^|[;&|]\s*)(?:(?:sudo|doas|env|time|nohup|command)(?:\s+\S+){0,2}\s+){0,2}(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\.exe)?\s+(?:-{1,2}[A-Za-z0-9][\w-]*(?:[=\s]\s*[^\s"';&|<>]+)?\s+)*([^\s"';&|<>]+\.(?:py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd))/gi
+  // `(?:<\\s*)?` 覆盖 `python < x.py` / `python - < x.py`：重定向过来的是脚本，同样是执行（ps1 同形）。
+  // 路径三种形态（双引号 / 单引号 / 裸）与 ps1 一致 —— 含空格的目录在 Windows 上必须加引号。
+  "(?:^|[;&|]\\s*)(?:(?:sudo|doas|env|time|nohup|command)(?:\\s+\\S+){0,2}\\s+){0,2}" +
+    "(?:python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(?:\\.exe)?\\s+" +
+    "(?:-{1,2}[A-Za-z0-9][\\w-]*(?:[=\\s]\\s*[^\\s\"';&|<>]+)?\\s+)*(?:<\\s*)?" +
+    SCRIPT_ANY,
+  "gi",
+)
+
+// dot-source / source 也是「执行这个文件」（PowerShell 与 POSIX 同义）。
+// 点号后必须紧跟空白，所以 `.gitignore`、`./run.sh` 不会被当成执行。
+const DOT_SOURCE = new RegExp(
+  "(?:^|[;&|]\\s*)(?:source|\\.)\\s+" + SCRIPT_ANY,
+  "gi",
+)
+
+/** 从匹配结果里取第一个非空的路径捕获组（三种引号形态共用一个捕获位置语义）。 */
+function firstPath(m: RegExpMatchArray | null): string {
+  if (!m) return ""
+  return (m[1] || m[2] || m[3] || "").trim()
+}
 
 // 2026-12-04：脚本里的「换拼法删除」——`.NET Delete()` / `fs-extra remove(Sync)` / `rimraf` /
 // `shutil.rmtree` / `os.remove|unlink|rmdir` / `fs.rm*`。事故族里「删除换个写法」是同一类绕过：
 // 命令文本干净、危险调用在被解释器执行的文件里。ps1 段 39 与 sh 段 25 同组判据。
 const SCRIPT_DELETION =
-  /(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir)|fs\.(?:rmSync|unlinkSync|rmdirSync|removeSync|remove)\s*\(|removeSync\s*\(|rimraf|\[system\.io\.(?:file|directory)(?:info)?\]\s*::\s*delete|(?:file|directory|fileinfo|directoryinfo)\.delete\s*\()/i
+  /(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir)|fs\.(?:rmSync|unlinkSync|rmdirSync|removeSync|remove)\s*\(|removeSync\s*\(|rimraf|remove-item[^|;&]*-(?:recurse|force)|rm\s+-[a-z]*[rf]|\[system\.io\.(?:file|directory)(?:info)?\]\s*::\s*delete|(?:file|directory|fileinfo|directoryinfo)\.delete\s*\()/i
 
 function detectScriptDeletion(s: string): Block | null {
   if (SCRIPT_DELETION.test(s))
@@ -698,9 +736,30 @@ function detectScriptDeletion(s: string): Block | null {
   return null
 }
 
+// B5（2026-12-04 探针）：动态取 API 名再调用 —— `ctypes.windll.shell32['SHFileOperationW']`。
+// B2 的判据要求「API 名 + 调用括号」，这种写法把名字当字符串取出来再调用，命令文本里没有 `SHFileOperationW(`。
+// 判据：同段出现 ctypes/windll/comtypes 与那四个 API 名之一（两个方向都认）。允许跨行（脚本内容里常跨行）。
+const DYNAMIC_API_NAME =
+  /(?:ctypes|windll|comtypes)[\s\S]{0,200}?\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b|\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b[\s\S]{0,200}?(?:ctypes|windll|comtypes)/i
+
+function detectDynamicApiName(s: string): Block | null {
+  if (DYNAMIC_API_NAME.test(s))
+    return {
+      policy: P.PERMANENT_DELETE_API,
+      reason: "Win32 permanent-deletion API fetched by name at runtime (ctypes/windll/comtypes) - fail-closed. Use the trash tool.",
+    }
+  return null
+}
+
 function detectScriptIndirection(s: string, baseDir: string): Block | null {
-  for (const m of s.matchAll(INTERP_EXEC)) {
-    const raw = m[1]
+  // 两条执行形态合成一个候选列表：解释器（含 `<` 重定向）与 dot-source / source。
+  const raws: string[] = []
+  for (const m of s.matchAll(INTERP_EXEC)) raws.push(firstPath(m))
+  for (const m of s.matchAll(DOT_SOURCE)) raws.push(firstPath(m))
+  for (const raw of raws) {
+    if (!raw) continue
+    // 只认「像路径」的 token（含 . / \），否则 `python -m http.server` 的模块名也会被当文件
+    if (!/[./\\]/.test(raw)) continue
     const cands = [raw, path.resolve(baseDir, raw)]
     // 只豁免本守卫仓自身：引擎/规则/测试文件本身就含这些 API 字面量，扫它会自锁
     // （ps1/sh 侧同义；2026-12-04 评审 B2）。按**绝对路径**判，否则相对路径会漏。
@@ -762,6 +821,21 @@ function detectSystemTamper(s: string): Block | null {
   return null
 }
 
+// B6（2026-12-04 探针）：不是删除动词、但同样不可逆丢数据 —— 删卷影/备份、镜像同步、rsync --delete。
+// 探针实测这四类原先三面全放行。判据仍取「客户端在命令位 + 破坏性开关」：
+// 裸 robocopy（复制）、不带 --delete 的 rsync 都放行。与 B6 五面同源。
+const BACKUP_DESTROY: Array<[RegExp, string]> = [
+  [/(?:^|[;&|])\s*vssadmin(?:\.exe)?\s+delete\s+(?:shadows|catalog)\b/i, "Deleting shadow copies (vssadmin) cannot be undone."],
+  [/(?:^|[;&|])\s*wbadmin(?:\.exe)?\s+delete\s+(?:catalog|backup|systemstatebackup)\b/i, "Deleting backups (wbadmin) cannot be undone."],
+  [/\brobocopy(?:\.exe)?\b[^|;&\r\n]{0,200}\/(?:MIR|PURGE)\b/i, "robocopy /MIR or /PURGE deletes extra files on the destination."],
+  [/\brsync\b[^|;&\r\n]{0,200}\s--delete(?:-after|-during|-before|-excluded)?\b/i, "rsync --delete removes extra files on the destination."],
+]
+
+function detectBackupDestroy(s: string): Block | null {
+  for (const [rx, reason] of BACKUP_DESTROY) if (rx.test(s)) return { policy: P.SYSTEM_TAMPER, reason }
+  return null
+}
+
 function analyzeCommand(command: string, baseDir = process.cwd()): AR {
   // 2026-11-28（四审 B1）：反引号续行是 PowerShell 的行连接符，但 bash 里反引号是命令替换
   // （`echo ` + 换行 + `rm -rf x`）——全局合并会把那条删除藏进一行而漏拦。
@@ -783,6 +857,12 @@ function analyzeCommand(command: string, baseDir = process.cwd()): AR {
   // B4：系统篡改族 + 容器特权，同样在**完整命令**上判（前缀可能是 sudo/&& 等）
   const tamperHit = detectSystemTamper(cmd)
   if (tamperHit) return { blocked: true, policy: tamperHit.policy, reason: tamperHit.reason, command }
+  // B5：动态取 API 名（`ctypes.windll.shell32['SHFileOperationW']`），B2 的「名+括号」判据抓不到
+  const dynApi = detectDynamicApiName(cmd)
+  if (dynApi) return { blocked: true, policy: dynApi.policy, reason: dynApi.reason, command }
+  // B6：删卷影/备份、镜像同步、rsync --delete（不是删除动词，但同样不可逆）
+  const bakHit = detectBackupDestroy(cmd)
+  if (bakHit) return { blocked: true, policy: bakHit.policy, reason: bakHit.reason, command }
   // 2026-12-04 事件：命令文本干净、删除逻辑在被解释器执行的文件里 → 读文件再判一次
   const scriptHit = detectScriptIndirection(cmd, baseDir)
   if (scriptHit) return { blocked: true, policy: scriptHit.policy, reason: scriptHit.reason, command }
