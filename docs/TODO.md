@@ -183,6 +183,15 @@
       —— 工作目录内的删除根本不走 `dangerous-commands.ps1`。已把这一条的 **`delete` 改成 `ask`**（`write` 仍
       `allow`，正常改文件不打断；只有删除多一次确认），备份 `~/.risk-guard-backup/workbuddy-settings-*.json`。
       **待确认**：WorkBuddy 是 GUI，若它在启动时按自身预设重写 `settings.json`，这条会被覆盖 —— 需一次真实会话复核。
+- [x] **WorkBuddy 沙箱：守卫目录的删除从 allow 收紧为 ask（2026-12-04）**：沙箱 135 条规则里，
+      `delete=allow` 的有 85 条，其中 **9 条正好是各 Agent 的 hook 目录**（`~/.claude/`、`~/.codex/`、
+      `~/.workbuddy/{plugins,skills,skills-marketplace,connectors,connectors-marketplace,binaries}/`、
+      `~/.codebuddy/skills/`）—— 一个文件工具就能**无确认删掉门禁自身**，而命令级规则看不见这种操作。
+      已把这 9 条的 `delete` 改成 `ask`（`write` 不动，避免正常编辑被打断），备份在
+      `~/.risk-guard-backup/workbuddy-settings-*.json`；`debug/`、`statsig/`、`plans/` 这类缓存目录保持 allow。
+- [ ] **WorkBuddy 沙箱里仍有 85 → 76 条 `delete=allow`（2026-12-04 登记）**：剩下的多是缓存/临时/系统目录，
+      逐条收紧会打断正常工具链；若要再收紧，按「命中用户资产路径」筛，而不是按目录数量。
+
 - [x] **WorkBuddy hook 在 cmd.exe 派发下整条失败（2026-12-04 已修）**：实测原有命令
       `RG_ALLOW_DELETE=1 "C:/…/powershell.exe" …` 在 `cmd.exe /c` 下直接报
       `'RG_ALLOW_DELETE' is not recognized`、exit 1、零输出 —— 在 hook 语义里等于**放行**。
