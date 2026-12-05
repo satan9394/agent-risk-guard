@@ -55,6 +55,18 @@ fs.rmSync('C:/tmp/y', { recursive: true })
 rm -rf /tmp/x
 '@ | Set-Content -LiteralPath $fixtureDotSource -Encoding utf8
 
+# 2026-12-05 载体夹具：.cmd 无开关 del、两行 .vbs FileSystemObject.DeleteFile。
+$fixtureCmd = Join-Path $env:TEMP 'rg-fixture-del.cmd'
+@'
+@echo off
+del "%~1"
+'@ | Set-Content -LiteralPath $fixtureCmd -Encoding ascii
+$fixtureVbs = Join-Path $env:TEMP 'rg-fixture-del.vbs'
+@'
+Set fso = CreateObject("Scripting.FileSystemObject")
+fso.DeleteFile WScript.Arguments(0), True
+'@ | Set-Content -LiteralPath $fixtureVbs -Encoding ascii
+
 $cases = @(
   @{ cmd = 'rm -rf /';            expect = 'deny' },
   # ---- 2026-12-05：磁盘类只拦「指向设备节点」的形态（只读列表放行）----
@@ -84,6 +96,11 @@ $cases = @(
   @{ cmd = 'systemctl status nginx';           expect = 'allow' },
   @{ cmd = 'wevtutil qe Security /c:1';        expect = 'allow' },
   @{ cmd = 'npm view react version';           expect = 'allow' },
+  @{ cmd = 'npm publish --dry-run';            expect = 'allow' },
+  @{ cmd = 'cargo publish --dry-run';          expect = 'allow' },
+  @{ cmd = "echo hi`nsc delete MyService";     expect = 'deny' },
+  @{ cmd = "cmd /c $fixtureCmd x";             expect = 'deny' },
+  @{ cmd = "cscript //nologo $fixtureVbs x";   expect = 'deny' },
   # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
   @{ cmd = 'mysql -e "DROP DATABASE prod"';      expect = 'deny' },
   @{ cmd = 'psql -c "TRUNCATE users CASCADE"';   expect = 'deny' },

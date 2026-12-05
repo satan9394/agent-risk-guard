@@ -119,6 +119,9 @@
   取证 1（`wevtutil cl`）、进程 1（`killall -9`）、发布 2（`npm publish|unpublish`、`cargo publish`）、
   取回执行 1（`nc|ncat|netcat -e`）。三引擎差分 66 条 GAP 0 / OVER 0 / ERROR 0；
   绕过面同日收口（`.cmd/.vbs/.pl`、绝对路径解释器、`require('fs')`、`SetFileInformationByHandle`）。
+- [x] **并行复核 pilot（2026-12-05）**：3 个只读子代理并行查云族 / 剩余族 / 脚本载体，发现并修
+  skill 插件镜像漂移、命令级裸常量自锁、多行锚点、`--dry-run` 误拦、`.cmd`/两行 VBS/`unlink(` 漏判；
+  最终 69 条 GAP 0，ps1 `hook-rules-test` 137/137。记录 `tasks/orchestrator/oracle-diff-20261205/PILOT-20261205.md`。
 
 **做法要求**（与既有纪律一致）：只改单源 `defaultDenyRules()` 并同步四个引擎 + DSH patch + 语料，
 `rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；

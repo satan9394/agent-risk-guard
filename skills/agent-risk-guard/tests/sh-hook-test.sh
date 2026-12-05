@@ -241,6 +241,10 @@ run_case 'sc query MyService' allow
 run_case 'systemctl status nginx' allow
 run_case 'wevtutil qe Security /c:1' allow
 run_case 'npm view react version' allow
+run_case 'npm publish --dry-run' allow
+run_case 'cargo publish --dry-run' allow
+run_case 'echo hi
+sc delete MyService' deny
 run_case "python $TMPD/safe.py" allow
 run_case "python $TMPD/ok.py" allow
 run_case 'rg "SHFileOperation" docs/' allow

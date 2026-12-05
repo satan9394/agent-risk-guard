@@ -225,7 +225,7 @@ const CASES: RuleCase[] = [
   },
   {
     ruleFragment: 'sc(?:\\.exe)?\\s+delete',
-    positive: ['sc delete MyService', 'sc.exe delete MyService'],
+    positive: ['sc delete MyService', 'sc.exe delete MyService', 'echo hi\nsc delete MyService'],
     negative: ['sc query MyService', 'sc.exe query MyService'],
   },
   {
@@ -246,12 +246,12 @@ const CASES: RuleCase[] = [
   {
     ruleFragment: 'npm\\s+(?:publish|unpublish)',
     positive: ['npm publish', 'npm unpublish my-pkg --force'],
-    negative: ['npm view react version', 'npm pack --dry-run'],
+    negative: ['npm view react version', 'npm pack --dry-run', 'npm publish --dry-run'],
   },
   {
     ruleFragment: 'cargo\\s+publish',
     positive: ['cargo publish'],
-    negative: ['cargo build', 'cargo test'],
+    negative: ['cargo build', 'cargo test', 'cargo publish --dry-run'],
   },
   {
     ruleFragment: '(?:nc|ncat|netcat)',

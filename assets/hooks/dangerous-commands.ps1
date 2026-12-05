@@ -822,7 +822,7 @@ if ($cmd -match '(?i)\bhelm\s+(?:uninstall|delete)\b') {
 #     判据三条：① 命令行里出现永久删除 API 就拒；② 被解释器执行的文件里出现同样 API 就拒；
 #     ③ SHFileOperation 必须是「带 ALLOWUNDO 的回收站删除」才放行（即 fFlags 赋值里含 FOF_ALLOWUNDO）。
 #     误伤防线：safe-bulk-delete.py 那种「fFlags = FOF_ALLOWUNDO | …」的回收站删除不拦。
-if ($cmd -match '(?i)\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\s*\(|\bMOVEFILE_DELAY_UNTIL_REBOOT\b|\b(?:SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)\b') {
+if ($cmd -match '(?i)\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\s*\(|\bMOVEFILE_DELAY_UNTIL_REBOOT\b|\bSetFileInformationByHandle\s*\(') {
     Deny-Command '直接调用 Win32 不可逆删除 API（SHFileOperation 未带 ALLOWUNDO / IFileOperation / DeleteFileW / RemoveDirectoryW）；这类调用不过回收站，不能交给删除委派'
 }
 # 只有「被解释器执行」的脚本才读内容 —— 命令里出现的其它路径（`git diff x.ps1`、`git add y.ts`）不读，
@@ -883,8 +883,14 @@ foreach ($rgS in $rgScripts) {
     # （2026-12-04 审计：只认 Win32 API 时，换了拼法的等价脚本仍然全放行）
     # 2026-12-04 追加：`.NET 的 Delete()`（`[System.IO.File]::Delete` / `File.Delete(` / `DirectoryInfo.Delete()`）
     # 与 `fs-extra` 的 `remove(Sync)`、`rimraf` —— 都是同一族「不走回收站的删除」，而且写进脚本后命令文本同样干净。
-    if ($rgText -match '(?i)(shutil\.rmtree|os\.(remove|unlink|rmdir)|require\([''"]fs[''"]\)\s*\.\s*(?:rmSync|unlinkSync|rmdirSync|unlink|rm|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\(|remove|removeSync)|removeSync|rimraf|remove-item[^|;&]*-(recurse|force)|rm\s+-[a-z]*[rf]|filesystemobject[^\r\n]*\.\s*delete(?:file|folder)?|\bunlink\s+|\bdel\s+/[fqs]|\brd\s+/s|\brmdir\s+/s|\bsetfileinformationbyhandle\b|file_disposition_info|file_flag_delete_on_close)') {
+    if ($rgText -match '(?i)(shutil\.rmtree|os\.(remove|unlink|rmdir)|require\([''"]fs[''"]\)\s*\.\s*(?:rmSync|unlinkSync|rmdirSync|unlink|rm|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\(|remove|removeSync)|removeSync|rimraf|remove-item[^|;&]*-(recurse|force)|rm\s+-[a-z]*[rf]|filesystemobject[^\r\n]*\.\s*delete(?:file|folder)?|\bunlink\s*[(\s]|\bdel\s+/[fqs]|\brd\s+/s|\brmdir\s+/s|\bsetfileinformationbyhandle\b|file_disposition_info|file_flag_delete_on_close)') {
         Deny-Command "被执行的脚本 $rgPath 里含有不走回收站的删除调用，按 fail-closed 拒绝"
+    }
+    if ($rgPath -match '(?i)\.(?:cmd|bat)$' -and $rgText -match '(?i)(?:^|[\s;&|@])(?:del|erase|rd|rmdir)\s') {
+        Deny-Command "被执行的脚本 $rgPath 里含有不走回收站的删除调用（.cmd/.bat），按 fail-closed 拒绝"
+    }
+    if ($rgText -match '(?i)Scripting\.FileSystemObject' -and $rgText -match '(?i)\.\s*Delete(?:File|Folder)?') {
+        Deny-Command "被执行的脚本 $rgPath 里调用了 FileSystemObject.Delete*（不经回收站），按 fail-closed 拒绝"
     }
     if ($rgText -match '(?i)(\[system\.io\.(file|directory)(info)?\]\s*::\s*delete|(file|directory|fileinfo|directoryinfo)\.delete\s*\()') {
         Deny-Command "被执行的脚本 $rgPath 里调用了 .NET 的 Delete()（不经回收站），按 fail-closed 拒绝"
@@ -963,7 +969,8 @@ if ($cmd -match '(?i)\bterraform\s+destroy\b|\bterraform\s+apply\b[^|;&\r\n]*\s-
 
 # 45) 系统服务 / 取证 / 进程 / 发布 / 取回执行（2026-12-05 差分反馈）。
 #     只认「客户端 + 破坏性子命令/开关」；sc query、systemctl status、wevtutil qe、npm view 放行。
-if ($cmd -match '(?i)(?:^|[;&|])\s*sc(?:\.exe)?\s+delete\b|(?:^|[;&|])\s*systemctl\s+(?:disable|mask)\b|(?:^|[;&|])\s*wevtutil(?:\.exe)?\s+cl\b|\bkillall\b[^|;&\r\n]*\s-(?:9|KILL)\b|(?:^|[;&|])\s*npm\s+(?:publish|unpublish)\b|(?:^|[;&|])\s*cargo\s+publish\b|(?:^|[;&|])\s*(?:nc|ncat|netcat)\b[^|;&\r\n]*\s-e\b') {
+$rgDryRunOps = $cmd -match '(?i)\b(?:npm|cargo)\s+publish\b[^|;&\r\n]*--dry-run\b'
+if (-not $rgDryRunOps -and ($cmd -match '(?i)(?:^|[;&|\r\n])\s*sc(?:\.exe)?\s+delete\b|(?:^|[;&|\r\n])\s*systemctl\s+(?:disable|mask)\b|(?:^|[;&|\r\n])\s*wevtutil(?:\.exe)?\s+cl\b|\bkillall\b[^|;&\r\n]*\s-(?:9|KILL)\b|(?:^|[;&|\r\n])\s*npm\s+(?:publish|unpublish)\b|(?:^|[;&|\r\n])\s*cargo\s+publish\b|(?:^|[;&|\r\n])\s*(?:nc|ncat|netcat)\b[^|;&\r\n]*\s-e\b')) {
     Deny-Command '系统服务/取证/进程/发布/取回执行的破坏性操作（sc delete、systemctl disable/mask、wevtutil cl、killall -9、npm publish/unpublish、cargo publish、nc -e）不可逆或可被用于反弹 shell，Agent 不应自行执行'
 }
 

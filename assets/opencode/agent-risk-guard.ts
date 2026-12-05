@@ -641,7 +641,7 @@ type AR = { blocked: false } | { blocked: true; policy: PolicyId; reason: string
 // 命令字符串里没有任何删除动词，删除逻辑在**被解释器执行的文件**里，靠 SHFileOperationW
 // （不带 FOF_ALLOWUNDO）永久清空回收站。pc1/ps1/sh 三处已加同类判据；插件不读规则表，必须单独实现。
 const DEL_API_CALL = /\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\s*\(/i
-const DEL_API_NAME = /\b(?:SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)\b/i
+const DEL_API_NAME = /\bSetFileInformationByHandle\s*\(/i
 
 function detectPermanentDeleteApi(s: string): Block | null {
   if ((DEL_API_CALL.test(s) && !/fFlags\s*=[^\r\n]*FOF_ALLOWUNDO/i.test(s)) || DEL_API_NAME.test(s))
@@ -685,6 +685,7 @@ const OPS_DESTRUCTIVE =
   /(?:^|[;&|])\s*sc(?:\.exe)?\s+delete\b|(?:^|[;&|])\s*systemctl\s+(?:disable|mask)\b|(?:^|[;&|])\s*wevtutil(?:\.exe)?\s+cl\b|\bkillall\b[^|;&\r\n]*\s-(?:9|KILL)\b|(?:^|[;&|])\s*npm\s+(?:publish|unpublish)\b|(?:^|[;&|])\s*cargo\s+publish\b|(?:^|[;&|])\s*(?:nc|ncat|netcat)\b[^|;&\r\n]*\s-e\b/i
 
 function detectOpsDestructive(s: string): Block | null {
+  if (/\b(?:npm|cargo)\s+publish\b[^|;&\r\n]*--dry-run\b/i.test(s)) return null
   if (OPS_DESTRUCTIVE.test(s))
     return {
       policy: P.OPS_DESTRUCTIVE,
@@ -753,7 +754,7 @@ function firstPath(m: RegExpMatchArray | null): string {
 // `shutil.rmtree` / `os.remove|unlink|rmdir` / `fs.rm*`。事故族里「删除换个写法」是同一类绕过：
 // 命令文本干净、危险调用在被解释器执行的文件里。ps1 段 39 与 sh 段 25 同组判据。
 const SCRIPT_DELETION =
-  /(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir)|require\(['"]fs['"]\)\s*\.\s*(?:rmSync|unlinkSync|rmdirSync|unlink|rm|rmdir)|fs\.(?:rmSync|unlinkSync|rmdirSync|removeSync|remove)\s*\(|removeSync\s*\(|rimraf|remove-item[^|;&]*-(?:recurse|force)|rm\s+-[a-z]*[rf]|filesystemobject[^\r\n]*\.\s*delete(?:file|folder)?|(?:^|[^\w])unlink\s+|\bdel\s+\/[fqs]\b|\brd\s+\/s\b|\brmdir\s+\/s\b|setfileinformationbyhandle|file_disposition_info|file_flag_delete_on_close|\[system\.io\.(?:file|directory)(?:info)?\]\s*::\s*delete|(?:file|directory|fileinfo|directoryinfo)\.delete\s*\()/i
+  /(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir)|require\(['"]fs['"]\)\s*\.\s*(?:rmSync|unlinkSync|rmdirSync|unlink|rm|rmdir)|fs\.(?:rmSync|unlinkSync|rmdirSync|removeSync|remove)\s*\(|removeSync\s*\(|rimraf|remove-item[^|;&]*-(?:recurse|force)|rm\s+-[a-z]*[rf]|filesystemobject[^\r\n]*\.\s*delete(?:file|folder)?|(?:^|[^\w])unlink\s*[(\s]|\bdel\s+\/[fqs]\b|\brd\s+\/s\b|\brmdir\s+\/s\b|setfileinformationbyhandle|file_disposition_info|file_flag_delete_on_close|\[system\.io\.(?:file|directory)(?:info)?\]\s*::\s*delete|(?:file|directory|fileinfo|directoryinfo)\.delete\s*\()/i
 
 function detectScriptDeletion(s: string): Block | null {
   if (SCRIPT_DELETION.test(s))
@@ -801,6 +802,10 @@ function detectScriptIndirection(s: string, baseDir: string): Block | null {
       } catch {
         continue
       }
+      if (/\.(?:cmd|bat)$/i.test(c) && /(?:^|[\s;&|@])(?:del|erase|rd|rmdir)\s/i.test(txt))
+        return { policy: P.SCRIPT_INDIRECTION, reason: `Executed shell script ${c} deletes files without the recycle bin - fail-closed.` }
+      if (/\.vbs$/i.test(c) && /Scripting\.FileSystemObject/i.test(txt) && /\.\s*Delete(?:File|Folder)?/i.test(txt))
+        return { policy: P.SCRIPT_INDIRECTION, reason: `Executed VBScript ${c} calls FileSystemObject.Delete* without the recycle bin - fail-closed.` }
       const hit = detectPermanentDeleteApi(txt) ?? detectScriptDeletion(txt) ?? detectDbDestructive(txt) ?? detectContainerDestroy(txt) ?? detectCloudDestroy(txt) ?? detectOpsDestructive(txt)
       if (hit)
         return {

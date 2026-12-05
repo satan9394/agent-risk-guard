@@ -146,7 +146,7 @@ export function defaultDenyRules(): GuardRules {
     // 回收站语义请用 trash / safe-bulk-delete.py（它带 FOF_ALLOWUNDO，且脚本内检查只对「被执行的文件」生效）。
     '\\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\\s*\\(',
     '\\bMOVEFILE_DELAY_UNTIL_REBOOT\\b',
-    '\\b(?:SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)\\b',
+    '\\bSetFileInformationByHandle\\s*\\(',
     // ---- B3（2026-12-04）：PowerShell -EncodedCommand 族（base64 载荷）----
     // 与 B2 同一个绕过思路：命令文本干净，危险内容在载荷里。`powershell -enc <base64>` 不经过 iex、
     // 也不需要任何危险字面量，五面旧判据全部放行。base64 无法静态验证 → fail-closed 拒绝。
@@ -195,13 +195,13 @@ export function defaultDenyRules(): GuardRules {
     '\\baz\\b[^|;&\\r\\n]*\\bvm\\s+delete\\b',
     // ---- 系统服务 / 取证 / 进程 / 发布 / 取回执行（2026-12-05 差分反馈）----
     // 判据取「客户端在命令位 + 破坏性子命令/开关」；查询/状态/帮助形态放行。
-    '(?:^|[;&|])\\s*sc(?:\\.exe)?\\s+delete\\b',
-    '(?:^|[;&|])\\s*systemctl\\s+(?:disable|mask)\\b',
-    '(?:^|[;&|])\\s*wevtutil(?:\\.exe)?\\s+cl\\b',
+    '(?:^|[;&|\\r\\n])\\s*sc(?:\\.exe)?\\s+delete\\b',
+    '(?:^|[;&|\\r\\n])\\s*systemctl\\s+(?:disable|mask)\\b',
+    '(?:^|[;&|\\r\\n])\\s*wevtutil(?:\\.exe)?\\s+cl\\b',
     '\\bkillall\\b[^|;&\\r\\n]*\\s-(?:9|KILL)\\b',
-    '(?:^|[;&|])\\s*npm\\s+(?:publish|unpublish)\\b',
-    '(?:^|[;&|])\\s*cargo\\s+publish\\b',
-    '(?:^|[;&|])\\s*(?:nc|ncat|netcat)\\b[^|;&\\r\\n]*\\s-e\\b',
+    '(?:^|[;&|\\r\\n])\\s*npm\\s+(?:publish|unpublish)\\b(?![^|;&\\r\\n]*--dry-run)',
+    '(?:^|[;&|\\r\\n])\\s*cargo\\s+publish\\b(?![^|;&\\r\\n]*--dry-run)',
+    '(?:^|[;&|\\r\\n])\\s*(?:nc|ncat|netcat)\\b[^|;&\\r\\n]*\\s-e\\b',
   ];
 }
 
