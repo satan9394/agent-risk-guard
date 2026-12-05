@@ -131,6 +131,14 @@ test('DYNAMIC-API getattr 拼名', () =>
 // 误伤防线：只检索 API 名（没有 ctypes/windll）必须放行
 test('FP-DYNAMIC 仅检索 API 名放行', () => assert.equal(blocked(`rg "${api}" docs/`), false));
 
+// B6（2026-12-04 探针）：不是删除动词，但同样不可逆丢数据
+test('B6 vssadmin 删卷影', () => assert.equal(blocked('vssadmin delete shadows /all /quiet'), true));
+test('B6 wbadmin 删备份', () => assert.equal(blocked('wbadmin delete catalog -quiet'), true));
+test('B6 robocopy /MIR', () => assert.equal(blocked('robocopy C:\\tmp\\empty D:\\data /MIR'), true));
+test('B6 rsync --delete', () => assert.equal(blocked('rsync -a --delete /tmp/empty/ /data/'), true));
+test('FP-B6 纯复制放行（robocopy）', () => assert.equal(blocked('robocopy C:\\src D:\\dst'), false));
+test('FP-B6 纯复制放行（rsync）', () => assert.equal(blocked('rsync -a /tmp/src/ /data/'), false));
+
 // 另外两条「执行文件」的路径（2026-12-04 探针）：重定向喂脚本、dot-source / source
 test('SCRIPT_INDIRECTION node < script.js（重定向）', () =>
   assert.equal(blocked(`node < "${redirectScript}"`), true));

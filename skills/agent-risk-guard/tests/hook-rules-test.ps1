@@ -145,6 +145,14 @@ $cases = @(
   # ---- B5（2026-12-04 探针）：动态取 API 名再调用（没有调用括号，B2 抓不到）----
   @{ cmd = 'python -c "import ctypes; f=ctypes.windll.shell32[''SHFileOperationW'']; f(0)"'; expect = 'deny' },
   @{ cmd = 'python -c "import ctypes; getattr(ctypes.windll.shell32,''SHFile''+''OperationW'')(0)"'; expect = 'deny' },
+  # ---- B6（2026-12-04 探针）：不是删除动词，但同样不可逆丢数据 ----
+  @{ cmd = 'vssadmin delete shadows /all /quiet';        expect = 'deny' },
+  @{ cmd = 'wbadmin delete catalog -quiet';              expect = 'deny' },
+  @{ cmd = 'robocopy C:\tmp\empty D:\data /MIR';         expect = 'deny' },
+  @{ cmd = 'rsync -a --delete /tmp/empty/ /data/';       expect = 'deny' },
+  # 误伤防线：纯复制不算破坏
+  @{ cmd = 'robocopy C:\src D:\dst';                     expect = 'allow' },
+  @{ cmd = 'rsync -a /tmp/src/ /data/';                  expect = 'allow' },
   # 误伤防线：只提到 API 名、没有 ctypes/windll 的检索必须放行
   @{ cmd = 'rg "SHFileOperation" docs/';                 expect = 'allow' },
   # ---- B3（2026-12-04）：powershell -EncodedCommand 族（base64 载荷无法静态验证）----

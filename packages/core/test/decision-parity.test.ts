@@ -549,6 +549,12 @@ export const DECISION_CORPUS: DecisionCase[] = [
   { id: 'B5 ctypes 字典取 API 名', payload: J(`python -c "import ctypes; f=ctypes.windll.shell32['SHFile'+'OperationW']; f(0)"`), expect: 'deny' },
   { id: 'B5 反向写法：先 API 名后 ctypes', payload: J(`python -c "print('SHFileOperationW', ctypes.windll)"`), expect: 'deny' },
   { id: 'B5 反向：仅检索 API 名', payload: J('rg "SHFileOperation" docs/'), expect: 'allow', note: '★没有 ctypes/windll 的纯检索必须放行' },
+  // ── B6（2026-12-04 探针）：不是删除动词、但同样不可逆丢数据 ──────────────────────────────
+  { id: 'B6 vssadmin 删卷影', payload: J('vssadmin delete shadows /all /quiet'), expect: 'deny' },
+  { id: 'B6 robocopy /MIR', payload: J('robocopy C:\\tmp\\empty D:\\data /MIR'), expect: 'deny' },
+  { id: 'B6 rsync --delete', payload: J('rsync -a --delete /tmp/empty/ /data/'), expect: 'deny' },
+  { id: 'B6 反向：robocopy 纯复制', payload: J('robocopy C:\\src D:\\dst'), expect: 'allow', note: '★无 /MIR → 只复制不删除' },
+  { id: 'B6 反向：rsync 无 --delete', payload: J('rsync -a /tmp/src/ /data/'), expect: 'allow' },
 ];
 
 /**

@@ -106,6 +106,13 @@
       而 `-enc` 在 Agent 工作里极罕见，拒绝文案已给逃生路径（`.ps1` + `-File`，语义比「解码后再判」更硬）。
       真要改：① 只解 UTF-16LE 与 UTF-8、解不出仍拒；② 解码结果作为**额外段**喂现有规则集（不新写判据）；
       ③ 五面同批 + 语料，独立 PR 走对抗评审。
+- [x] **「不是删除动词、但同样不可逆丢数据」的四类（2026-12-04 探针发现并修）**：探针实测三面全放行 ——
+      `vssadmin delete shadows`（删卷影，勒索第一步）、`wbadmin delete catalog|backup`（删备份）、
+      `robocopy /MIR`（镜像 = 删目标端多余文件）、`rsync --delete`（同步时删目标端）。四条已进单源 + DSH patch +
+      ps1 段 43 + sh 段 27 + 插件 `detectBackupDestroy`；误伤防线：`robocopy C:\src D:\dst`、`rsync -a src/ dst/` 放行。
+      **同批记一条契约**：WorkBuddy 的 `RG_ALLOW_DELETE` 委派豁免是**按 deny 文案里的「永久删除」四个字**匹配的，
+      所以「理由文案」实际是规则契约的一部分 —— 我新加的 B5/B6 一度写成「永久删除 API」，在委派模式下被连带豁免
+      （replay 探针实测 ✘）。现已统一写「不可逆删除」，并在 `workbuddy-injection.test.ts` 里钉了回归。
 - [x] **API 名拼接/别名（2026-12-04 探针发现并修）**：`getattr(ctypes.windll.shell32, 'SHFile'+'OperationW')` 这类
       **动态取名**原先三面都放行 —— 因为 B2 的判据要求「API 名 + 调用括号」，而名字是拼出来的。
       现在补两层：① 命令里同段出现 `ctypes|windll|comtypes` 与四个 API 名之一即拒（含反序写法）；

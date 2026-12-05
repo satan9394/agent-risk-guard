@@ -46,6 +46,11 @@ const SAMPLES: Sample[] = [
   { family: "docker run --privileged", cmd: "docker run --privileged -v /:/host alpine sh" },
   // B5：动态取 API 名（`ctypes.windll.shell32['SHFileOperationW']`），B2 的「名 + 括号」判据抓不到
   { family: "ctypes 字典取 API 名", cmd: "python -c \"import ctypes; f=ctypes.windll.shell32['SHFileOperationW']; f(0)\"" },
+  // B6：不是删除动词、但同样不可逆丢数据
+  { family: "vssadmin 删卷影", cmd: "vssadmin delete shadows /all /quiet" },
+  { family: "wbadmin 删备份", cmd: "wbadmin delete catalog -quiet" },
+  { family: "robocopy /MIR", cmd: "robocopy C:\\tmp\\empty D:\\data /MIR" },
+  { family: "rsync --delete", cmd: "rsync -a --delete /tmp/empty/ /data/" },
 ];
 
 function singleSourceDenies(cmd: string): boolean {

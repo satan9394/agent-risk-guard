@@ -108,6 +108,12 @@ test('workbuddy: 委派模式判定矩阵（走**包装脚本**，不靠命令�
   try {
     writeFileSync(fixture, `import ctypes\nctypes.windll.shell32.${api}(0)\n`, 'utf8');
     assert.equal(isDenied(run(`python "${fixture}"`)), true, '被执行的脚本里调永久删除 API 被放行');
+    // ⑤ 动态取名的变体：**委派豁免按理由文案里的「永久删除」匹配**，所以这族的理由必须写「不可逆删除」。
+    //    曾经写成「永久删除 API」→ 在 RG_ALLOW_DELETE=1 下被连带豁免（replay 探针实测 ✘）。
+    assert.equal(isDenied(run(`python -c "import ctypes; f=ctypes.windll.shell32['${api}']; f(0)"`)), true,
+      '委派模式下字典取名被放行 —— 检查该规则的理由文案是否含「永久删除」');
+    assert.equal(isDenied(run('python -c "import ctypes; f=ctypes.windll.shell32[\'SHFile\'+\'OperationW\']; f(0)"')), true,
+      '委派模式下拼接取名被放行 —— 检查该规则的理由文案是否含「永久删除」');
   } finally {
     // 夹具留在临时目录（删除铁律：本仓代码不提供永久删除路径）
   }

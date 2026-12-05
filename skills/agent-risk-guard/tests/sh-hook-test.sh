@@ -209,6 +209,13 @@ run_case ". \"$TMPD/dotsource.sh\"" deny
 # ---- B5（2026-12-04）：动态取 API 名再调用（没有调用括号）----
 run_case 'python -c "import ctypes; f=ctypes.windll.shell32['"'"'SHFileOperationW'"'"']; f(0)"' deny
 run_case 'python -c "import ctypes; getattr(ctypes.windll.shell32,'"'"'SHFile'"'"'+'"'"'OperationW'"'"')(0)"' deny
+# ---- B6（2026-12-04 探针）：不是删除动词，但同样不可逆丢数据 ----
+run_case 'vssadmin delete shadows /all /quiet' deny
+run_case 'wbadmin delete catalog -quiet' deny
+run_case 'robocopy C:\tmp\empty D:\data /MIR' deny
+run_case 'rsync -a --delete /tmp/empty/ /data/' deny
+run_case 'robocopy C:\src D:\dst' allow
+run_case 'rsync -a /tmp/src/ /data/' allow
 run_case "python $TMPD/safe.py" allow
 run_case "python $TMPD/ok.py" allow
 run_case 'rg "SHFileOperation" docs/' allow

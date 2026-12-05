@@ -49,6 +49,14 @@
   当成命令替换的结尾，于是 `;;` 落在替换外面，`bash -n` 直接 `syntax error near unexpected token ';;'`。
   现改成纯 `if` 判断（前导 `/`、`盘符:/`、相对路径三分支），不再有 `case` 出现在命令替换里。
 
+- **「不是删除动词、但同样不可逆丢数据」的四类（2026-12-04 探针）**。命令里没有 rm/del 之类动词，
+  所以旧判据全放行：`vssadmin delete shadows`（删卷影，勒索第一步）、`wbadmin delete catalog|backup`（删备份）、
+  `robocopy /MIR`（镜像 = 删目标端多余文件）、`rsync --delete`（同步时删目标端）。四条已进五面；
+  误伤防线：`robocopy C:\src D:\dst`、`rsync -a src/ dst/` 仍放行。
+  **同批记一条契约**：WorkBuddy 的 `RG_ALLOW_DELETE` 委派豁免是**按 deny 文案里的「永久删除」四个字**匹配的 ——
+  理由文案因此是规则契约的一部分；新加的 B5/B6 一度写成「永久删除 API」，在委派模式下被连带豁免（replay 实测），
+  现统一写「不可逆删除」，并在 `workbuddy-injection.test.ts` 钉了回归。
+
 - **「危险内容在文件里」的另外两条执行路径（2026-12-04 探针）**。前面几轮只认「解释器 + 脚本路径」。
   探针发现三类等价写法在两端表现不一：`python < x.py` / `python - < x.py`（重定向喂脚本，ps1 漏、sh 有）、
   `source x.sh`、`. x.sh`（dot-source，两端都漏）。现在两端与插件按同一组「执行形态」取候选：

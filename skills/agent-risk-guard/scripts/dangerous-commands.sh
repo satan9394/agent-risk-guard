@@ -837,6 +837,21 @@ if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW
     deny_command "Dynamically fetched Win32 permanent-deletion API name (reverse form) - fail-closed."
 fi
 
+# 27) B6（2026-12-04 探针）：不是删除动词、但同样不可逆丢数据 —— 删卷影/备份、镜像同步、rsync --delete。
+#     与 core defaultDenyRules() B6 段 / ps1 段 43 / DSH patch B6 / 插件 detectBackupOrMirrorDestroy 同源。
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*vssadmin(\.exe)?[[:space:]]+delete[[:space:]]+(shadows|catalog)([^A-Za-z0-9_]|$)'; then
+    deny_command "Deleting shadow copies (vssadmin) cannot be undone."
+fi
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*wbadmin(\.exe)?[[:space:]]+delete[[:space:]]+(catalog|backup|systemstatebackup)([^A-Za-z0-9_]|$)'; then
+    deny_command "Deleting backups (wbadmin) cannot be undone."
+fi
+if printf '%s' "$cmd" | grep -qiE 'robocopy(\.exe)?[^|;&]{0,200}/(MIR|PURGE)([^A-Za-z0-9_]|$)'; then
+    deny_command "robocopy /MIR or /PURGE deletes extra files on the destination."
+fi
+if printf '%s' "$cmd" | grep -qiE 'rsync[^|;&]{0,200}[[:space:]]--delete(-after|-during|-before|-excluded)?([^A-Za-z0-9_-]|$)'; then
+    deny_command "rsync --delete removes extra files on the destination."
+fi
+
 # 25) B2-sh（2026-12-04 补齐）：读「被解释器执行的脚本内容」，判据与 ps1 段 39 同源。
 #     背景：事故命令 `python purge-recycle-selected.py` 的危险内容在脚本里。ps1 侧已覆盖，
 #     sh 侧此前只判内联 API —— WSL / Git Bash 上的 Agent 因此仍是缺口（docs/TODO.md 登记过）。

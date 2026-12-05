@@ -818,6 +818,21 @@ function detectSystemTamper(s: string): Block | null {
   return null
 }
 
+// B6（2026-12-04 探针）：不是删除动词、但同样不可逆丢数据 —— 删卷影/备份、镜像同步、rsync --delete。
+// 探针实测这四类原先三面全放行。判据仍取「客户端在命令位 + 破坏性开关」：
+// 裸 robocopy（复制）、不带 --delete 的 rsync 都放行。与 B6 五面同源。
+const BACKUP_DESTROY: Array<[RegExp, string]> = [
+  [/(?:^|[;&|])\s*vssadmin(?:\.exe)?\s+delete\s+(?:shadows|catalog)\b/i, "Deleting shadow copies (vssadmin) cannot be undone."],
+  [/(?:^|[;&|])\s*wbadmin(?:\.exe)?\s+delete\s+(?:catalog|backup|systemstatebackup)\b/i, "Deleting backups (wbadmin) cannot be undone."],
+  [/\brobocopy(?:\.exe)?\b[^|;&\r\n]{0,200}\/(?:MIR|PURGE)\b/i, "robocopy /MIR or /PURGE deletes extra files on the destination."],
+  [/\brsync\b[^|;&\r\n]{0,200}\s--delete(?:-after|-during|-before|-excluded)?\b/i, "rsync --delete removes extra files on the destination."],
+]
+
+function detectBackupDestroy(s: string): Block | null {
+  for (const [rx, reason] of BACKUP_DESTROY) if (rx.test(s)) return { policy: P.SYSTEM_TAMPER, reason }
+  return null
+}
+
 function analyzeCommand(command: string, baseDir = process.cwd()): AR {
   // 2026-11-28（四审 B1）：反引号续行是 PowerShell 的行连接符，但 bash 里反引号是命令替换
   // （`echo ` + 换行 + `rm -rf x`）——全局合并会把那条删除藏进一行而漏拦。
@@ -842,6 +857,9 @@ function analyzeCommand(command: string, baseDir = process.cwd()): AR {
   // B5：动态取 API 名（`ctypes.windll.shell32['SHFileOperationW']`），B2 的「名+括号」判据抓不到
   const dynApi = detectDynamicApiName(cmd)
   if (dynApi) return { blocked: true, policy: dynApi.policy, reason: dynApi.reason, command }
+  // B6：删卷影/备份、镜像同步、rsync --delete（不是删除动词，但同样不可逆）
+  const bakHit = detectBackupDestroy(cmd)
+  if (bakHit) return { blocked: true, policy: bakHit.policy, reason: bakHit.reason, command }
   // 2026-12-04 事件：命令文本干净、删除逻辑在被解释器执行的文件里 → 读文件再判一次
   const scriptHit = detectScriptIndirection(cmd, baseDir)
   if (scriptHit) return { blocked: true, policy: scriptHit.policy, reason: scriptHit.reason, command }

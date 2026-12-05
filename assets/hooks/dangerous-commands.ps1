@@ -764,7 +764,7 @@ if ($cmd -match '[\u0027\u0022]\s*\+\s*[\u0027\u0022]') {
     # 这里改为「把 `'+'` / `"+"` 折叠掉，再看结果里出没出现 API 名」——对任意段数都成立。
     $rgPlusJoined = ($cmd -replace '[\u0027\u0022]\s*\+\s*[\u0027\u0022]\s*', '')
     if ($rgPlusJoined -match '(?i)(shfileoperation|ifileoperation|deletefilew|removedirectoryw|movefileex)') {
-        Deny-Command '字符串拼接还原出的名字是 Win32 永久删除 API（不经回收站），按 fail-closed 拒绝'
+        Deny-Command '字符串拼接还原出的名字是 Win32 不可逆删除 API（不经回收站），按 fail-closed 拒绝'
     }
 }
 # 删除动词存入变量后被 call 运算符调用：$v='Remove-Item'; & $v
@@ -928,10 +928,26 @@ if ($cmd -match '(?i)\bdocker\s+(?:run|create)\b[^|;&\r\n]{0,160}--privileged\b'
 #     B2 的判据要求「API 名 + 调用括号」，这种写法把名字当字符串取出来，命令文本里没有 `SHFileOperationW(`。
 #     判据：同段出现 ctypes/windll/comtypes 与那四个 API 名之一（两个方向都认）；纯文档提及不受影响。
 if ($cmd -match '(?i)(?:ctypes|windll|comtypes)[^|;&\r\n]{0,200}?\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b') {
-    Deny-Command '动态取出 Win32 永久删除 API 名字再调用（不经回收站），按 fail-closed 拒绝'
+    Deny-Command '动态取出 Win32 不可逆删除 API 名字再调用（不经回收站），按 fail-closed 拒绝'
 }
 if ($cmd -match '(?i)\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\b[^|;&\r\n]{0,200}?(?:ctypes|windll|comtypes)') {
-    Deny-Command '动态取出 Win32 永久删除 API 名字再调用（反向写法），按 fail-closed 拒绝'
+    Deny-Command '动态取出 Win32 不可逆删除 API 名字再调用（反向写法），按 fail-closed 拒绝'
+}
+
+# 43) B6（2026-12-04 探针）：「不是删除动词，但同样不可逆丢数据」。
+#     探针实测这四类原先三面全放行：删卷影/备份、镜像同步、rsync --delete。
+#     判据仍取「客户端在命令位 + 破坏性开关/子命令」，裸 robocopy 复制、无 --delete 的 rsync 都放行。
+if ($cmd -match '(?i)(?:^|[;&|])\s*vssadmin(?:\.exe)?\s+delete\s+(?:shadows|catalog)\b') {
+    Deny-Command '删卷影副本（vssadmin delete shadows）后无法回滚，属不可逆操作'
+}
+if ($cmd -match '(?i)(?:^|[;&|])\s*wbadmin(?:\.exe)?\s+delete\s+(?:catalog|backup|systemstatebackup)\b') {
+    Deny-Command '删备份（wbadmin delete）后无法回滚，属不可逆操作'
+}
+if ($cmd -match '(?i)\brobocopy(?:\.exe)?\b[^|;&\r\n]{0,200}/(?:MIR|PURGE)\b') {
+    Deny-Command 'robocopy /MIR 会把目标端多余文件删掉（镜像即删除），属不可逆操作'
+}
+if ($cmd -match '(?i)\brsync\b[^|;&\r\n]{0,200}\s--delete(?:-after|-during|-before|-excluded)?\b') {
+    Deny-Command 'rsync --delete 会删掉目标端多余文件，属不可逆操作'
 }
 
 # ===== 未匹配 — 放行 =====
