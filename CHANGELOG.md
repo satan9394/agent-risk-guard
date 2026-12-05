@@ -13,6 +13,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- **三引擎差分工作流（开发期 oracle，不引入运行时依赖，2026-12-05）**。新增 `scripts/oracle-diff.mjs`、
+  `tests/adversarial/oracle-corpus.json` 与 `docs/WORKFLOW-ORACLE-DIFF.md`：对每条命令同时取本仓引擎、
+  cc-safety-net 2.9.1（MIT，`checkCommand` + 官方 terraform/aws/gcloud/azure rulebooks）与 dcg 0.17.2
+  （外部 oracle，自定义许可，不复制代码/pack）三列裁决。66 条语料跑出 **16 条缺口 / 0 误伤 / 0 错误**：
+  云与 IaC 9、系统服务 2、取证 1、进程 1、发布 2、取回执行 1；绕过向量里 `.cmd`/`.vbs`/`.pl`、
+  绝对路径解释器、`require('fs')` 拼法与 `SetFileInformationByHandle` 仍未覆盖。
+  矩阵与逐条依据见 `tasks/orchestrator/oracle-diff-20261205/`。
+
 ### Changed
 
 - **磁盘类的判据统一成「必须指向设备节点」（2026-12-05）**。三条只读形态原先被误拦：`fdisk -l`、`parted -l`、
