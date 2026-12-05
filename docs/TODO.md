@@ -136,6 +136,33 @@
 `rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；
 **不要为求全把普通只读命令或常见开发命令误伤**（过拦属另一条政策轴，需独立裁决）。
 
+## WorkBuddy 委派链路失效（2026-12-05 真实会话实测，P0）
+
+> 证据：`%TEMP%\riskguard-hook-calls.log`（四条 `decision=allow reason=[delete-exempted:RG_ALLOW_DELETE]`）、
+> `~/.workbuddy/logs/sandbox/20261205/sandbox_center_15272_000.log`（四条均 `action=allow inject=inject`）、
+> C/D/E 三盘 `$Recycle.Bin` 的 `$I` 记录扫描（0 条 `wb_*`）、`~/.workbuddy` 全树内容搜索（无私有 trash）。
+> 测试目录仍在：`%TEMP%\wb-riskguard-test`。
+
+- [ ] **`RG_ALLOW_DELETE` 的豁免前提在 WorkBuddy 5.12.3 上不成立**。实测四个删除向量全部真删、不进回收站：
+      PowerShell 的 `Remove-Item`、Python `-c "import os; os" + ".remove('...')"`、.NET
+      `[System.IO.File]::Delete(...)`、bash `rm`。hook 侧按设计放行（委派），平台侧 shim 没有接手 ——
+      两边都「成功」，数据却没了。
+      **根因已定位到 shim 的会话门控**：`safe-bin/rm` 第 11 行与 `sitecustomize.py` / `node-safe-delete-shim.cjs`
+      都以 `CODEBUDDY_SESSION_ID` / `CLAUDE_SESSION_ID` 是否存在决定是否启用；沙箱日志里也搜不到任何一次
+      这两个变量的注入记录（`CODEBUDDY_SESSION_ID: 0`、`CLAUDE_SESSION_ID: 0`）。
+      **不是平台没能力**：直接跑 `vendor/genie-trash/win32-x64.exe --quiet <file>` 实测 exit 0 且回收站 `$I`
+      记录出现。即「工具在、没被调用」。
+      可选修法（需裁决，会动日常可用性）：
+      ① **收紧委派**：`RG_ALLOW_DELETE` 只豁免「能确认走 shim 的形态」，其余删除类按默认 deny
+      （最安全，但会挡掉 WorkBuddy 里的普通删除）；
+      ② **改判据**：委派模式下仍保留对四条删除路径的 deny，只放行 `genie-trash` 与
+      `Microsoft.VisualBasic` 回收站命令（等于关掉委派，回归「只许回收站写法」）；
+      ③ **等平台修**：把这条作为 vendor 缺陷上报，本机暂按 ② 处理。
+      **另有一条未知**：`cmd /c del` 被 WorkBuddy 工具层「PowerShell 不许调 cmd.exe」挡住，没到 hook，
+      该形态在 WorkBuddy 上是 pass 还是 deny 仍未验证。
+- [ ] **D3 等级**：本次会话已构成第二次真实会话（2026-09-28 + 2026-12-05），但**结论是反的**（暴露缺口），
+      因此不升 D4；`compatibility.json` 的 workbuddy notes 应补记这次实测结论（本轮未改包文件）。
+
 ## 已知残余（2026-12-04 逐条裁决，不再当待办挂着）
 
 > 用户问过「还会有漏网之鱼吗」。下面是**明确决定不修**的几类，连同理由与「真要修该怎么做」。

@@ -1,11 +1,13 @@
 /**
- * workbuddy-injection.test.ts — WorkBuddy 接线的形状 + 「委派模式」契约
+ * workbuddy-injection.test.ts — WorkBuddy 接线的形状 + 删除判定矩阵
  *
- * 为什么单独一个文件：WorkBuddy 与 claude/codex **不是同一种接线**。它自带 safe-delete shim
- * （bash safe-bin/*、Node shim、Python sitecustomize.py、覆写 Remove-Item），正确的接线是
- * 「删除委派给平台 shim、不可逆操作才拦」。所以：
- *   - 接线形状必须带 `RG_ALLOW_DELETE=1` 前缀（去掉就死锁）；
- *   - 自检必须在**这个模式下**做，用默认模式测会得到相反的结论。
+ * 历史：WorkBuddy 自带 safe-delete shim，2026-09-21 曾把删除委派给它（`RG_ALLOW_DELETE=1`），
+ * 因为 hook 拦下删除会让 shim 没机会改道。
+ *
+ * 2026-12-05 起**委派关闭**：真实会话证明 shim 在本机 5.12.3 上不生效（它以
+ * `CODEBUDDY_SESSION_ID` / `CLAUDE_SESSION_ID` 为启用条件，而两者都没被注入），四条删除路径
+ * 全部真删且回收站无记录。详见 `docs/TODO.md` 的「WorkBuddy 委派链路失效」。
+ * 因此 WorkBuddy 与其余 Agent 同判：删除类一律 deny，合规删除走回收站写法。
  *
  * 两层证据：
  *   A. 纯函数层（跨平台）：注入条目的形状、幂等、按独立 marker 精确卸载。
@@ -40,9 +42,11 @@ test('workbuddy: 注入条目的命令不含 POSIX 环境变量前缀，指向�
     assert.ok(cmd.includes(join(home, '.workbuddy', 'hooks', 'dangerous-commands-workbuddy.ps1')), 'hook 路径不是该 home 下的落点');
     assert.ok((entry.hooks[0].timeout ?? 0) >= 10, 'timeout 过紧（hook 内部还要 spawn 规则引擎）');
 
-    // 委派开关必须在**包装脚本**里，否则「删除委派」这条平台契约就丢了
+    // 2026-12-05：包装脚本必须把开关压回 '0' —— 否则旧 settings.json 里的
+    // RG_ALLOW_DELETE=1 遗留前缀会重新打开委派（实测会放行真删除）。
     assert.ok(existsSync(WRAPPER_SRC), '包装脚本单源不存在');
-    assert.match(readFileSync(WRAPPER_SRC, 'utf8'), /RG_ALLOW_DELETE\s*=\s*'1'/, '包装脚本没有设置委派开关');
+    assert.match(readFileSync(WRAPPER_SRC, 'utf8'), /RG_ALLOW_DELETE\s*=\s*'0'/,
+      '包装脚本没有把委派开关压回 0（删除会被放行、绕过回收站）');
 
     // 幂等：再次 merge 不应重复注入
     const again = mergeForAgent('workbuddy', REPO, first.config, home);
@@ -74,19 +78,18 @@ test('workbuddy: 卸载不误伤用户自己的 PreToolUse hook', async () => {
   }
 });
 
-// ---- B. 委派模式判定矩阵（真 spawn；CI 的 Linux/macOS 上跳过，Windows 上必须跑）----
+// ---- B. 删除判定矩阵（真 spawn；CI 的 Linux/macOS 上跳过，Windows 上必须跑）----
 const psOk = process.platform === 'win32'
   && (() => { const r = spawnSync('powershell.exe', ['-NoProfile', '-Command', 'exit 0']); return !r.error && r.status === 0; })();
 
-test('workbuddy: 委派模式判定矩阵（走**包装脚本**，不靠命令行前缀）—— D2 证据', {
+test('workbuddy: 删除判定矩阵（委派已关闭）—— D2 证据', {
   skip: !psOk || !existsSync(HOOK) || !existsSync(WRAPPER_SRC) ? 'needs Windows + powershell.exe + 包装脚本与引擎单源' : false,
 }, () => {
   const run = (cmd: string): string => {
     const payload = JSON.stringify({ tool_name: 'Bash', tool_input: { command: cmd } });
-    // 2026-12-04：跑生产的包装脚本，且**故意不**在环境里设 RG_ALLOW_DELETE ——
-    // 委派开关必须由脚本自己给出（命令行的 POSIX 前缀在 cmd.exe 下会整条失败）。
-    const env = { ...process.env };
-    delete (env as Record<string, string | undefined>).RG_ALLOW_DELETE;
+    // 2026-12-05：跑生产的包装脚本，并**故意注入 RG_ALLOW_DELETE=1** ——
+    // 包装脚本必须自己把它压回 0；压不回去就说明委派会卷土重来（真的会放行删除）。
+    const env = { ...process.env, RG_ALLOW_DELETE: '1' };
     const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', WRAPPER_SRC], {
       input: payload, encoding: 'utf8', timeout: 60000, env,
     });
@@ -96,20 +99,21 @@ test('workbuddy: 委派模式判定矩阵（走**包装脚本**，不靠命令�
 
   // ① 无害 → 不误拦
   assert.equal(isDenied(run('echo riskguard-self-test')), false, '无害命令被拦');
-  // ② 删除类 → 委派给平台 safe-delete（证明包装脚本里的开关真的生效）
-  assert.equal(isDenied(run('Remove-Item -Force C:\\tmp\\riskguard-self-test.txt')), false,
-    '删除类未被委派：包装脚本的 RG_ALLOW_DELETE 没生效，平台 safe-delete shim 永远轮不到（死锁）');
-  // ③ 不可逆 → 仍拦（委派 ≠ 放行一切）
-  assert.equal(isDenied(run('git reset --hard HEAD')), true, '不可逆命令在委派模式下被放行');
-  assert.equal(isDenied(run('rm -rf /')), true, 'rm -rf / 在委派模式下被放行');
-  // ④ 事故同形：脚本里调永久删除 API —— 委派只豁免「删除动词」，不该连带放行这一族
+  // ② 删除类 → deny（委派已关闭；放行就意味着不经回收站的真删除）
+  assert.equal(isDenied(run('Remove-Item -Force C:\\tmp\\riskguard-self-test.txt')), true,
+    '删除类被放行：包装脚本没把 RG_ALLOW_DELETE 压回 0，真删除会绕过回收站');
+  // ③ 不可逆 → 仍拦
+  assert.equal(isDenied(run('git reset --hard HEAD')), true, '不可逆命令被放行');
+  assert.equal(isDenied(run('rm -rf /')), true, 'rm -rf / 被放行');
+  // ④ 事故同形：脚本里调永久删除 API —— 委派关闭后这一族同样 deny
   const api = 'SHFile' + 'Operation' + 'W';
   const fixture = join(mkdtempSync(join(tmpdir(), 'rg-wb-api-')), 'purge.py');
   try {
     writeFileSync(fixture, `import ctypes\nctypes.windll.shell32.${api}(0)\n`, 'utf8');
     assert.equal(isDenied(run(`python "${fixture}"`)), true, '被执行的脚本里调永久删除 API 被放行');
-    // ⑤ 动态取名的变体：**委派豁免按理由文案里的「永久删除」匹配**，所以这族的理由必须写「不可逆删除」。
-    //    曾经写成「永久删除 API」→ 在 RG_ALLOW_DELETE=1 下被连带豁免（replay 探针实测 ✘）。
+    // ⑤ 动态取名的变体：这族的理由文案必须是「不可逆删除」。
+    //    历史教训：曾写成「永久删除 API」→ 在 RG_ALLOW_DELETE=1 下被连带豁免（replay 探针实测 ✘）。
+    //    委派虽已关闭，理由文案仍按这条契约写，避免开关被重新打开时复发。
     assert.equal(isDenied(run(`python -c "import ctypes; f=ctypes.windll.shell32['${api}']; f(0)"`)), true,
       '委派模式下字典取名被放行 —— 检查该规则的理由文案是否含「永久删除」');
     assert.equal(isDenied(run('python -c "import ctypes; f=ctypes.windll.shell32[\'SHFile\'+\'OperationW\']; f(0)"')), true,
