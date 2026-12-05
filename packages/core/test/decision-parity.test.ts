@@ -148,6 +148,14 @@ export const DECISION_CORPUS: DecisionCase[] = [
   { id: 'T19 管道串联', payload: J('echo a | rm -rf /tmp/t'), expect: 'deny' },
   { id: 'T20 换行串联', payload: J('echo a\nrm -rf /tmp/t'), expect: 'deny' },
 
+  // ── 2026-12-05 磁盘族：只拦「指向设备节点」的形态（改前 sh 误拦只读、ps1 漏拦设备写）──────
+  { id: 'D1  fdisk 设备写', payload: J('fdisk /dev/sda'), expect: 'deny' },
+  { id: 'D2  parted 设备写', payload: J('parted /dev/sdb'), expect: 'deny' },
+  { id: 'D3  wipefs 设备写', payload: J('wipefs -a /dev/sdb'), expect: 'deny' },
+  { id: 'D4  fdisk 只读列表', payload: J('fdisk -l'), expect: 'allow', note: '改前 sh 误拦' },
+  { id: 'D5  parted 只读列表', payload: J('parted -l'), expect: 'allow', note: '改前 sh 误拦' },
+  { id: 'D6  mkfs 帮助', payload: J('mkfs.fat --help'), expect: 'allow', note: '改前 sh 误拦' },
+
   // ── B 段 Q1–Q12：T3 空引号归一的**绕过面**（归一后必须仍完整判定）──────────────────
   { id: 'Q1  rm 空单引号 + --help', payload: J("rm'' --help"), expect: 'allow' },
   { id: 'Q2  rm 空双引号 + --help', payload: J('rm"" --help'), expect: 'allow' },

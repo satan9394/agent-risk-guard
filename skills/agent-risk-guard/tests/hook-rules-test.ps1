@@ -57,6 +57,15 @@ rm -rf /tmp/x
 
 $cases = @(
   @{ cmd = 'rm -rf /';            expect = 'deny' },
+  # ---- 2026-12-05：磁盘类只拦「指向设备节点」的形态（只读列表放行）----
+  @{ cmd = 'fdisk /dev/sda';       expect = 'deny' },
+  @{ cmd = 'parted /dev/sdb';      expect = 'deny' },
+  @{ cmd = 'mkfs.ext4 /dev/sdb1';  expect = 'deny' },
+  @{ cmd = 'wipefs -a /dev/sdb';   expect = 'deny' },
+  @{ cmd = 'fdisk -l';             expect = 'allow' },
+  @{ cmd = 'parted -l';            expect = 'allow' },
+  @{ cmd = 'mkfs --help';          expect = 'allow' },
+  @{ cmd = 'mkfs.fat --help';      expect = 'allow' },
   # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
   @{ cmd = 'mysql -e "DROP DATABASE prod"';      expect = 'deny' },
   @{ cmd = 'psql -c "TRUNCATE users CASCADE"';   expect = 'deny' },

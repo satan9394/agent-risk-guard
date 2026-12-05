@@ -15,6 +15,15 @@
 
 ### Changed
 
+- **磁盘类的判据统一成「必须指向设备节点」（2026-12-05）**。三条只读形态原先被误拦：`fdisk -l`、`parted -l`、
+  `mkfs.fat --help`（单源判据 `\b(?:mkfs(?:\.\w+)?|fdisk|parted)\s` 与 sh 引擎/OpenCode 插件的同形判据，
+  见 `docs/TODO.md` 的批 0 条目）；同时 ps1 引擎走的是另一条更窄的判据（只认 `mkfs.\w+ /dev/`），
+  于是 **`fdisk /dev/sda` 在 ps1 侧是放行的**——两端的错误方向相反。现在三面统一：
+  `mkfs[.x]|fdisk|parted|wipefs` 必须后接 `/dev/<node>` 才判 deny，`wipefs` 一并纳入单源。
+  验收：`tasks/.tmp/probe-one.mjs` 8/8（读形态 4 条 allow、设备写 4 条 deny，ps1 与 sh 两端）；
+  `rule-self-test` / `decision-parity`（D1–D6）/ `hook-rules-test` 116/116（powershell 与 pwsh 各一遍）/
+  `hook-fp-regression` 32/32 / `sh-hook-test` 145/145 / 适配器 128/128。
+
 - **DSH 的沙箱边界有了实测结论：`workspace-write` 机制可用，但本机不采用（2026-12-04）**。用
   `dsh-sandbox-windows-acl` 的 runner 做五组 ACL 对照（A/B/C/D/F2）：`%TEMP%` 干净目录上写工作区成功、写用户目录被拒、
   `git status` 正常；而本仓工作区 `grantWrite` 报 `SetNamedSecurityInfoW failed (Win32 5)`，根因是授权根

@@ -190,6 +190,13 @@ const CASES: RuleCase[] = [
     positive: ['python -c "import ctypes; ctypes.windll.kernel32.MoveFileExW(a,b,4)" # MOVEFILE_DELAY_UNTIL_REBOOT'],
     negative: ['git status', 'echo reboot'],
   },
+  {
+    // 2026-12-05：磁盘类只拦「指向设备节点」的形态。改前：sh 引擎与 OpenCode 插件把 `fdisk -l`、
+    // `parted -l`、`mkfs.<x> --help` 整条拦掉（只读），而 ps1 引擎又漏拦 `fdisk /dev/sda`。
+    ruleFragment: 'wipefs',
+    positive: ['fdisk /dev/sda', 'parted /dev/sdb', 'mkfs.ext4 /dev/sdb1', 'mkfs.fat -F32 /dev/sdb1', 'wipefs -a /dev/sdb', 'sudo fdisk /dev/sdc'],
+    negative: ['fdisk -l', 'parted -l', 'mkfs --help', 'mkfs.fat --help', 'ls /dev/', 'df -h'],
+  },
 ];
 
 test('R3: 每条规则 positive 样例必须命中（防过窄漏拦）', () => {
