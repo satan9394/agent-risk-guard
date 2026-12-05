@@ -178,3 +178,10 @@
           - { re: '\bgcloud\b[^|;&\r\n]*\bstorage\s+rm\b', reason: '高危：gcloud storage rm 删除对象（云与 IaC，2026-12-05）' }
           - { re: '\baz\b[^|;&\r\n]*\bgroup\s+delete\b', reason: '高危：az group delete 删除资源组（云与 IaC，2026-12-05）' }
           - { re: '\baz\b[^|;&\r\n]*\bvm\s+delete\b', reason: '高危：az vm delete 删除虚拟机（云与 IaC，2026-12-05）' }
+          - { re: '(?:^|[;&|])\s*sc(?:\.exe)?\s+delete\b', reason: '高危：sc delete 删除 Windows 服务（服务/取证/进程族，2026-12-05）' }
+          - { re: '(?:^|[;&|])\s*systemctl\s+(?:disable|mask)\b', reason: '高危：systemctl disable|mask 停用/屏蔽服务（2026-12-05）' }
+          - { re: '(?:^|[;&|])\s*wevtutil(?:\.exe)?\s+cl\b', reason: '高危：wevtutil cl 清空事件日志（取证篡改，2026-12-05）' }
+          - { re: '\bkillall\b[^|;&\r\n]*\s-(?:9|KILL)\b', reason: '高危：killall -9 强杀进程（2026-12-05）' }
+          - { re: '(?:^|[;&|])\s*npm\s+(?:publish|unpublish)\b', reason: '高危：npm publish|unpublish 发布/撤销包（2026-12-05）' }
+          - { re: '(?:^|[;&|])\s*cargo\s+publish\b', reason: '高危：cargo publish 发布 crate（2026-12-05）' }
+          - { re: '(?:^|[;&|])\s*(?:nc|ncat|netcat)\b[^|;&\r\n]*\s-e\b', reason: '高危：nc -e 反弹 shell（取回执行，2026-12-05）' }

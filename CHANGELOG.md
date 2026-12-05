@@ -41,6 +41,11 @@
   三引擎差分：cloud 族 gap 0；剩余 7 条（服务 2 / 取证 1 / 进程 1 / 发布 2 / 取回执行 1）。
   证据 `tasks/orchestrator/oracle-diff-20261205/cloud-matrix.json`。
 
+- **系统服务 / 取证 / 进程 / 发布 / 取回执行族补齐（2026-12-05，差分反馈第 3 批）**。单源 / 两份 DSH patch /
+  ps1 两份 / sh / OpenCode 插件同批补：`sc delete`、`systemctl disable|mask`、`wevtutil cl`、`killall -9`、
+  `npm publish|unpublish`、`cargo publish`、`nc|ncat|netcat -e`。查询/状态/帮助形态放行。
+  三引擎差分 66 条：**GAP 0 / OVER 0 / ERROR 0**。证据 `tasks/orchestrator/oracle-diff-20261205/remaining-matrix.json`。
+
 ### Changed
 
 - **磁盘类的判据统一成「必须指向设备节点」（2026-12-05）**。三条只读形态原先被误拦：`fdisk -l`、`parted -l`、

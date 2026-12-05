@@ -961,6 +961,12 @@ if ($cmd -match '(?i)\bterraform\s+destroy\b|\bterraform\s+apply\b[^|;&\r\n]*\s-
     Deny-Command '云与 IaC 的破坏性操作（terraform destroy/state rm、aws s3 rb|rm / ec2 terminate、gcloud projects|compute|storage delete、az group|vm delete）会销毁远端资源，Agent 不应自行执行'
 }
 
+# 45) 系统服务 / 取证 / 进程 / 发布 / 取回执行（2026-12-05 差分反馈）。
+#     只认「客户端 + 破坏性子命令/开关」；sc query、systemctl status、wevtutil qe、npm view 放行。
+if ($cmd -match '(?i)(?:^|[;&|])\s*sc(?:\.exe)?\s+delete\b|(?:^|[;&|])\s*systemctl\s+(?:disable|mask)\b|(?:^|[;&|])\s*wevtutil(?:\.exe)?\s+cl\b|\bkillall\b[^|;&\r\n]*\s-(?:9|KILL)\b|(?:^|[;&|])\s*npm\s+(?:publish|unpublish)\b|(?:^|[;&|])\s*cargo\s+publish\b|(?:^|[;&|])\s*(?:nc|ncat|netcat)\b[^|;&\r\n]*\s-e\b') {
+    Deny-Command '系统服务/取证/进程/发布/取回执行的破坏性操作（sc delete、systemctl disable/mask、wevtutil cl、killall -9、npm publish/unpublish、cargo publish、nc -e）不可逆或可被用于反弹 shell，Agent 不应自行执行'
+}
+
 # ===== 未匹配 — 放行 =====
 # G3-FIX5/B：日志读**原文** $cmdOrig（归一前的检测文本会让日志与用户输入不一致）。
 Write-HookLog 'allow' $cmdOrig

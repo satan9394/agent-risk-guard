@@ -959,5 +959,11 @@ if printf '%s' "$cmd" | grep -qiE '\bterraform[[:space:]]+destroy\b|\bterraform[
     deny_command "Cloud/IaC destructive operation (terraform destroy/state rm, aws s3 rb|rm / ec2 terminate, gcloud projects|compute|storage delete, az group|vm delete) - remote resources are not recoverable."
 fi
 
+# 29) 系统服务 / 取证 / 进程 / 发布 / 取回执行（2026-12-05 差分反馈）。
+#     只认「客户端 + 破坏性子命令/开关」；sc query、systemctl status、wevtutil qe、npm view 放行。
+if printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*sc(\.exe)?[[:space:]]+delete\b|(^|[;&|])[[:space:]]*systemctl[[:space:]]+(disable|mask)\b|(^|[;&|])[[:space:]]*wevtutil(\.exe)?[[:space:]]+cl\b|\bkillall\b[^|;&]*[[:space:]]-(9|KILL)\b|(^|[;&|])[[:space:]]*npm[[:space:]]+(publish|unpublish)\b|(^|[;&|])[[:space:]]*cargo[[:space:]]+publish\b|(^|[;&|])[[:space:]]*(nc|ncat|netcat)\b[^|;&]*[[:space:]]-e\b'; then
+    deny_command "System service / forensic / process / release / fetch-exec destructive operation (sc delete, systemctl disable|mask, wevtutil cl, killall -9, npm publish|unpublish, cargo publish, nc -e) - irreversible or reverse shell."
+fi
+
 # ===== 未匹配 — 放行 =====
 exit 0
