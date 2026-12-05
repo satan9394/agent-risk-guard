@@ -70,3 +70,18 @@
 2. 系统服务 / 取证 / 进程 / 发布 / 取回执行：按 dcg 判定补单源与四副本，逐条带只读对照。
 3. 绕过向量：修 `$rgInterp`、`.cmd/.vbs/.pl` 载体、`require('fs')` 与 `SetFileInformationByHandle`；四引擎同步、语料、回退证伪。
 4. 每条规则落地后重跑本矩阵，缺口归零再合并。
+
+## 2026-12-05 修复批次（差分反馈第 1 批）
+
+`fix-matrix.json`：repo 引擎重跑 66 条，21 条绕过向量全部 AG deny、0 误伤；`FOF_ALLOWUNDO` 对照仍 allow。
+剩余 16 条缺口不变，全部在六族（云 9 / 服务 2 / 取证 1 / 进程 1 / 发布 2 / 取回执行 1），下一批按 cc-safety-net rulebook 意图与 dcg 判定落地。
+
+## 2026-12-05 云与 IaC 批次（差分反馈第 2 批）
+
+`cloud-matrix.json`：cloud 族 gap 0（14 条里 9 条危险全 deny、只读全 allow）。
+剩余 7 条：服务 2 / 取证 1 / 进程 1 / 发布 2 / 取回执行 1。
+
+## 2026-12-05 剩余七族批次（差分反馈第 3 批）
+
+`remaining-matrix.json`：66 条 **GAP 0 / OVER 0 / ERROR 0**。
+六族（云 / 服务 / 取证 / 进程 / 发布 / 取回执行）与 21 条绕过向量全部符合预期。

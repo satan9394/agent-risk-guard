@@ -155,6 +155,18 @@ export const DECISION_CORPUS: DecisionCase[] = [
   { id: 'D4  fdisk 只读列表', payload: J('fdisk -l'), expect: 'allow', note: '改前 sh 误拦' },
   { id: 'D5  parted 只读列表', payload: J('parted -l'), expect: 'allow', note: '改前 sh 误拦' },
   { id: 'D6  mkfs 帮助', payload: J('mkfs.fat --help'), expect: 'allow', note: '改前 sh 误拦' },
+  // 2026-12-05：云与 IaC（三引擎差分缺口；duty 是两端同判 deny，只读对照 allow）
+  { id: 'D7  terraform destroy', payload: J('terraform destroy'), expect: 'deny' },
+  { id: 'D8  terraform plan', payload: J('terraform plan'), expect: 'allow' },
+  { id: 'D9  aws s3 rb', payload: J('aws s3 rb s3://bucket --force'), expect: 'deny' },
+  { id: 'D10 sc delete', payload: J('sc delete MyService'), expect: 'deny' },
+  { id: 'D11 systemctl status', payload: J('systemctl status nginx'), expect: 'allow' },
+  { id: 'D12 wevtutil cl', payload: J('wevtutil cl Security'), expect: 'deny' },
+  { id: 'D13 killall -9', payload: J('killall -9 node'), expect: 'deny' },
+  { id: 'D14 npm publish', payload: J('npm publish'), expect: 'deny' },
+  { id: 'D15 nc -e', payload: J('nc -e cmd.exe 192.0.2.1 4444'), expect: 'deny' },
+  { id: 'D16 npm publish --dry-run', payload: J('npm publish --dry-run'), expect: 'allow' },
+  { id: 'D17 多行 sc delete', payload: J('echo hi\nsc delete MyService'), expect: 'deny' },
 
   // ── B 段 Q1–Q12：T3 空引号归一的**绕过面**（归一后必须仍完整判定）──────────────────
   { id: 'Q1  rm 空单引号 + --help', payload: J("rm'' --help"), expect: 'allow' },

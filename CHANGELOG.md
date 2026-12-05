@@ -23,6 +23,36 @@
   绝对路径解释器、`require('fs')` 拼法与 `SetFileInformationByHandle` 仍未覆盖。
   矩阵与逐条依据见 `tasks/orchestrator/oracle-diff-20261205/`。
 
+### Fixed
+
+- **脚本载体与 API 族的永久删除判据补齐（2026-12-05，差分反馈第 1 批）**。ps1 / sh / OpenCode 插件 /
+  单源 / DSH patch 同批补：解释器绝对路径与 `python.exe` 形态、`cscript`/`wscript`/`perl`/`ruby`/`php`、
+  `cmd /c *.cmd` 操作数、`.vbs` 的 `FileSystemObject.Delete*`、`require('fs').unlinkSync` 拼法、
+  `SetFileInformationByHandle` / `FILE_DISPOSITION_INFO` / `FILE_FLAG_DELETE_ON_CLOSE`。
+  三引擎差分重跑：21 条绕过向量从 allow 全部转为 deny，`FOF_ALLOWUNDO` 对照组仍 allow；
+  剩余 16 条缺口全部在六族（云 9 / 服务 2 / 取证 1 / 进程 1 / 发布 2 / 取回执行 1）。
+  证据 `tasks/orchestrator/oracle-diff-20261205/fix-matrix.json`。
+
+- **云与 IaC 族补齐（2026-12-05，差分反馈第 2 批）**。单源 / 两份 DSH patch / ps1 两份 / sh / OpenCode 插件
+  同批补 10 条：`terraform destroy`、`terraform apply -destroy|-replace`、`terraform state rm`、
+  `aws s3 rb|rm`、`aws ec2 terminate-instances`、`gcloud projects delete`、`gcloud compute instances delete`、
+  `gcloud storage rm`、`az group delete`、`az vm delete`。判据意图参照 cc-safety-net 官方 rulebooks（MIT），
+  只读形态（`terraform plan`、`aws s3 ls`、`gcloud projects list`、`az group show`）放行。
+  三引擎差分：cloud 族 gap 0；剩余 7 条（服务 2 / 取证 1 / 进程 1 / 发布 2 / 取回执行 1）。
+  证据 `tasks/orchestrator/oracle-diff-20261205/cloud-matrix.json`。
+
+- **系统服务 / 取证 / 进程 / 发布 / 取回执行族补齐（2026-12-05，差分反馈第 3 批）**。单源 / 两份 DSH patch /
+  ps1 两份 / sh / OpenCode 插件同批补：`sc delete`、`systemctl disable|mask`、`wevtutil cl`、`killall -9`、
+  `npm publish|unpublish`、`cargo publish`、`nc|ncat|netcat -e`。查询/状态/帮助形态放行。
+  三引擎差分 66 条：**GAP 0 / OVER 0 / ERROR 0**。证据 `tasks/orchestrator/oracle-diff-20261205/remaining-matrix.json`。
+
+- **并行复核后的 5 类修复（2026-12-05）**：① skill 插件镜像与 assets 生产单源同步（两侧 md5 相等）；
+  ② 命令级裸常量（`FILE_DISPOSITION_INFO` 等）改为只认 `SetFileInformationByHandle\s*\(`，避免
+  `rg FILE_DISPOSITION_INFO docs/` 自锁；③ 多行锚点补 `\r\n`；④ `npm/cargo publish --dry-run` 放行；
+  ⑤ `.cmd` 无开关 `del`、两行 VBS `FileSystemObject.Delete*`、`unlink(` 补齐。
+  复核 pilot 见 `tasks/orchestrator/oracle-diff-20261205/PILOT-20261205.md`；
+  最终差分 69 条 GAP 0 / OVER 0 / ERROR 0，ps1 `hook-rules-test` 137/137。
+
 ### Changed
 
 - **磁盘类的判据统一成「必须指向设备节点」（2026-12-05）**。三条只读形态原先被误拦：`fdisk -l`、`parted -l`、

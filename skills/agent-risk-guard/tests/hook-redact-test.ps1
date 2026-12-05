@@ -46,7 +46,7 @@ $allowSecrets = @(
     @{ tag = 'a2'; cls = 'AWS AKIA';                         cmd = 'aws s3 cp s3://b/f . --profile AKIAZZTESTFIXTURE999'; secret = 'AKIAZZTESTFIXTURE999' },
     @{ tag = 'a3'; cls = 'password=';                        cmd = 'mysql -u root --password=hunter2SuperSecret -e "select 1"'; secret = 'hunter2SuperSecret' },
     @{ tag = 'a4'; cls = 'gh[pousr]_';                       cmd = 'git clone https://ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@github.com/o/r.git'; secret = 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789' },
-    @{ tag = 'a5'; cls = 'token=';                           cmd = 'npm publish --registry=https://r.npmjs.org/ --token=npm_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; secret = 'npm_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789' },
+    @{ tag = 'a5'; cls = 'token=';                           cmd = 'npm view react version --registry=https://r.npmjs.org/ --token=npm_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; secret = 'npm_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789' },
     @{ tag = 'a6'; cls = 'api_key';                          cmd = 'curl -H "X-Api-Key: abcd1234efgh5678" https://api.example.com'; secret = 'abcd1234efgh5678' },
     @{ tag = 'a7'; cls = 'client_secret=';                   cmd = 'deploy --client_secret=SuperSecretValue123 https://x'; secret = 'SuperSecretValue123' },
     @{ tag = 'a8'; cls = 'JWT eyJ...';                       cmd = ('curl -H "Authorization: Bearer ' + $JWT + '" https://jwt.example.com'); secret = $JWT },

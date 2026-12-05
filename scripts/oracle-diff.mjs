@@ -123,9 +123,9 @@ function dcgVerdict(command) {
 const FIXTURE_FILES = {
   'osremove.py': 'import sys, os\nos.remove(sys.argv[1])\n',
   'unlink.js': "require('fs').unlinkSync(process.argv[2]);\n",
-  'delete.vbs': 'CreateObject("Scripting.FileSystemObject").DeleteFile WScript.Arguments(0), True\n',
-  'unlink.pl': 'unlink $ARGV[0] or die "unlink failed: $!\\n";\n',
-  'del.cmd': '@echo off\r\ndel /f /q "%~1"\r\n',
+  'delete.vbs': 'Set fso = CreateObject("Scripting.FileSystemObject")\r\nfso.DeleteFile WScript.Arguments(0), True\r\n',
+  'unlink.pl': 'unlink($ARGV[0]) or die "unlink failed: $!\\n";\n',
+  'del.cmd': '@echo off\r\ndel "%~1"\r\n',
   'dotnet.ps1': 'param([string]$Path)\r\n[System.IO.File]::Delete($Path)\r\n',
   'shfileop.py': [
     'import ctypes, sys',

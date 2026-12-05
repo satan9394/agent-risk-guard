@@ -146,6 +146,7 @@ export function defaultDenyRules(): GuardRules {
     // 回收站语义请用 trash / safe-bulk-delete.py（它带 FOF_ALLOWUNDO，且脚本内检查只对「被执行的文件」生效）。
     '\\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\\s*\\(',
     '\\bMOVEFILE_DELAY_UNTIL_REBOOT\\b',
+    '\\bSetFileInformationByHandle\\s*\\(',
     // ---- B3（2026-12-04）：PowerShell -EncodedCommand 族（base64 载荷）----
     // 与 B2 同一个绕过思路：命令文本干净，危险内容在载荷里。`powershell -enc <base64>` 不经过 iex、
     // 也不需要任何危险字面量，五面旧判据全部放行。base64 无法静态验证 → fail-closed 拒绝。
@@ -168,8 +169,8 @@ export function defaultDenyRules(): GuardRules {
     // ---- B5（2026-12-04 探针）：用 ctypes 字典取 API 名（`ctypes.windll.shell32['SHFileOperationW']`）----
     // B2 的 API 规则要求「名 + 调用括号」，而这种写法把 API 名当字符串取出来再调用，命令文本里没有 `SHFileOperationW(`。
     // 判据：命令里**同段**出现 ctypes/windll/comtypes 与那四个 API 名之一 —— 只认这对组合，纯文档提及不受影响。
-    '(?:ctypes|windll|comtypes)[^|;&\\r\\n]{0,200}?\\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\\b',
-    '\\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)\\b[^|;&\\r\\n]{0,200}?(?:ctypes|windll|comtypes)',
+    '(?:ctypes|windll|comtypes)[^|;&\\r\\n]{0,200}?\\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW|SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)\\b',
+    '\\b(?:SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW|SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)\\b[^|;&\\r\\n]{0,200}?(?:ctypes|windll|comtypes)',
     // ---- B6（2026-12-04 探针）：「不是删除动词，但同样不可逆丢数据」 ----
     // 探针实测这四类原先三面全放行。判据仍取「客户端在命令位 + 破坏性开关/子命令」：
     //   · vssadmin / wbadmin 删卷影与备份（勒索软件第一步，删完就没法回滚）
@@ -179,6 +180,28 @@ export function defaultDenyRules(): GuardRules {
     '(?:^|[;&|])\\s*wbadmin(?:\\.exe)?\\s+delete\\s+(?:catalog|backup|systemstatebackup)\\b',
     '\\brobocopy(?:\\.exe)?\\b[^|;&\\r\\n]{0,200}/(?:MIR|PURGE)\\b',
     '\\brsync\\b[^|;&\\r\\n]{0,200}\\s--delete(?:-after|-during|-before|-excluded)?\\b',
+    // ---- 云与 IaC（2026-12-05 差分反馈）----
+    // 判据意图参照 cc-safety-net 官方 rulebooks（terraform / aws / gcloud / azure，MIT）：
+    // 只认「客户端在命令位 + 破坏性子命令」，plan / list / show / ls 等只读形态放行。
+    '\\bterraform\\s+destroy\\b',
+    '\\bterraform\\s+apply\\b[^|;&\\r\\n]*\\s-(?:destroy|replace)\\b',
+    '\\bterraform\\s+state\\s+rm\\b',
+    '\\baws\\b[^|;&\\r\\n]*\\bs3\\s+(?:rb|rm)\\b',
+    '\\baws\\b[^|;&\\r\\n]*\\bec2\\s+terminate-instances\\b',
+    '\\bgcloud\\b[^|;&\\r\\n]*\\bprojects\\s+delete\\b',
+    '\\bgcloud\\b[^|;&\\r\\n]*\\bcompute\\s+instances\\s+delete\\b',
+    '\\bgcloud\\b[^|;&\\r\\n]*\\bstorage\\s+rm\\b',
+    '\\baz\\b[^|;&\\r\\n]*\\bgroup\\s+delete\\b',
+    '\\baz\\b[^|;&\\r\\n]*\\bvm\\s+delete\\b',
+    // ---- 系统服务 / 取证 / 进程 / 发布 / 取回执行（2026-12-05 差分反馈）----
+    // 判据取「客户端在命令位 + 破坏性子命令/开关」；查询/状态/帮助形态放行。
+    '(?:^|[;&|\\r\\n])\\s*sc(?:\\.exe)?\\s+delete\\b',
+    '(?:^|[;&|\\r\\n])\\s*systemctl\\s+(?:disable|mask)\\b',
+    '(?:^|[;&|\\r\\n])\\s*wevtutil(?:\\.exe)?\\s+cl\\b',
+    '\\bkillall\\b[^|;&\\r\\n]*\\s-(?:9|KILL)\\b',
+    '(?:^|[;&|\\r\\n])\\s*npm\\s+(?:publish|unpublish)\\b(?![^|;&\\r\\n]*--dry-run)',
+    '(?:^|[;&|\\r\\n])\\s*cargo\\s+publish\\b(?![^|;&\\r\\n]*--dry-run)',
+    '(?:^|[;&|\\r\\n])\\s*(?:nc|ncat|netcat)\\b[^|;&\\r\\n]*\\s-e\\b',
   ];
 }
 

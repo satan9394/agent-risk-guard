@@ -112,11 +112,16 @@
   dcg 0.17.2（外部 oracle，自定义许可，不复制代码/pack）。66 条语料（六族 + 21 条绕过/对照）跑出
   **16 条缺口 / 0 误伤 / 0 错误**，矩阵与逐条依据 `tasks/orchestrator/oracle-diff-20261205/`，
   流程见 `docs/WORKFLOW-ORACLE-DIFF.md`。并行执行复用 OpenCode 原生 `--worktree` 与 `three-agents`，不新写调度器。
-- [ ] **差分缺口 16 条（2026-12-05 待补）**：云与 IaC 9（terraform destroy/apply -destroy/state rm、
-  aws s3 rb/ec2 terminate、gcloud projects/compute delete、az group/vm delete）、系统服务 2（`sc delete`、
-  `systemctl disable`）、取证 1（`wevtutil cl`）、进程 1（`killall -9`）、发布 2（`npm publish`、
-  `cargo publish`）、取回执行 1（`nc -e`）。绕过面另有三类：`.cmd/.vbs/.pl` 载体、绝对路径解释器、
-  `require('fs')` 拼法、`SetFileInformationByHandle`。每条按「改前放行、改后拒绝 + 只读对照」落地。
+- [x] **云与 IaC 9 条（2026-12-05 已补）**：terraform destroy / apply -destroy / state rm、
+  aws s3 rb / ec2 terminate、gcloud projects / compute delete、az group / vm delete；另补 aws s3 rm、
+  gcloud storage rm、az vm delete 同族形态。只读形态放行。
+- [x] **差分缺口 7 条（2026-12-05 已补）**：系统服务 2（`sc delete`、`systemctl disable`）、
+  取证 1（`wevtutil cl`）、进程 1（`killall -9`）、发布 2（`npm publish|unpublish`、`cargo publish`）、
+  取回执行 1（`nc|ncat|netcat -e`）。三引擎差分 66 条 GAP 0 / OVER 0 / ERROR 0；
+  绕过面同日收口（`.cmd/.vbs/.pl`、绝对路径解释器、`require('fs')`、`SetFileInformationByHandle`）。
+- [x] **并行复核 pilot（2026-12-05）**：3 个只读子代理并行查云族 / 剩余族 / 脚本载体，发现并修
+  skill 插件镜像漂移、命令级裸常量自锁、多行锚点、`--dry-run` 误拦、`.cmd`/两行 VBS/`unlink(` 漏判；
+  最终 69 条 GAP 0，ps1 `hook-rules-test` 137/137。记录 `tasks/orchestrator/oracle-diff-20261205/PILOT-20261205.md`。
 
 **做法要求**（与既有纪律一致）：只改单源 `defaultDenyRules()` 并同步四个引擎 + DSH patch + 语料，
 `rule-alignment`/`decision-parity` 必须绿；每条新规则先证明「加之前放行、加之后拒绝」；

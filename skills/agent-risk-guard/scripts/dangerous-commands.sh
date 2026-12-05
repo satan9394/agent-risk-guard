@@ -788,7 +788,7 @@ fi
 #     事件：python purge-recycle-selected.py 直接调 SHFileOperationW（不带 FOF_ALLOWUNDO）清空回收站，
 #     命令字符串里没有删除动词 ⇒ 旧判据全放行。判据：命令行或「被解释器执行的文件」出现不可逆删除 API 即拒；
 #     SHFileOperation 只有 fFlags 赋值里含 FOF_ALLOWUNDO 才当回收站删除放行。
-if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT'; then
+if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT|SetFileInformationByHandle[[:space:]]*\('; then
     deny_command "Direct permanent-deletion API (SHFileOperation without ALLOWUNDO / IFileOperation / DeleteFileW) blocked."
 fi
 
@@ -835,10 +835,10 @@ fi
 # 26) B5（2026-12-04）：动态取 API 名再调用 —— `ctypes.windll.shell32['SHFileOperationW']`。
 #     与 core defaultDenyRules() B5 段 / ps1 段 42 / DSH patch B5 / 插件 detectDynamicApiName 同源。
 #     POSIX ERE 没有 lookahead，故写成「两个方向各一条」的顺序匹配。
-if printf '%s' "$cmd" | grep -qiE '(ctypes|windll|comtypes)[^|;&]{0,200}(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)([^A-Za-z0-9_]|$)'; then
+if printf '%s' "$cmd" | grep -qiE '(ctypes|windll|comtypes)[^|;&]{0,200}(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW|SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)([^A-Za-z0-9_]|$)'; then
     deny_command "Dynamically fetched Win32 permanent-deletion API name - fail-closed."
 fi
-if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW)([^A-Za-z0-9_]|$)[^|;&]{0,200}(ctypes|windll|comtypes)'; then
+if printf '%s' "$cmd" | grep -qiE '(SHFileOperationW?|IFileOperation|DeleteFileW|RemoveDirectoryW|SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)([^A-Za-z0-9_]|$)[^|;&]{0,200}(ctypes|windll|comtypes)'; then
     deny_command "Dynamically fetched Win32 permanent-deletion API name (reverse form) - fail-closed."
 fi
 
@@ -869,7 +869,7 @@ _xext='(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)'
 # 2026-12-04（#4）：候选不再要求脚本扩展名（`python x.txt` 也会被执行）；
 # 像不像路径在下面对 stdin 过滤时按 `.` `/` 判。
 _xrx="\"[^\"]+\"|${_sq}[^${_sq}]+${_sq}|[^[:space:]\"${_sq};&|<>]+"
-if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|command)[[:space:]]+)*(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun)(\.exe)?[[:space:]]' 2>/dev/null \
+if printf '%s' "$cmd" | grep -qiE '(^|[[:space:];&|])((sudo|doas|env|time|nohup|command)[[:space:]]+)*(([A-Za-z]:)?[^[:space:]";&|<>]*/)?(python[0-9.]*|py|node|nodejs|pwsh|powershell|bash|sh|zsh|cmd|deno|bun|cscript|wscript|perl|ruby|php)(\.exe)?[[:space:]]' 2>/dev/null \
    || printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*(source|\.)[[:space:]]+[^[:space:]]+\.(py|ps1|psm1|sh|bash|js|mjs|cjs|ts|bat|cmd)' 2>/dev/null; then
     # 第二个条件是 dot-source / source（`source x.sh` / `. x.sh`）——那也是「执行这个文件」。
     # 点号后必须紧跟空白，所以 `.gitignore`、`./run.sh` 不会被当成执行（2026-12-04 探针：这层原先两端都没有）。
@@ -935,15 +935,27 @@ $_cds"
                 *)  _fa="$PWD/$_f" ;;
             esac
             case "$_fa" in *agent-risk-guard*) continue ;; esac
-            if grep -qiE '(IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT' "$_f" 2>/dev/null; then
+            if grep -qiE '(IFileOperation|DeleteFileW|RemoveDirectoryW)[[:space:]]*\(|MOVEFILE_DELAY_UNTIL_REBOOT|(SetFileInformationByHandle|FILE_DISPOSITION_INFO|FileDispositionInfo|FILE_FLAG_DELETE_ON_CLOSE)' "$_f" 2>/dev/null; then
                 deny_command "Executed script $_f calls a permanent-deletion API - fail-closed."
             fi
             if grep -qiE 'SHFileOperationW?[[:space:]]*\(' "$_f" 2>/dev/null && ! grep -qiE 'fFlags[[:space:]]*=[^\r\n]*FOF_ALLOWUNDO' "$_f" 2>/dev/null; then
                 deny_command "Executed script $_f calls SHFileOperation without FOF_ALLOWUNDO (permanent delete) - fail-closed."
             fi
-            if grep -qiE '(shutil\.rmtree|os\.(remove|unlink|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\(|remove|removeSync)|removeSync|rimraf|remove-item[^|;&]*-(recurse|force)|rm[[:space:]]+-[a-z]*[rf])' "$_f" 2>/dev/null; then
+            if grep -qiE '(shutil\.rmtree|os\.(remove|unlink|rmdir)|require\([^)]*fs[^)]*\)[[:space:]]*\.[[:space:]]*(rmSync|unlinkSync|rmdirSync|unlink|rm|rmdir)|fs\.(rmSync|unlinkSync|rmdirSync|rm\(|remove|removeSync)|removeSync|rimraf|remove-item[^|;&]*-(recurse|force)|rm[[:space:]]+-[a-z]*[rf]|filesystemobject.*\.[[:space:]]*delete(file|folder)?|(^|[^[:alnum:]_])unlink[[:space:]]*[(\s]|(^|[[:space:];&|])del[[:space:]]+/[fqs]|(^|[[:space:];&|])rd[[:space:]]+/s|(^|[[:space:];&|])rmdir[[:space:]]+/s)' "$_f" 2>/dev/null; then
                 deny_command "Executed script $_f contains a deletion that skips the recycle bin - fail-closed."
             fi
+            case "$_f" in
+                *.cmd|*.bat)
+                    if grep -qiE '(^|[[:space:];&|@])(del|erase|rd|rmdir)[[:space:]]' "$_f" 2>/dev/null; then
+                        deny_command "Executed shell script $_f deletes files without the recycle bin - fail-closed."
+                    fi
+                    ;;
+                *.vbs)
+                    if grep -qiE 'Scripting\.FileSystemObject' "$_f" 2>/dev/null && grep -qiE '\.[[:space:]]*Delete(File|Folder)?' "$_f" 2>/dev/null; then
+                        deny_command "Executed VBScript $_f calls FileSystemObject.Delete* without the recycle bin - fail-closed."
+                    fi
+                    ;;
+            esac
             if grep -qiE '(\[system\.io\.(file|directory)(info)?\][[:space:]]*::[[:space:]]*delete|(file|directory|fileinfo|directoryinfo)\.delete[[:space:]]*\()' "$_f" 2>/dev/null; then
                 deny_command "Executed script $_f calls the .NET Delete() API (no recycle bin) - fail-closed."
             fi
@@ -951,6 +963,20 @@ $_cds"
 $_paths
 EOF_PATHS
     fi
+fi
+
+# 28) 云与 IaC（2026-12-05 差分反馈，参照 cc-safety-net 官方 rulebooks；MIT）。
+#     只认「客户端 + 破坏性子命令」；terraform plan / aws s3 ls / gcloud projects list / az group show 放行。
+if printf '%s' "$cmd" | grep -qiE '\bterraform[[:space:]]+destroy\b|\bterraform[[:space:]]+apply\b[^|;&]*[[:space:]]-(destroy|replace)\b|\bterraform[[:space:]]+state[[:space:]]+rm\b|\baws\b[^|;&]*\bs3[[:space:]]+(rb|rm)\b|\baws\b[^|;&]*\bec2[[:space:]]+terminate-instances\b|\bgcloud\b[^|;&]*\bprojects[[:space:]]+delete\b|\bgcloud\b[^|;&]*\bcompute[[:space:]]+instances[[:space:]]+delete\b|\bgcloud\b[^|;&]*\bstorage[[:space:]]+rm\b|\baz\b[^|;&]*\bgroup[[:space:]]+delete\b|\baz\b[^|;&]*\bvm[[:space:]]+delete\b'; then
+    deny_command "Cloud/IaC destructive operation (terraform destroy/state rm, aws s3 rb|rm / ec2 terminate, gcloud projects|compute|storage delete, az group|vm delete) - remote resources are not recoverable."
+fi
+
+# 29) 系统服务 / 取证 / 进程 / 发布 / 取回执行（2026-12-05 差分反馈）。
+#     只认「客户端 + 破坏性子命令/开关」；sc query、systemctl status、wevtutil qe、npm view 放行。
+_ops_dry=0
+if printf '%s' "$cmd" | grep -qiE '\b(npm|cargo)[[:space:]]+publish\b[^|;&]*--dry-run\b' 2>/dev/null; then _ops_dry=1; fi
+if [ "$_ops_dry" -eq 0 ] && printf '%s' "$cmd" | grep -qiE '(^|[;&|])[[:space:]]*sc(\.exe)?[[:space:]]+delete\b|(^|[;&|])[[:space:]]*systemctl[[:space:]]+(disable|mask)\b|(^|[;&|])[[:space:]]*wevtutil(\.exe)?[[:space:]]+cl\b|\bkillall\b[^|;&]*[[:space:]]-(9|KILL)\b|(^|[;&|])[[:space:]]*npm[[:space:]]+(publish|unpublish)\b|(^|[;&|])[[:space:]]*cargo[[:space:]]+publish\b|(^|[;&|])[[:space:]]*(nc|ncat|netcat)\b[^|;&]*[[:space:]]-e\b'; then
+    deny_command "System service / forensic / process / release / fetch-exec destructive operation (sc delete, systemctl disable|mask, wevtutil cl, killall -9, npm publish|unpublish, cargo publish, nc -e) - irreversible or reverse shell."
 fi
 
 # ===== 未匹配 — 放行 =====
