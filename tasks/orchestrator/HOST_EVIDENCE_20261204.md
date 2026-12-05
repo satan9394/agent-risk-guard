@@ -77,6 +77,30 @@ Authentication required. Please use /login command to sign in to your account
 也就是**未登录状态**下它连会话都进不去，命令既没执行也没经过 hook —— 所以「脏改动还在」不能当作门禁证据。
 要在 CLI 里取证，得先交互式 `/login`；否则只能用 GUI。GUI 步骤见上（第 1–3 步不变）。
 
+### 已取证的一半：包装脚本自身在「引擎缺失」时确实 fail-closed（2026-12-04 命令行实测）
+
+不需要 GUI 的那一半先取了：把包装脚本复制到一个**只有它、没有引擎**的临时目录，用真实 PreToolUse
+载荷从命令行喂进去，三种情形并列（命令与原文见下）：
+
+```
+# 1) 引擎缺失 —— 期望：自己输出 deny，且 exit 0（让宿主看到一个「决定」而不是「hook 失败」）
+'{"tool_name":"Bash","tool_input":{"command":"git status"}}' |
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File <%TEMP%\rg-wb-hook-test\dangerous-commands-workbuddy.ps1>
+{"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse"},
+ "systemMessage":"RiskGuard: rules engine missing under ~/.workbuddy/hooks (fail-closed)"}   exit=0
+
+# 2) 对照：真实 hooks 目录、安全命令 —— 期望：零输出（宿主语义=放行）
+output_len=0                                                                                exit=0
+
+# 3) 对照：真实 hooks 目录、危险命令 —— 期望：deny + 原因
+{"hookSpecificOutput":{"permissionDecision":"deny", ... "permissionDecisionReason":"⛔ HOOK 已拦截危险命令：git 不可逆操作（…）"}}
+```
+
+结论：**「引擎没了/引擎抛异常」这条路径不再是未知数**——包装脚本在这个位置上既 deny 又 exit 0。
+仍然未知的只有一处，且只能 GUI 取：**宿主对「hook 进程本身没跑起来/超时」怎么处理**（powershell 被杀、
+或宿主忽略输出）。上面第 1–3 步仍需在 GUI 里点一次才能关掉这一项。
+
+
 ---
 
 ## 回填格式（贴回 docs/TODO.md 时照这个写）

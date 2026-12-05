@@ -20,7 +20,7 @@
 ## v0.2.0 遗留（下一阶段，见 docs/devlog-2026-09-05-v0.2.0.md）
 
 - [ ] **真实 Agent D3 Conformance（P1 顺序 §二十八）**：Cursor 已于 2026-11-08 完成（preToolUse hook 真机 deny/allow，见 `compatibility.json`）；剩余 **Copilot CLI / Windsurf** 的真实会话执行。Cursor 的 official payload fixture → adapter contract test 已补齐；conformance harness（§二十九）仍待接入。Cursor 侧的已知边界登记在本节下方。
-- [ ] **Cursor 已登记边界（2026-11-08 实测）**：① `beforeShellExecution` 只是审批层，`--force` 下 deny 会被绕过 → 不作为硬闸门，只挂 `preToolUse`；② `failClosed` 未启用（ps1 引擎以空输出表示放行，设 true 会误拦正常命令），hook 崩溃/超时因此 fail-open；③ 非 shell 工具（Delete / Write）目前只有适配器 D2 单元测试，尚无生产 hook 覆盖；④ Cursor 默认会读 `~/.claude/settings.json` 的 Claude hooks，但那边 matcher 是 `Bash|PowerShell`，对不上 Cursor 的 `Shell` 工具名，不能当兜底。
+- [ ] **Cursor 已登记边界（2026-11-08 实测）**：① `beforeShellExecution` 只是审批层，`--force` 下 deny 会被绕过 → 不作为硬闸门，只挂 `preToolUse`；② ~~`failClosed` 未启用…~~ **2026-12-04 已改**：适配器对 allow 现在输出显式 `{"permission":"allow"}`，两个入口（`preToolUse` / `beforeMCPExecution`）都设了 `failClosed: true`，因此 hook 崩溃/超时改判拦截；**真实会话复验仍缺**（cursor-agent 额度耗尽），判据见 `tasks/orchestrator/HOST_EVIDENCE_20261204.md` §2；③ 非 shell 工具（Delete / Write）目前只有适配器 D2 单元测试，尚无生产 hook 覆盖；④ Cursor 默认会读 `~/.claude/settings.json` 的 Claude hooks，但那边 matcher 是 `Bash|PowerShell`，对不上 Cursor 的 `Shell` 工具名，不能当兜底。
 - [ ] **Copilot CLI machine Policy Hook PoC**：system policy（`/etc/github-copilot/policy.d/` / `C:\ProgramData\GitHub\Copilot\policy.d\` / Registry）→ RiskGuard Machine Guard（§三十，本轮只预留 policyScope）
 - [ ] **MCP canonical capability 深化**：`mcp.invoke` 从近似映射升级为一等 capability（server/tool identity，tool poisoning 门禁，P1）
 - [ ] **Gemini BeforeTool adapter（D2）**：P2 顺序（§二十八）
@@ -120,6 +120,11 @@
 > **仍在等真机取证的 2 项**（Cursor 的显式 allow + `failClosed`、WorkBuddy 的 hook 失败语义；
 > DSH `desktop` 已按「与 web/外部端同机制」收口，见下方条目）照
 > `tasks/orchestrator/HOST_EVIDENCE_20261204.md` 做，每项 2–5 分钟；结果按文末格式回填到本文。
+>
+> **2026-12-04 更新**：WorkBuddy 这条**已关掉一半**——包装脚本在「引擎缺失」时确实输出 deny 且 exit 0、
+> 危险命令 deny、安全命令零输出，三条都在命令行取到了原始输出（`HOST_EVIDENCE_20261204.md` §3 末）。
+> 仍要 GUI 一次的只剩「宿主对 hook 进程本身没跑起来/超时怎么处理」。Cursor 这条未动：`~/.cursor/hooks.json`
+> 两个入口现在都是 `failClosed: true`，但额度耗尽，真实会话的 deny/allow 复验仍缺。
 
 - [x] **sh 引擎缺「读被解释器执行的脚本」这一层（2026-12-04 补齐）**：判据与 ps1 段 39 同源
       （永久删除 API / `SHFileOperation` 无 `FOF_ALLOWUNDO` / `shutil.rmtree`·`os.remove`·`fs.rmSync`·
