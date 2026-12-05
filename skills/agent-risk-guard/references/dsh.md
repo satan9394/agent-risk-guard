@@ -128,8 +128,10 @@ DSH 的 `deny-risk-commands` 插件用 **JS** `new RegExp(rule.re, 'i')` 逐条�
   `SetNamedSecurityInfoW failed (Win32 5)`（写强制完整性标签要 `WRITE_OWNER`，它只在 `FA` 里）。本仓工作区属后者，
   所以直接切 `workspace-write` 会让**所有** `pwsh`/`bash` 调用失败（实测 0/4；`fs` 类工具未单测，
   按「初始化失败即不可用」推断），不是降级放行。
-  要试就先跑 `dsh-sandbox-windows-acl` 自带的 `assets/diagnose-windows-sandbox-acl` 补 ACE，
-  并显式配 `defaultPreset`（否则 `permission` entry 报 `composed … match no preset` 而不激活）。
+  要试就先跑 `dsh-sandbox-windows-acl` 自带的 `assets/diagnose-windows-sandbox-acl` 补 ACE；
+  并且要知道 `permission` entry 在 `workspace-write` + `never` 下不命中任何预设、**不会激活**
+  （`composed … match no preset`），别拿 `defaultPreset: danger-full-access` 去消这条告警——
+  那个预设会按 full access 建新会话，边界等于打开。
   授权是常驻 ACL（能力 SID + Low 标签），包 README 明确 `icacls` 撤不掉。
 
 ## 参考文档

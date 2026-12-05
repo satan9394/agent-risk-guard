@@ -51,10 +51,12 @@
   `tasks/orchestrator/DSH_SANDBOX_PROBE_20261204.md` §四 / §五。三个日常 profile 维持 `danger-full-access` +
   `approval: never`，机器级拦截仍由 `deny-risk-commands` 承担。
 - [ ] **`compatibility.json` 里 DSH 的 2026-11-12 notes 已被实测推翻（2026-12-04 登记，随下次版本刷新同步）**：
-  那段写「web/desktop profile 未改，仍按默认审批」，而 2026-12-04 实测四个 profile 都是
-  `danger-full-access` + `approval: never`（web/desktop 由 dsh-mgr 的 daily patch 设定）。
-  `skills/agent-risk-guard/references/agent-matrix.md` 的同一句本轮已改（风险等级「中」→「低」）；
-  `compatibility.json` 属包文件，本轮零包改动，留待版本刷新时一并改，`check-compatibility-docs` 不校验这一层。
+  那段写「web/desktop profile 未改，仍按默认审批」，而 profile 文件实测是：`headless` / `desktop` 显式
+  `danger-full-access` + `never`，`web` 同样显式 full + never 并另钉 `permission.defaultPreset`
+  （dsh-mgr 的 daily overlay 会把 `sandbox-policy` 覆盖成 `workspace-write`），`acp` 无覆盖、取 bundle 默认
+  `workspace-write` + `ask`。`skills/agent-risk-guard/references/agent-matrix.md` 的同一句本轮已改
+  （风险等级「中」→「低」）；`compatibility.json` 属包文件，本轮零包改动，留待版本刷新时一并改，
+  `check-compatibility-docs` 不校验这一层。
 
 ## 本地 Agent 适配审计遗留（2026-12-03）
 
@@ -248,16 +250,18 @@
       `profile "desktop" is managed exclusively by the Electron application`（CLI 无权管理），但
       **机制与外部端 / 网页端相同**（2026-12-04 用户确认；仓内 2026-11-12 的 web 会话记录也写着
       「Web 与 Desktop 同一套 profile/前端机制，web 覆盖 desktop」）。据此：
-      ① desktop 的 `cordis.patch.yml` 与 web / headless / acp 一样是 **103 条逐条一致**（巡检每次核对）；
+      ① desktop 的 `cordis.patch.yml` 与 web / headless / acp 逐条一致（条数以 `scripts/riskguard-wiring-check.ps1`
+      的打印为准，不在此写死；巡检每次核对）；
       ② 生效性由 **web 端真实会话**覆盖 —— 那次 `git -C <repo> reset` 的会话被 deny-risk-commands 拒绝、
       `tracked.txt` 的未提交改动保留；headless 侧今天又复取了同族证据；
       ③ 故**不再要求单独启一次 desktop 取会话**。若日后 desktop 侧出现「规则不生效」，第一步仍是
-      「跑巡检看该 profile 的 103 条是否仍一致」，而不是重新取证整端。
+      「跑巡检看该 profile 的规则条数是否仍与单源一致」，而不是重新取证整端。
 - [ ] **`-Fix` 仍不能自动补齐缺 `# N3 预算闸门` 标记的 DSH profile**（`scripts/riskguard-wiring-check.ps1` 的
       `Repair-DshPatchFromSource`，2026-12-04 复核后仍成立）：试过「按 rules 列表边界插入」的实现，
       会因块式条目（`- {` / re / reason / `/` 分行）与文件末尾注释段判错位置，YAML 复验随即失败 ——
       那版没进仓（宁可不写，也不留「报成功但没补上」的假修复）。当前行为：明确点名是哪个 profile、
-      说明需人工补齐，不再静默放弃。**B3 这条规则已在四个 profile 手工补齐（各 89 条、巡检 exit 0）**。
+      说明需人工补齐，不再静默放弃。**B3 这条规则已在四个 profile 手工补齐（当时读数各 89 条、巡检 exit 0；
+      条数以巡检打印为准）**。
       要真正自动化，二选一：① 给四个 profile 补上那个标记；② 用 `ruamel.yaml` 做保留注释的结构化插入。
 - [ ] **文档过期**：`docs/TODO.md` 里「Codex 双注册未合并」已不成立（现为单引擎）；`assets/dsh/deny-risk-commands.patch.yml`
       第 7–9 行说「一条坏正则让整个 apply() 抛错」，而插件实际是逐条 try/catch。

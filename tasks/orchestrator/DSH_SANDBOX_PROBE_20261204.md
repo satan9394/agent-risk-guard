@@ -17,7 +17,7 @@
    根因不是「workspace-write 坏了」，而是**授权根缺少调用者的显式 FullControl ACE**——继承来的
    `Authenticated Users:(M)` 不够（写强制完整性标签需要 `WRITE_OWNER`，而它只在 `FA` 里）。同机 E: 盘上
    新建空目录（纯继承）同样 5，显式 `(F)` 之后立刻成功，对照闭合。
-3. 因此**不把三个日常 profile 切成 `workspace-write`**，裁决与重开条件见文末「裁决」。
+3. 因此**不把三个日常 profile（`headless` / `web` / `desktop`）切成 `workspace-write`**，裁决与重开条件见文末「裁决」。
 
 ## 一、引擎级探针：`read-only` / `workspace-write`
 
@@ -98,13 +98,18 @@ Error: sandbox-local: windows-acl workspace grant failed: Win32Error: SetNamedSe
 （0/4 指的是四次 `pwsh` 调用；`fs` 类工具本轮没有单独调用，同样是「初始化失败就不可用」的推断。）
 
 附带发现：用 `--patch` 单独换 `sandbox-policy` 时，`permission` 这个 entry 会因「组合后的沙箱/审批
-默认值与任何预设都不匹配」而不激活（`dsh: warning: 1 entry did not activate`）。真要采用 workspace-write，
-得同时显式配 `defaultPreset`，否则每会话都少一个 entry。
+默认值与任何预设都不匹配」而不激活（`dsh: warning: 1 entry did not activate`）。只要 approval 还是
+`never`，这条 entry 就不会激活；**不要**用 `defaultPreset: danger-full-access` 去消告警——那个预设会按
+full access 建新会话（web profile 就是这么用的），边界等于重新打开。
 
 ## 四、裁决
 
 **不把 `headless` / `web` / `desktop` 切成 `workspace-write`；维持 `danger-full-access` + `approval: never`，
 机器级拦截仍由 `deny-risk-commands`（单源 `defaultDenyRules()`）承担。** 理由三条：
+
+> 范围的界定：本条裁决只管**三个日常 profile**。`acp` 不在其中——它没有 `sandbox-policy` / `approval` 覆盖，
+> 取 bundle 默认 `workspace-write` + `ask`（`dsh-base` 的 `cordis.patch.yml`：`mode: … ?? 'workspace-write'`，
+> 非 full-access 时审批为 `ask`），本来就已经受限，且没有可脚本化的 acp 会话用来取证。
 
 1. **写入边界会掐掉这台机器每天在做的事，而额外根救不了子进程**：`workspace-write` 只放行工作区 + 私有 temp；
    `additionalWritableRoots` **只对 Windows 文件工具生效，Windows 子进程忽略它们**（`@deepseek-ai/dsh-sandbox-policy`
@@ -125,11 +130,14 @@ Error: sandbox-local: windows-acl workspace grant failed: Win32Error: SetNamedSe
 - 要为**不可信任务**单开一个专用受限 profile（不与日常 profile 共用工作区）。
 
 **顺带纠正一处活文档漂移**：`skills/agent-risk-guard/references/agent-matrix.md` 的 DSH 行原写
-「headless 已设 danger-full-access + never；web/desktop 未改」，与 2026-12-04 的实测不符——四个 profile
-现在都是 `danger-full-access` + `approval: never`（web/desktop 由 dsh-mgr 的 daily patch 设定）。
-该行已改，风险等级由「中」改为「低」。`packages/installer/compatibility.json` 的 dsh notes 里同一句
-「web/desktop profile 未改，仍按默认审批」同样被推翻，但它属包文件，本轮不动，留待下一次版本刷新时同步
-（`check-compatibility-docs` 不校验这一层，`docs/TODO.md` 已记一条）。
+「headless 已设 danger-full-access + never；web/desktop 未改」，与实测不符——三个日常 profile
+（`headless` / `web` / `desktop`）现在都是 `danger-full-access` + `approval: never`（`web` 另钉
+`permission.defaultPreset: danger-full-access`，因为 dsh-mgr 的 daily overlay 会把 `sandbox-policy`
+覆盖成 `workspace-write`，不钉预设则 `permission` 条目不激活）；`acp` 没有任何覆盖，取 bundle 默认
+`workspace-write` + `ask`，不在本条裁决范围内。该行已改，风险等级由「中」改为「低」。
+`packages/installer/compatibility.json` 的 dsh notes 里「web/desktop profile 未改，仍按默认审批」同样被推翻，
+但它属包文件，本轮不动，留待下一次版本刷新时同步（`check-compatibility-docs` 不校验这一层，
+`docs/TODO.md` 已记一条）。
 
 **若将来要试**，前置条件与步骤（本轮已验证前置条件成立）：
 
@@ -137,9 +145,14 @@ Error: sandbox-local: windows-acl workspace grant failed: Win32Error: SetNamedSe
 # 1) 给工作区根补显式 FullControl（缺它就是 Win32 5）；官方脚本会同时清理外来 AppContainer ACE
 & '<dsh-sandbox-windows-acl>\assets\diagnose-windows-sandbox-acl\scripts\diagnose-windows-sandbox-acl.ps1' `
   -Path '<工作区根>' -AllowRoot '<工作区根>' -Out '<恢复目录>'
-# 2) 一次性 overlay（不改 profile 文件），并显式给 defaultPreset，避免 permission entry 不激活
-dsh headless --patch '<workspace-write overlay>.yml' "<任务>"
+# 2) 一次性 overlay（不改 profile 文件）
+dsh headless --patch tasks/orchestrator/dsh-sandbox-20261204/ws-write-20261204.yml "<任务>"
 ```
+
+第二步会同时出现两件事，都已写进 overlay 的注释：`permission` entry 因「`workspace-write` + `never`
+不命中任何预设」而不激活（`dsh: warning: 1 entry did not activate`），以及沙箱 grant 在缺显式 `FA`
+的授权根上失败。前者是这套组合的已知后果，不是配置写错——**不要**为了让告警消失而补
+`defaultPreset: danger-full-access`，那个预设会按 full access 建新会话，等于把要测的边界重新打开。
 
 ## 五、复现与清理
 

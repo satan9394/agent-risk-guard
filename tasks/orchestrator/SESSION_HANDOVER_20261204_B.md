@@ -43,7 +43,9 @@ sh 139/139 + 40/40 + 208/208 + 34/34；privacy 闸门 OK）。
 4. **授权是常驻 ACL**，包 README 明确 `icacls` 撤不掉；本仓 SDDL 里已经有 2026-11-12 的遗留能力 ACE
    `S-1-4-723249691-664106342`（无害，但撤不掉，别试图手工清）。
 5. 用 `--patch` 单独换 `sandbox-policy` 时，`permission` entry 会因「组合后的沙箱/审批默认值与任何预设都不匹配」
-   而不激活（`dsh: warning: 1 entry did not activate`）——真要试就得同时显式配 `defaultPreset`。
+   而不激活（`dsh: warning: 1 entry did not activate`）——`workspace-write` + `never` 不命中任何预设，
+   这是这套组合的固有后果。**不要**用 `defaultPreset: danger-full-access` 去消告警：那个预设会按 full access
+   建新会话，等于把要测的边界重新打开。
 
 ## 4. 未闭环（都在 `docs/TODO.md`）
 
