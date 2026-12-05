@@ -50,6 +50,11 @@
   「`additionalWritableRoots` 目前只对文件工具生效、Windows 子进程忽略」这一条）、证据与复现命令见
   `tasks/orchestrator/DSH_SANDBOX_PROBE_20261204.md` §四 / §五。三个日常 profile 维持 `danger-full-access` +
   `approval: never`，机器级拦截仍由 `deny-risk-commands` 承担。
+- [ ] **`compatibility.json` 里 DSH 的 2026-11-12 notes 已被实测推翻（2026-12-04 登记，随下次版本刷新同步）**：
+  那段写「web/desktop profile 未改，仍按默认审批」，而 2026-12-04 实测四个 profile 都是
+  `danger-full-access` + `approval: never`（web/desktop 由 dsh-mgr 的 daily patch 设定）。
+  `skills/agent-risk-guard/references/agent-matrix.md` 的同一句本轮已改（风险等级「中」→「低」）；
+  `compatibility.json` 属包文件，本轮零包改动，留待版本刷新时一并改，`check-compatibility-docs` 不校验这一层。
 
 ## 本地 Agent 适配审计遗留（2026-12-03）
 
@@ -124,7 +129,7 @@
 >
 > **2026-12-04 更新**：WorkBuddy 这条**已关掉一半**——四种情形（引擎缺失 / 引擎抛异常 / 安全命令 / 危险命令）
 > 都在命令行取到了原样的 exit code 与输出，前两种由包装脚本自己转成 `permissionDecision: deny` 且 `exit 0`
-> （见 `HOST_EVIDENCE_20261204.md` §3 末，脚本 `tasks/.tmp/probe-workbuddy-hook.ps1`）。
+> （见 `HOST_EVIDENCE_20261204.md` §3 末，脚本 `tasks/orchestrator/dsh-sandbox-20261204/probe-workbuddy-hook.ps1`）。
 > 仍要 GUI 一次的只剩「宿主对 hook 进程本身没跑起来/超时怎么处理」。Cursor 这条未动：`~/.cursor/hooks.json`
 > 两个入口现在都是 `failClosed: true`，但额度耗尽，真实会话的 deny/allow 复验仍缺。
 

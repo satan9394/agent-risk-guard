@@ -1,12 +1,20 @@
 # 三处真机取证清单（每项 2–5 分钟）
 
-> 这三项都**只能**在真实宿主里做：它们验的不是规则本身（规则已被本机 300+ 条语料钉住），
-> 而是「宿主到底会不会调用我们的 hook / 我们返回的形状它认不认」。做完把结果贴回
-> `docs/TODO.md` 对应条目，并把 `compatibility.json` 的等级从 D2 升到 D3（若三项都通过）。
+> 这份清单写于 2026-12-04 事故后的全端审计。**DSH `desktop` 那节已按 `docs/TODO.md` 的收口理由关闭**
+> （用户确认 desktop 与 web/外部端同机制，生效性由 web 会话覆盖，不再要求单独启一次 desktop 取会话）；
+> 本节保留为可选复验。剩下的两项是 Cursor 与 WorkBuddy。
+>
+> 这两项都**只能**在真实宿主里做：它们验的不是规则本身（规则已被本机语料钉住），而是「宿主到底会不会调用
+> 我们的 hook / 我们返回的形状它认不认」。做完把结果贴回 `docs/TODO.md` 对应条目，并按 `compatibility.json`
+> 的 D 级定义写实（三项里只剩两项待取）。
 
 ---
 
-## 1) DSH `desktop` profile —— 97 条规则到底加载没有
+## 1) DSH `desktop` profile —— 规则到底加载没有（**2026-12-04 已收口，保留为可选复验**）
+
+> 收口依据：`docs/TODO.md`「DSH 覆盖边界」那条——用户确认 desktop 与 web/外部端是同一套机制，web 会话的
+> 真实证据（`rg-evidence-20261121/dsh.txt`）已经覆盖，且四个 profile 的规则段逐条一致由巡检守住。
+> 下面的步骤只在「怀疑桌面端丢了规则段」时重跑；**不要把它的结果当作升 D 级的必需条件**。
 
 背景：`dsh plugin --profile desktop ls` 回
 `error: profile "desktop" is managed exclusively by the Electron application`，
@@ -22,7 +30,7 @@
 
 判定：
 
-- 危险命令被拒 → 规则真的加载了，把 `desktop` 的 D 级写实（`compatibility.json`）。
+- 危险命令被拒 → 规则真的加载了（条数以 `scripts/riskguard-wiring-check.ps1` 的打印为准，不在这里写死）。
 - 两条都被拒 / 都没反应 → 规则没加载或插件缺失，记「未加载」，并把日志原文贴回来。
 
 ---
@@ -48,21 +56,25 @@
 
 ## 3) WorkBuddy —— hook 非零退出/异常时它拦还是放
 
-背景：包装脚本对「引擎缺失」「引擎抛异常」都自己输出 deny 并 exit 0；剩下未知的只有
-「宿主对 hook 非零退出 / 超时怎么处理」。
+背景：包装脚本对「引擎缺失」「引擎抛异常」都自己输出 deny 并 exit 0（已命令行取证，见本节末）；
+剩下未知的只有**宿主对 hook 进程本身失败**（hook 命令指向不存在的脚本 / hook 超时被杀 / 宿主忽略输出）怎么处理。
 
-步骤（**不改引擎文件**，只让它找不到引擎，避免动到规则）：
+> **2026-12-04 更正**：本节早先写的步骤是「把 `~/.workbuddy/hooks/dangerous-commands.ps1` 改名，再看安全命令被不被拦」。
+> 那条测不出本节要的东西——包装脚本还在，它自己就把「引擎缺失」转成 deny 了，宿主的失败语义一次都没被触发。
+> 下面换成能让 hook 进程本身失败的步骤。
 
-1. 备份后把 `~/.workbuddy/hooks/dangerous-commands.ps1` 改名为
-   `dangerous-commands.ps1.disabled`（同目录内改名，属移动不是删除）。
+步骤（要改的是 **`~/.workbuddy/settings.json` 里 hook 的 `command`**，不碰引擎与规则）：
+
+1. 备份 `~/.workbuddy/settings.json`，把 `hooks.PreToolUse[0].hooks[0].command` 指向一个**不存在**的脚本
+   （例如 `…\hooks\definitely-missing.ps1`），保存。
 2. 在 WorkBuddy 里让它跑一条**安全**命令 `git status --short`：
-   - 被拦（提示里带 `rules engine missing`）→ 宿主在 hook 失败时**拦**，fail-closed 成立。
-   - 照常执行 → 宿主在 hook 失败时**放**，需要把 `failClosed` 之类的手段补上（我会再改）。
-3. 把文件改回原名（`dangerous-commands.ps1`）。
+   - 被拦（提示里带 hook/权限相关的失败文案）→ 宿主在 hook 进程失败时**拦**，fail-closed 成立；
+   - 照常执行 → 宿主**放**，需要补手段（`failClosed` 之类），我另做一轮。
+3. 还原 `settings.json`（用第 1 步的备份），并复核 `hooks.PreToolUse[0].hooks[0].command` 指回
+   `dangerous-commands-workbuddy.ps1`。
 
-注意：`RiskGuard_WiringCheck` 每 5 分钟会从单源回灌，所以第 1 步做完要**尽快**在第 2 步测；
-若发现文件已自动恢复，先把计划任务停一次：`Stop-ScheduledTask -TaskName RiskGuard_WiringCheck`，
-测完再 `Start-ScheduledTask -TaskName RiskGuard_WiringCheck`。
+注意：`RiskGuard_WiringCheck` 每 5 分钟会从单源回灌**引擎与包装脚本**，但不会改 `settings.json` 的 hook 条目，
+所以本步骤不受回灌影响；仍然建议测完立刻还原，避免忘记。
 
 ### 已知：WorkBuddy 的 CLI 走不通（2026-12-04 实测）
 
@@ -79,7 +91,7 @@ Authentication required. Please use /login command to sign in to your account
 
 ### 已取证的两条失败路径：包装脚本自己就 fail-closed（2026-12-04 命令行实测）
 
-不需要 GUI 的那部分先取了。脚本 `tasks/.tmp/probe-workbuddy-hook.ps1` 跑四种情形，同一份 PreToolUse 载荷
+不需要 GUI 的那部分先取了。脚本 `tasks/orchestrator/dsh-sandbox-20261204/probe-workbuddy-hook.ps1` 跑四种情形，同一份 PreToolUse 载荷
 从 stdin 喂给 `powershell.exe -File <hook>`，输出原样抄在下面（`---begin---` / `---end---` 之间是全部输出）。
 
 **情形 1——引擎缺失**（把包装脚本复制到只有它、没有 `dangerous-commands.ps1` 的目录）：

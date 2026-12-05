@@ -1,0 +1,10 @@
+# 一次性 overlay：只把 sandbox-policy 换成 workspace-write，用来回答
+# 「这条路在当前机器上会不会打断正常工作流」——不改任何 profile 文件。
+# 依据：2026-12-04 直接调用 windows-acl runner 的探针显示
+#   read-only 写工作区被拒 / workspace-write 写工作区成功、写用户目录被拒、git status 正常
+#   （2026-11-12 记的「workspace-write 必然 Win32 5」已不成立）。
+- id: sandbox-policy
+  config:
+    mode: workspace-write
+    workspaceRoot: !!js process.cwd()
+    additionalWritableRoots: !!js ctx.headlessStartup.additionalWritableRoots

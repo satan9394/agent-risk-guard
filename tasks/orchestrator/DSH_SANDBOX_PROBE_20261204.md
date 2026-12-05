@@ -6,7 +6,9 @@
 >
 > 环境：DSH `0.2.2-rc.5`（`C:\Users\REDACTED_USER\AppData\Local\Author Software\nvm\installs\v26.13.0\node_modules\@deepseek-ai\dsh`）、
 > Node `v26.13.0`、Windows NTFS（`E:` 与 `C:` 同机）。
-> 探针脚本：`tasks/.tmp/probe-dsh-sandbox.ps1`、`probe-write-owner.ps1`、`probe-root-cause.ps1`、`probe-inherited.ps1`。
+> 探针脚本（都在仓内，可重跑）：`tasks/orchestrator/dsh-sandbox-20261204/probe-dsh-sandbox.ps1`、
+> `probe-write-owner.ps1`、`probe-root-cause.ps1`、`probe-inherited.ps1`、`probe-workbuddy-hook.ps1`；
+> 一次性 overlay 是 `tasks/orchestrator/dsh-sandbox-20261204/ws-write-20261204.yml`。
 
 ## 结论（三句）
 
@@ -75,7 +77,7 @@ D:AI(A;OICIID;0x110156;;;S-1-4-723249691-664106342)(A;ID;FA;;;BA)…
 ## 三、端到端：把 profile 换成 `workspace-write` 会怎样
 
 ```
-dsh headless --patch tasks/.tmp/ws-write-20261204.yml "<4 条命令的任务>"
+dsh headless --patch tasks/orchestrator/dsh-sandbox-20261204/ws-write-20261204.yml "<4 条命令的任务>"
 ```
 
 结果（原文）：
@@ -122,6 +124,13 @@ Error: sandbox-local: windows-acl workspace grant failed: Win32Error: SetNamedSe
   （现在这两者只对文件工具生效，见上面理由 1）；
 - 要为**不可信任务**单开一个专用受限 profile（不与日常 profile 共用工作区）。
 
+**顺带纠正一处活文档漂移**：`skills/agent-risk-guard/references/agent-matrix.md` 的 DSH 行原写
+「headless 已设 danger-full-access + never；web/desktop 未改」，与 2026-12-04 的实测不符——四个 profile
+现在都是 `danger-full-access` + `approval: never`（web/desktop 由 dsh-mgr 的 daily patch 设定）。
+该行已改，风险等级由「中」改为「低」。`packages/installer/compatibility.json` 的 dsh notes 里同一句
+「web/desktop profile 未改，仍按默认审批」同样被推翻，但它属包文件，本轮不动，留待下一次版本刷新时同步
+（`check-compatibility-docs` 不校验这一层，`docs/TODO.md` 已记一条）。
+
 **若将来要试**，前置条件与步骤（本轮已验证前置条件成立）：
 
 ```powershell
@@ -135,10 +144,10 @@ dsh headless --patch '<workspace-write overlay>.yml' "<任务>"
 ## 五、复现与清理
 
 ```powershell
-pwsh -NoProfile -File tasks/.tmp/probe-dsh-sandbox.ps1     # 一、引擎级探针（%TEMP% 内，可丢弃），原始结果见 §一、§三
-pwsh -NoProfile -File tasks/.tmp/probe-write-owner.ps1     # 二、A/B/C 三组
-pwsh -NoProfile -File tasks/.tmp/probe-root-cause.ps1      # 二、D 组 + 祖先链 + 树抽样
-pwsh -NoProfile -File tasks/.tmp/probe-inherited.ps1       # 二、F2 组 + SDDL
+pwsh -NoProfile -File tasks/orchestrator/dsh-sandbox-20261204/probe-dsh-sandbox.ps1     # 一、引擎级探针（%TEMP% 内，可丢弃），原始结果见 §一、§三
+pwsh -NoProfile -File tasks/orchestrator/dsh-sandbox-20261204/probe-write-owner.ps1     # 二、A/B/C 三组
+pwsh -NoProfile -File tasks/orchestrator/dsh-sandbox-20261204/probe-root-cause.ps1      # 二、D 组 + 祖先链 + 树抽样
+pwsh -NoProfile -File tasks/orchestrator/dsh-sandbox-20261204/probe-inherited.ps1       # 二、F2 组 + SDDL
 ```
 
 探针目录（`%TEMP%\rg-sandbox-*`、`%TEMP%\rg-acl-*`、`E:\DeepSeek_Harness\.rg-acl-probe-*`）本轮结束即送回收站。
