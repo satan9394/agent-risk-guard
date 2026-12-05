@@ -126,7 +126,8 @@ DSH 的 `deny-risk-commands` 插件用 **JS** `new RegExp(rule.re, 'i')` 逐条�
   机制本身可用——`%TEMP%` 干净目录上写工作区成功、写用户目录被拒、`git status` 正常。但**授权根必须有调用者的
   显式 `FullControl` ACE**；只有继承来的 `Authenticated Users:(M)` 时 `grantWrite` 报
   `SetNamedSecurityInfoW failed (Win32 5)`（写强制完整性标签要 `WRITE_OWNER`，它只在 `FA` 里）。本仓工作区属后者，
-  所以直接切 `workspace-write` 会让**所有** `pwsh`/`bash`/fs 调用失败（实测 0/4），不是降级放行。
+  所以直接切 `workspace-write` 会让**所有** `pwsh`/`bash` 调用失败（实测 0/4；`fs` 类工具未单测，
+  按「初始化失败即不可用」推断），不是降级放行。
   要试就先跑 `dsh-sandbox-windows-acl` 自带的 `assets/diagnose-windows-sandbox-acl` 补 ACE，
   并显式配 `defaultPreset`（否则 `permission` entry 报 `composed … match no preset` 而不激活）。
   授权是常驻 ACL（能力 SID + Low 标签），包 README 明确 `icacls` 撤不掉。

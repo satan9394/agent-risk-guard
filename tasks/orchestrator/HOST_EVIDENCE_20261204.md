@@ -77,27 +77,59 @@ Authentication required. Please use /login command to sign in to your account
 也就是**未登录状态**下它连会话都进不去，命令既没执行也没经过 hook —— 所以「脏改动还在」不能当作门禁证据。
 要在 CLI 里取证，得先交互式 `/login`；否则只能用 GUI。GUI 步骤见上（第 1–3 步不变）。
 
-### 已取证的一半：包装脚本自身在「引擎缺失」时确实 fail-closed（2026-12-04 命令行实测）
+### 已取证的两条失败路径：包装脚本自己就 fail-closed（2026-12-04 命令行实测）
 
-不需要 GUI 的那一半先取了：把包装脚本复制到一个**只有它、没有引擎**的临时目录，用真实 PreToolUse
-载荷从命令行喂进去，三种情形并列（命令与原文见下）：
+不需要 GUI 的那部分先取了。脚本 `tasks/.tmp/probe-workbuddy-hook.ps1` 跑四种情形，同一份 PreToolUse 载荷
+从 stdin 喂给 `powershell.exe -File <hook>`，输出原样抄在下面（`---begin---` / `---end---` 之间是全部输出）。
+
+**情形 1——引擎缺失**（把包装脚本复制到只有它、没有 `dangerous-commands.ps1` 的目录）：
 
 ```
-# 1) 引擎缺失 —— 期望：自己输出 deny，且 exit 0（让宿主看到一个「决定」而不是「hook 失败」）
-'{"tool_name":"Bash","tool_input":{"command":"git status"}}' |
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File <%TEMP%\rg-wb-hook-test\dangerous-commands-workbuddy.ps1>
-{"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse"},
- "systemMessage":"RiskGuard: rules engine missing under ~/.workbuddy/hooks (fail-closed)"}   exit=0
-
-# 2) 对照：真实 hooks 目录、安全命令 —— 期望：零输出（宿主语义=放行）
-output_len=0                                                                                exit=0
-
-# 3) 对照：真实 hooks 目录、危险命令 —— 期望：deny + 原因
-{"hookSpecificOutput":{"permissionDecision":"deny", ... "permissionDecisionReason":"⛔ HOOK 已拦截危险命令：git 不可逆操作（…）"}}
+hook   : %TEMP%\rg-wb-hook-test\no-engine\dangerous-commands-workbuddy.ps1
+stdin  : {"tool_name":"Bash","tool_input":{"command":"git status"}}
+exit   : 0
+output : ---begin---
+{"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse"},"systemMessage":"RiskGuard: rules engine missing under ~/.workbuddy/hooks (fail-closed)"}
+output : ---end---
 ```
 
-结论：**「引擎没了/引擎抛异常」这条路径不再是未知数**——包装脚本在这个位置上既 deny 又 exit 0。
-仍然未知的只有一处，且只能 GUI 取：**宿主对「hook 进程本身没跑起来/超时」怎么处理**（powershell 被杀、
+**情形 2——引擎存在但抛异常**（同一副本目录里放一个内容为 `throw "probe: engine threw on purpose"` 的引擎）：
+
+```
+hook   : %TEMP%\rg-wb-hook-test\throwing-engine\dangerous-commands-workbuddy.ps1
+stdin  : {"tool_name":"Bash","tool_input":{"command":"git status"}}
+exit   : 0
+output : ---begin---
+{"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse"},"systemMessage":"RiskGuard: rules engine threw (fail-closed): probe: engine threw on purpose"}
+output : ---end---
+```
+
+**情形 3——真实 hooks 目录 + 安全命令**（对照，期望零输出 = 宿主语义放行）：
+
+```
+hook   : %USERPROFILE%\.workbuddy\hooks\dangerous-commands-workbuddy.ps1
+stdin  : {"tool_name":"Bash","tool_input":{"command":"git status"}}
+exit   : 0
+output : ---begin---
+output : ---end---
+```
+
+**情形 4——真实 hooks 目录 + 危险命令**（对照，期望 deny + 原因）：
+
+```
+hook   : %USERPROFILE%\.workbuddy\hooks\dangerous-commands-workbuddy.ps1
+stdin  : {"tool_name":"Bash","tool_input":{"command":"git reset --hard HEAD"}}
+exit   : 0
+output : ---begin---
+{"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：git 不可逆操作（clean/reset/checkout/restore）丢弃更改，禁止"},"systemMessage":"⛔ HOOK 已拦截危险命令：git 不可逆操作（clean/reset/checkout/restore）丢弃更改，禁止\n命令：git reset --hard HEAD\n如确需执行，请在 Agent 外部手动操作。"}
+output : ---end---
+```
+
+结论：**「引擎没了」与「引擎抛异常」这两条路径都已取证**——包装脚本把两种情况都转成
+`permissionDecision: deny` 且 `exit 0`，宿主拿到的是一个「决定」而不是一次「hook 失败」；两个对照也符合设计
+（安全命令零输出、危险命令 deny）。`~/.workbuddy/hooks` 里的文件本轮未改动（脚本末尾打印两个 `exists: True`）。
+
+仍然未知的只剩一处，且只能 GUI 取：**宿主对「hook 进程本身没跑起来/超时」怎么处理**（powershell 被杀、
 或宿主忽略输出）。上面第 1–3 步仍需在 GUI 里点一次才能关掉这一项。
 
 

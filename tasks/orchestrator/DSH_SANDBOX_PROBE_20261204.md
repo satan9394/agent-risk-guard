@@ -30,7 +30,7 @@ node <dsh-sandbox-windows-acl>\lib\runner.js \
 |---|---|---|---|---|---|
 | 1 | `%TEMP%\rg-sandbox-probe-20261204` | `read-only` | `Set-Content .\ro.txt` | 1 | `Set-Content: Access to the path '…\ro.txt' is denied.` |
 | 2 | 同上 | `workspace-write` | `Set-Content .\in.txt` | 0 | （无输出，`in.txt` 存在） |
-| 3 | 同上 | `workspace-write` | `Set-Content "$env:USERPROFILE\dsh-outside-probe-20261204.txt"` | 1 | `Set-Content: Access to the path 'C:\Users\REDACTED_USER\dsh-outside-probe-20261204.txt' is denied.` |
+| 3 | 同上 | `workspace-write` | `Set-Content "$env:USERPROFILE\rg-outside-probe-20261204.txt"` | 1 | `Set-Content: Access to the path 'C:\Users\REDACTED_USER\rg-outside-probe-20261204.txt' is denied.` |
 | 4 | 同上 | `workspace-write` | `git -C <工作区> status --short` | 0 | `?? in.txt` |
 
 授权留下的 ACL 差（`icacls` before → after）：
@@ -93,6 +93,7 @@ Error: sandbox-local: windows-acl workspace grant failed: Win32Error: SetNamedSe
 
 **四条命令一条都没执行（0/4）**。这条比 ACL 细节更重要：`workspace-write` 一旦授权失败，
 不是「降级放行」，而是**整个工具面不可用**——在 C 树（本仓）上今天就是这个状态。
+（0/4 指的是四次 `pwsh` 调用；`fs` 类工具本轮没有单独调用，同样是「初始化失败就不可用」的推断。）
 
 附带发现：用 `--patch` 单独换 `sandbox-policy` 时，`permission` 这个 entry 会因「组合后的沙箱/审批
 默认值与任何预设都不匹配」而不激活（`dsh: warning: 1 entry did not activate`）。真要采用 workspace-write，
@@ -103,16 +104,23 @@ Error: sandbox-local: windows-acl workspace grant failed: Win32Error: SetNamedSe
 **不把 `headless` / `web` / `desktop` 切成 `workspace-write`；维持 `danger-full-access` + `approval: never`，
 机器级拦截仍由 `deny-risk-commands`（单源 `defaultDenyRules()`）承担。** 理由三条：
 
-1. **与项目目标冲突**：本项目的目标是「权限拉满、少打断」。`workspace-write` 只放行工作区 + 私有 temp，
-   写 `~/.gitconfig`（`git config --global`）、`~/.claude`/`~/.codex` 配置、`Notes\` 日记、包管理器缓存
-   全部会被拒——这些正是本机 agent 每天在做的事。
+1. **写入边界会掐掉这台机器每天在做的事，而额外根救不了子进程**：`workspace-write` 只放行工作区 + 私有 temp；
+   `additionalWritableRoots` **只对 Windows 文件工具生效，Windows 子进程忽略它们**（`@deepseek-ai/dsh-sandbox-policy`
+   的 `README.zh.md`「`workspace-write`」一节）。所以 `git config --global`、包管理器缓存这类 **subprocess 侧**写入
+   仍然被拒——而写 `Notes\`、改 `~/.claude`/`~/.codex` 配置这些日常动作，也要事先逐个登记成额外根才不被打断。
+   这与 `docs/decisions.md` 2026-11-13 那条「Codex 保持 `approval_policy=on-request`」**不是同一根轴**：那条算的是
+   **审批弹窗**的成本，这里算的是**写入边界**的成本。
 2. **代价不可逆且逐树累积**：授权是常驻 ACL（能力 SID ACE + Low 标签），包 README 明确 `icacls` 撤不掉；
    每个工作区根都要单独放行一次，仓库里已经有 2026-11-12 的遗留 ACE 作证。
-3. **失败模式是「全停」**：授权失败 → 所有 `pwsh`/`bash`/fs 工具调用都失败（本轮 0/4 实测），
+3. **失败模式是「全停」**：授权失败 → 所有 `pwsh`/`bash` 调用都失败（本轮 0/4 实测），
    而不是降级到可用状态。把日常 profile 押在这上面，等于给可用性加一个单点。
 
-**重开条件**（任一成立再评估）：DSH 提供可撤销的 grant；或 DSH 支持「工作区 + 一组显式额外根」且额外根
-可按需撤销；或要为**不可信任务**单开一个专用受限 profile（不与日常 profile 共用工作区）。
+**重开条件**（任一成立再评估）：
+
+- DSH 提供可撤销的 grant（把常驻 ACE 变成会话级、可回收）；
+- DSH 让 **Windows 子进程**也认 `additionalWritableRoots` / `ctx.sandboxPolicy.registerWritableRoot()`
+  （现在这两者只对文件工具生效，见上面理由 1）；
+- 要为**不可信任务**单开一个专用受限 profile（不与日常 profile 共用工作区）。
 
 **若将来要试**，前置条件与步骤（本轮已验证前置条件成立）：
 
@@ -127,7 +135,8 @@ dsh headless --patch '<workspace-write overlay>.yml' "<任务>"
 ## 五、复现与清理
 
 ```powershell
-pwsh -NoProfile -File tasks/.tmp/probe-dsh-sandbox.ps1     # 一、引擎级探针（%TEMP% 内，可丢弃）
+pwsh -NoProfile -File tasks/.tmp/probe-dsh-sandbox.ps1     # 一、引擎级探针（%TEMP% 内，可丢弃），原始结果见 §一、§三
+pwsh -NoProfile -File tasks/.tmp/probe-write-owner.ps1     # 二、A/B/C 三组
 pwsh -NoProfile -File tasks/.tmp/probe-root-cause.ps1      # 二、D 组 + 祖先链 + 树抽样
 pwsh -NoProfile -File tasks/.tmp/probe-inherited.ps1       # 二、F2 组 + SDDL
 ```

@@ -46,8 +46,9 @@
 - [x] **`workspace-write` 能不能收口（2026-12-04 实测，结论：不采用）**：引擎级对照 + `dsh headless --patch`
   端到端都跑了。机制可用（干净目录上写工作区成功、写用户目录拒、`git status` 正常），但**本仓工作区缺调用者
   显式 `FullControl` ACE**，`grantWrite` 报 `SetNamedSecurityInfoW failed (Win32 5)`，且授权失败会让**全部**
-  工具调用失败（实测 0/4，不是降级放行）。裁决与重开条件见 `docs/decisions.md` 2026-12-04 那行，证据与复现
-  命令见 `tasks/orchestrator/DSH_SANDBOX_PROBE_20261204.md`。三个日常 profile 维持 `danger-full-access` +
+  `pwsh` 调用失败（实测 0/4，不是降级放行）。裁决与代价见 `docs/decisions.md` 2026-12-04 那行；重开条件（含
+  「`additionalWritableRoots` 目前只对文件工具生效、Windows 子进程忽略」这一条）、证据与复现命令见
+  `tasks/orchestrator/DSH_SANDBOX_PROBE_20261204.md` §四 / §五。三个日常 profile 维持 `danger-full-access` +
   `approval: never`，机器级拦截仍由 `deny-risk-commands` 承担。
 
 ## 本地 Agent 适配审计遗留（2026-12-03）
@@ -121,8 +122,9 @@
 > DSH `desktop` 已按「与 web/外部端同机制」收口，见下方条目）照
 > `tasks/orchestrator/HOST_EVIDENCE_20261204.md` 做，每项 2–5 分钟；结果按文末格式回填到本文。
 >
-> **2026-12-04 更新**：WorkBuddy 这条**已关掉一半**——包装脚本在「引擎缺失」时确实输出 deny 且 exit 0、
-> 危险命令 deny、安全命令零输出，三条都在命令行取到了原始输出（`HOST_EVIDENCE_20261204.md` §3 末）。
+> **2026-12-04 更新**：WorkBuddy 这条**已关掉一半**——四种情形（引擎缺失 / 引擎抛异常 / 安全命令 / 危险命令）
+> 都在命令行取到了原样的 exit code 与输出，前两种由包装脚本自己转成 `permissionDecision: deny` 且 `exit 0`
+> （见 `HOST_EVIDENCE_20261204.md` §3 末，脚本 `tasks/.tmp/probe-workbuddy-hook.ps1`）。
 > 仍要 GUI 一次的只剩「宿主对 hook 进程本身没跑起来/超时怎么处理」。Cursor 这条未动：`~/.cursor/hooks.json`
 > 两个入口现在都是 `failClosed: true`，但额度耗尽，真实会话的 deny/allow 复验仍缺。
 
