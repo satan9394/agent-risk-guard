@@ -25,6 +25,10 @@
 
 ### Fixed
 
+- **ps1 引擎路径候选健壮性（2026-12-05）**：`node -e "require('./packages/...')"` 这类命令里，
+  解释器后第一个「像路径」的 token 含引号/括号，`Test-Path -LiteralPath` 会抛「路径中具有非法字符」，
+  引擎以 exit 1 退出、桥按 fail-closed 误拒整条命令。现把候选路径的 `Test-Path`/`Resolve-Path`
+  包进 try/catch，非法 token 跳过；新增两条 allow 回归（`hook-rules-test` 139/139）。
 - **脚本载体与 API 族的永久删除判据补齐（2026-12-05，差分反馈第 1 批）**。ps1 / sh / OpenCode 插件 /
   单源 / DSH patch 同批补：解释器绝对路径与 `python.exe` 形态、`cscript`/`wscript`/`perl`/`ruby`/`php`、
   `cmd /c *.cmd` 操作数、`.vbs` 的 `FileSystemObject.Delete*`、`require('fs').unlinkSync` 拼法、

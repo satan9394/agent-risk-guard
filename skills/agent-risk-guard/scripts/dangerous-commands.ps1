@@ -865,7 +865,11 @@ foreach ($rgS in $rgScripts) {
         foreach ($rgD in $rgCdDirs) { $rgCands += (Join-Path $rgD $rgRaw) }
     }
     $rgPath = $null
-    foreach ($rgC in $rgCands) { if (Test-Path -LiteralPath $rgC -PathType Leaf) { $rgPath = (Resolve-Path -LiteralPath $rgC).Path; break } }
+    foreach ($rgC in $rgCands) {
+        try {
+            if (Test-Path -LiteralPath $rgC -PathType Leaf) { $rgPath = (Resolve-Path -LiteralPath $rgC).Path; break }
+        } catch { continue }
+    }
     if (-not $rgPath) { continue }
     try { $rgText = Get-Content -LiteralPath $rgPath -Raw -ErrorAction Stop } catch { continue }
     if ($null -eq $rgText) { continue }

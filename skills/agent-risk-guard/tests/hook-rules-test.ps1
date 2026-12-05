@@ -101,6 +101,9 @@ $cases = @(
   @{ cmd = "echo hi`nsc delete MyService";     expect = 'deny' },
   @{ cmd = "cmd /c $fixtureCmd x";             expect = 'deny' },
   @{ cmd = "cscript //nologo $fixtureVbs x";   expect = 'deny' },
+  # 2026-12-05 回归：node -e 里的引号路径曾让 Test-Path 抛「非法字符」，桥 fail-closed 误拒。
+  @{ cmd = 'node -e "require(''./packages/installer/compatibility.json'')"'; expect = 'allow' },
+  @{ cmd = 'node -e "const c=require(''./packages/installer/compatibility.json''); console.log(Object.keys(c).join('',''))"'; expect = 'allow' },
   # ---- B1（2026-12-04）：数据库破坏 + 容器编排 ----
   @{ cmd = 'mysql -e "DROP DATABASE prod"';      expect = 'deny' },
   @{ cmd = 'psql -c "TRUNCATE users CASCADE"';   expect = 'deny' },
