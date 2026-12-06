@@ -107,10 +107,21 @@ deny 文案里会给出可复制的替代命令。开关由包装脚本压回 `'
 WorkBuddy 与其余 Agent 同判：删除类一律 deny。证据链见 `docs/TODO.md` 的「WorkBuddy 委派链路失效」一节，
 逐条裁决见 `docs/decisions.md` 2026-12-05 的行。
 
-## 2026-12-06 探针：`cmd /c del` 一类在 hook 层就是 deny
+## 2026-12-06 探针：`cmd /c del` 一类现在的 hook 决策是 deny
 
-2026-12-05 的会话把 `cmd /c del` 记为「未知」—— WorkBuddy 工具层先以「PowerShell 工具不许调 cmd.exe」
-拦掉了命令，它根本没到 hook。本次直接对**部署中的包装脚本**发 PreToolUse 请求，把这个未知闭合：
+先把 2026-12-05 那天这命令的**真实时序**写清（`%TEMP%\riskguard-hook-calls.log` 原文，路径已脱敏）：
+
+```
+2026-12-05 07:54:48  [HookInvoked] decision=allow reason=[delete-exempted:RG_ALLOW_DELETE] \
+  Set-Location '<%TEMP%>\wb-riskguard-test'; cmd /c "del /f /q wb_a.txt"; "exit_code=$LASTEXITCODE"
+```
+
+即 hook **判过**这条命令、在委派语义下判的是 **allow**；随后 PowerShell 工具层回了
+`Command blocked for security: cmd.exe cannot be used from the PowerShell tool`，命令没有真正执行。
+所以 12-05 那次「未知」的准确含义是「**hook 放行了，但平台没执行**，因此不知道真跑下去会不会**
+删掉」，而不是「hook 没看见这条命令」——那次日志的结论恰好相反，是 hook 放行。
+
+本次（委派关停之后）直接对**部署中的包装脚本**发 PreToolUse 请求，看同一批载荷现在判什么：
 
 - 目标：`~/.workbuddy/settings.json` 里登记的那个文件（与仓库单源同哈希
   `C2F2021713A5D7B4DE23E9B7E33EDBEDC69914B1C5081891BF37D7C1A9C56825`）；
@@ -128,8 +139,9 @@ WorkBuddy 与其余 Agent 同判：删除类一律 deny。证据链见 `docs/TOD
 | `echo hello` | 空输出＝放行 |
 | `[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile(...,'SendToRecycleBin')` | 空输出＝放行 |
 
-即：那条「未知」不是 hook 放行，而是命令没走到 hook。平台层是否仍拦 `cmd.exe`、以及沙箱是否仍禁
-`Add-Type` / `New-Object -ComObject` / `Reflection`（2026-09-28 的观察），本轮**未复测，不作结论**。
+结论：**同一命令在 12-05 的委派语义下判 allow，关停委派之后判 deny**。这条「未知」现在只剩平台侧：
+WorkBuddy 的工具层是否仍拒绝 `cmd.exe`、沙箱是否仍禁 `Add-Type` / `New-Object -ComObject` / `Reflection`
+（2026-09-28 的观察），本轮**未复测，不作结论**；hook 层已经没有余量可争。
 
 ## 陷阱
 
