@@ -15,7 +15,8 @@
 - [x] **Codex D3 实测**：2026-09-07 CLI 真实会话 git reset 拦截 PASS；2026-09-10 用户语音会话实测 Remove-Item 永久删除被 PreToolUse hook 明确拦截（文件保留），删除类 D3 证据链闭合（已补录 compatibility.json）
 - [x] **WSL + Git Bash 跨平台测试与修复（2026-09-10）**：sh Linux hook 在 WSL Ubuntu（真 Linux，299/299）与 Git Bash（MINGW64，修复后 299/299）全量验证；发现并修复 P0 全角 NFKC 编码绕过（PYTHONUTF8）、git checkout--/restore/git rm/perl-ruby 规则缺口、grep 回退死代码 fail-open；ps1/opencode 同步补齐，deploy/dsh patch 原本已覆盖；回归用例已进三套件。报告：tasks/t1-wsl-report.md、tasks/t2-gitbash-report.md（含修复记录）。
 - [ ] **hook 性能优化（Git Bash 4-5s/次）**：合并 hook 内多次 python3 spawn 为单次调用（Git Bash 下实测单次 4.0-5.6s vs WSL 0.2s，慢 20-28 倍）；已文档标注延迟预算，待接入方确认是否优化。
-- [ ] **WorkBuddy 是否升 D4**：**不升（保持 windows=D3）**。D4 =「重复 / 生产验证」，硬约束 5 要求「不止一次真实会话 + 行为对照」。已有两次真实会话（2026-09-28、2026-12-05），但第二次**结论是反的**（暴露「删除委派」把永久删除放行了），不是重复验证通过，因此不构成 D4。委派已于 2026-12-05 关停（删除类一律 deny，见 `docs/TODO.md`「WorkBuddy 委派链路失效」一节），后续若要升 D4，需要在关停后的新形态下再取一次真实会话并看到「删除类被拒 + 回收站写法可用」的对照。
+- [x] **WorkBuddy 是否升 D4**：不升（保持 windows=D3）—— 判据见下方「WorkBuddy 委派链路失效」节的 D3 条目，
+  本条只留指针。
 
 ## v0.2.0 遗留（下一阶段，见 docs/devlog-2026-09-05-v0.2.0.md）
 
@@ -159,11 +160,13 @@
       WorkBuddy 与其余 Agent 同判（删除类一律 deny，合规删除走 `genie-trash` 或 VB `SendToRecycleBin`）。
       三种候选修法原文保留供追溯：① 收紧委派（只豁免能确认走 shim 的形态）；② 改判据（等于关停委派）；
       ③ 等平台修（作为 vendor 缺陷上报）。
-      **`cmd /c del` 的「未知」已闭合（2026-12-06）**：hook 层是 **deny**。按 PreToolUse 契约对部署中的包装脚本
-      喂 stdin，8 条载荷 × 2 种环境（父进程显式 `RG_ALLOW_DELETE=1` / 完全不设）结果一致：`cmd /c "del /f /q"`、
-      `cmd /c del`、`del`、`cmd /c erase`、`Remove-Item`、`git reset --hard` 全 deny；只有 `echo` 与
-      VB `SendToRecycleBin` 写法空输出（＝放行）。原「未知」的成因是 WorkBuddy 工具层先拦掉了 `cmd.exe`、
-      命令没到 hook。探针形状与部署文件哈希见 `skills/agent-risk-guard/references/workbuddy.md` 的同日一节。
+      **`cmd /c del` 的时序与现状已查清（2026-12-06）**：12-05 那次的 hook 日志（`%TEMP%\riskguard-hook-calls.log`
+      07:54:48）对该命令记的是 `decision=allow reason=[delete-exempted:RG_ALLOW_DELETE]` —— hook **判过并放行**，
+      随后 PowerShell 工具层拒绝执行 `cmd.exe`；所以当时「未知」的是「平台真跑下去会不会删」，不是 hook 判了什么。
+      委派关停之后，同一批载荷在 hook 层全部 **deny**：按 PreToolUse 契约对部署中的包装脚本喂 stdin，8 条载荷
+      × 2 种环境（父进程显式 `RG_ALLOW_DELETE=1` / 完全不设）结果一致：`cmd /c "del /f /q"`、`cmd /c del`、`del`、
+      `cmd /c erase`、`Remove-Item`、`git reset --hard` 全 deny；只有 `echo` 与 VB `SendToRecycleBin` 写法空输出（＝放行）。
+      探针形状、日志原文与部署文件哈希见 `skills/agent-risk-guard/references/workbuddy.md` 的同日一节。
 - [x] **D3 等级：不升 D4**。2026-12-05 是同版本的第二次真实会话（2026-09-28 + 2026-12-05），但**结论是反的**
       （暴露缺口，不是重复验证通过），硬约束 5 要的是「重复 / 生产验证」而不是凑次数，故 `verification.windows`
       保持 D3。2026-12-06 的 hook 探针属命令行级复现，**不构成** D4 所需的真实会话。

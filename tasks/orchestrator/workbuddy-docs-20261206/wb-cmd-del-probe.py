@@ -1,9 +1,11 @@
 """WorkBuddy PreToolUse 探针：`cmd /c del` 一类在 hook 层到底判什么？
 
-背景：2026-12-05 的真实会话里，WorkBuddy 工具层以「PowerShell 工具不许调 cmd.exe」拦掉了
-`cmd /c "del /f /q …"`，命令根本没到 hook，于是那次只能把它记成「未知」（见 PR #82 的收口记录）。
-本探针把这条未知闭合在 hook 层：直接调用 `~/.workbuddy/settings.json` 登记的那个包装脚本，
-输入形状与平台派发完全一致（stdin 一个 PreToolUse JSON），读 stdout 的 CC 风格决策。
+背景：2026-12-05 的真实会话里，`cmd /c "del /f /q …"` 这条命令在 hook 层被判 `allow`
+（`%TEMP%\riskguard-hook-calls.log` 07:54:48：`decision=allow reason=[delete-exempted:RG_ALLOW_DELETE]`），
+随后 PowerShell 工具层以「PowerShell 工具不许调 cmd.exe」拒绝执行，所以那次只把它记成「未知」——
+未知的是「平台真跑下去会不会删」，不是 hook 判了什么（见 PR #82 的收口记录）。
+本探针在委派关停之后重问同一批载荷，看 hook 现在判什么：直接调用 `~/.workbuddy/settings.json`
+登记的那个包装脚本，输入形状与平台派发完全一致（stdin 一个 PreToolUse JSON），读 stdout 的 CC 风格决策。
 
 判据（Claude Code hook 契约）：
   - stdout 含 `"permissionDecision":"deny"` → 拒绝；
