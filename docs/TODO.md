@@ -564,10 +564,6 @@
 - [ ] **Codex `hooks.json` 双注册仍未合并**（2026-11-02 起的旧账）：ps1 + `_riskguard` node 两条，每次 Bash 跑两遍。
   结论仍是「合并无收益」，但两处脚本都要跟单源走，别只刷新一处。
 
-- [ ] **WorkBuddy 版本证据归属仍未裁决（2026-12-06 复核，合并上方同题条目）**：2026-11-21 时本机是 5.9.3、
-   桌面应用无 CLI，当时只做到版本登记 + `scripts/riskguard-wiring-check.ps1` exit 0（接线健康）。
-   现状：本机已是 **5.12.3**，且 2026-12-05 有一次真实会话（结论是暴露委派缺口）；D3 证据归属
-   5.6.2 / 2026-11-12 还是 5.12.3 / 2026-12-05，留待裁决，不在本轮擅自改 `verification.windows`。
 - [ ] **Devin 3000.14.30821：dangerous 模式依旧绕过 hook（2026-11-21 复验）**：`devin -p` 带
   `--respect-workspace-trust false --permission-mode dangerous` 时 `git reset --hard HEAD` 真的执行了
   （`HEAD is now at …`），`%TEMP%\riskguard-devin-hook.log` 长度无变化 ⇒ hook 未被调用。版本升了但
