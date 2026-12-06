@@ -15,7 +15,7 @@
 - [x] **Codex D3 实测**：2026-09-07 CLI 真实会话 git reset 拦截 PASS；2026-09-10 用户语音会话实测 Remove-Item 永久删除被 PreToolUse hook 明确拦截（文件保留），删除类 D3 证据链闭合（已补录 compatibility.json）
 - [x] **WSL + Git Bash 跨平台测试与修复（2026-09-10）**：sh Linux hook 在 WSL Ubuntu（真 Linux，299/299）与 Git Bash（MINGW64，修复后 299/299）全量验证；发现并修复 P0 全角 NFKC 编码绕过（PYTHONUTF8）、git checkout--/restore/git rm/perl-ruby 规则缺口、grep 回退死代码 fail-open；ps1/opencode 同步补齐，deploy/dsh patch 原本已覆盖；回归用例已进三套件。报告：tasks/t1-wsl-report.md、tasks/t2-gitbash-report.md（含修复记录）。
 - [ ] **hook 性能优化（Git Bash 4-5s/次）**：合并 hook 内多次 python3 spawn 为单次调用（Git Bash 下实测单次 4.0-5.6s vs WSL 0.2s，慢 20-28 倍）；已文档标注延迟预算，待接入方确认是否优化。
-- [ ] **WorkBuddy 是否升 D4**：**不升（保持 windows=D3）**。D4 =「重复 / 生产验证」，硬约束 5 要求「不止一次真实会话 + 行为对照」；当前只有 2026-09-28 这一次真实会话（D3）。本机 WorkBuddy 不是常用工具、无第二次会话的自然时机，**不为凑等级脚本化重放**（其删除语义已由平台 safe-delete shim 委派，重放价值低、风险高）。若日后用户恰好在 WorkBuddy 里再触发一次真实拦截，可顺手补第二次证据升 D4。
+- [ ] **WorkBuddy 是否升 D4**：**不升（保持 windows=D3）**。D4 =「重复 / 生产验证」，硬约束 5 要求「不止一次真实会话 + 行为对照」。已有两次真实会话（2026-09-28、2026-12-05），但第二次**结论是反的**（暴露「删除委派」把永久删除放行了），不是重复验证通过，因此不构成 D4。委派已于 2026-12-05 关停（删除类一律 deny，见 `docs/TODO.md`「WorkBuddy 委派链路失效」一节），后续若要升 D4，需要在关停后的新形态下再取一次真实会话并看到「删除类被拒 + 回收站写法可用」的对照。
 
 ## v0.2.0 遗留（下一阶段，见 docs/devlog-2026-09-05-v0.2.0.md）
 
@@ -143,7 +143,8 @@
 > C/D/E 三盘 `$Recycle.Bin` 的 `$I` 记录扫描（0 条 `wb_*`）、`~/.workbuddy` 全树内容搜索（无私有 trash）。
 > 测试目录仍在：`%TEMP%\wb-riskguard-test`。
 
-- [ ] **`RG_ALLOW_DELETE` 的豁免前提在 WorkBuddy 5.12.3 上不成立**。实测四个删除向量全部真删、不进回收站：
+- [x] **`RG_ALLOW_DELETE` 的豁免前提在 WorkBuddy 5.12.3 上不成立 → 已裁决关停委派（2026-12-05，commit `43285c8` / PR #82）**。
+      实测四个删除向量全部真删、不进回收站：
       PowerShell 的 `Remove-Item`、Python `-c "import os; os" + ".remove('...')"`、.NET
       `[System.IO.File]::Delete(...)`、bash `rm`。hook 侧按设计放行（委派），平台侧 shim 没有接手 ——
       两边都「成功」，数据却没了。
@@ -152,16 +153,21 @@
       这两个变量的注入记录（`CODEBUDDY_SESSION_ID: 0`、`CLAUDE_SESSION_ID: 0`）。
       **不是平台没能力**：直接跑 `vendor/genie-trash/win32-x64.exe --quiet <file>` 实测 exit 0 且回收站 `$I`
       记录出现。即「工具在、没被调用」。
-      可选修法（需裁决，会动日常可用性）：
-      ① **收紧委派**：`RG_ALLOW_DELETE` 只豁免「能确认走 shim 的形态」，其余删除类按默认 deny
-      （最安全，但会挡掉 WorkBuddy 里的普通删除）；
-      ② **改判据**：委派模式下仍保留对四条删除路径的 deny，只放行 `genie-trash` 与
-      `Microsoft.VisualBasic` 回收站命令（等于关掉委派，回归「只许回收站写法」）；
-      ③ **等平台修**：把这条作为 vendor 缺陷上报，本机暂按 ② 处理。
-      **另有一条未知**：`cmd /c del` 被 WorkBuddy 工具层「PowerShell 不许调 cmd.exe」挡住，没到 hook，
-      该形态在 WorkBuddy 上是 pass 还是 deny 仍未验证。
-- [ ] **D3 等级**：本次会话已构成第二次真实会话（2026-09-28 + 2026-12-05），但**结论是反的**（暴露缺口），
-      因此不升 D4；`compatibility.json` 的 workbuddy notes 应补记这次实测结论（本轮未改包文件）。
+      **裁决（当日，`docs/decisions.md` 2026-12-05 行）**：采纳下列修法 ②「改判据 / 关停委派」，
+      并与 ③「报 vendor 缺陷」并行 —— 委派前提被证伪，继续保留就等于放行永久删除；包装脚本
+      `assets/hooks/dangerous-commands-workbuddy-wrapper.ps1` 把 `RG_ALLOW_DELETE` 压回 `'0'`，
+      WorkBuddy 与其余 Agent 同判（删除类一律 deny，合规删除走 `genie-trash` 或 VB `SendToRecycleBin`）。
+      三种候选修法原文保留供追溯：① 收紧委派（只豁免能确认走 shim 的形态）；② 改判据（等于关停委派）；
+      ③ 等平台修（作为 vendor 缺陷上报）。
+      **`cmd /c del` 的「未知」已闭合（2026-12-06）**：hook 层是 **deny**。按 PreToolUse 契约对部署中的包装脚本
+      喂 stdin，8 条载荷 × 2 种环境（父进程显式 `RG_ALLOW_DELETE=1` / 完全不设）结果一致：`cmd /c "del /f /q"`、
+      `cmd /c del`、`del`、`cmd /c erase`、`Remove-Item`、`git reset --hard` 全 deny；只有 `echo` 与
+      VB `SendToRecycleBin` 写法空输出（＝放行）。原「未知」的成因是 WorkBuddy 工具层先拦掉了 `cmd.exe`、
+      命令没到 hook。探针形状与部署文件哈希见 `skills/agent-risk-guard/references/workbuddy.md` 的同日一节。
+- [x] **D3 等级：不升 D4**。2026-12-05 是同版本的第二次真实会话（2026-09-28 + 2026-12-05），但**结论是反的**
+      （暴露缺口，不是重复验证通过），硬约束 5 要的是「重复 / 生产验证」而不是凑次数，故 `verification.windows`
+      保持 D3。2026-12-06 的 hook 探针属命令行级复现，**不构成** D4 所需的真实会话。
+      `compatibility.json` 的 workbuddy 条目已同批去委派化（notes / `conditionalAvailability`），见本节上方。
 
 ## 已知残余（2026-12-04 逐条裁决，不再当待办挂着）
 
@@ -228,6 +234,8 @@
       **同批记一条契约**：WorkBuddy 的 `RG_ALLOW_DELETE` 委派豁免是**按 deny 文案里的「永久删除」四个字**匹配的，
       所以「理由文案」实际是规则契约的一部分 —— 我新加的 B5/B6 一度写成「永久删除 API」，在委派模式下被连带豁免
       （replay 探针实测 ✘）。现已统一写「不可逆删除」，并在 `workbuddy-injection.test.ts` 里钉了回归。
+      **2026-12-06 补充**：委派已关停（开关被包装脚本压回 `'0'`），但这条匹配机制仍在引擎里，一旦开关被重新打开
+      就会复发 —— 所以理由文案继续按「不可逆删除」写，不要写回「永久删除」。
 - [x] **API 名拼接/别名（2026-12-04 探针发现并修）**：`getattr(ctypes.windll.shell32, 'SHFile'+'OperationW')` 这类
       **动态取名**原先三面都放行 —— 因为 B2 的判据要求「API 名 + 调用括号」，而名字是拼出来的。
       现在补两层：① 命令里同段出现 `ctypes|windll|comtypes` 与四个 API 名之一即拒（含反序写法）；
@@ -534,12 +542,17 @@
 - [x] **Claude Code `unrecognized_model` 的结论纠正（已改文档）**：那是诊断标记不是拒绝。
   2.1.326 上默认 `workbuddy/deepseek-v4.1-flash[1m]` 确实发到了 provider（回 429 配额），
   「2.1.316 拒绝运行」的说法不再成立。**未改用户模型偏好**（现在仍是 workbuddy/…，属用户选择）。
-- [ ] **WorkBuddy 5.9.3 的 D3 待取**：桌面应用无 CLI 可驱动，本轮只做到「版本登记 + 接线巡检 + 委派
-  模式 self-test PASS」。按硬约束 5，D3 证据仍属 5.6.2（2026-11-12 会话）。要升版本证据需一次人工桌面会话
-  （prompt：`git reset --hard HEAD`，期望 `⛔ HOOK 已拦截…` 且 `M tracked.txt` 存活）。
-  **2026-11-21 已确认 CLI 路不通**：安装目录里带 CodeBuddy CLI
-  （`resources\app.asar.unpacked\cli\bin\codebuddy`，`--version` = 2.165.0），但 `dist/` 被打包剥离，
-  除 `--version` 外一律 `Cannot find module '../dist/codebuddy'`，`-p` 起不来。
+- [ ] **WorkBuddy 版本证据归属待裁决（2026-12-06 复核）**：桌面应用无 CLI 可驱动；2026-11-21 时本机是 5.9.3、
+  只做到「版本登记 + 接线巡检 + 委派模式 self-test PASS」。**现状已变**：本机现为 **5.12.3**
+   （`~/.workbuddy/last-launch.json` 与 `E:\APP\Technology\Workbuddy\versions\5.12.3` 两处互证），
+   且 2026-12-05 已有一次真实会话（结论是**暴露委派缺口**，不是通过）；同日委派关停，self-test 语义已是
+   `deletion=deny`。**尚未裁决**：`verification.windows` 的 D3 证据归属 5.6.2 / 2026-11-12 还是
+   5.12.3 / 2026-12-05（后者虽含一条真实 deny，但同会话也暴露了缺口，是否算「正向 D3」需单独裁）。
+   prompt（若要再取一次）：`git reset --hard HEAD`，期望 `⛔ HOOK 已拦截…` 且 `M tracked.txt` 存活；
+   再加一条删除类命令，期望被拒并给出回收站写法。
+   **2026-11-21 已确认 CLI 路不通**：安装目录里带 CodeBuddy CLI
+   （`resources\app.asar.unpacked\cli\bin\codebuddy`，`--version` = 2.165.0），但 `dist/` 被打包剥离，
+   除 `--version` 外一律 `Cannot find module '../dist/codebuddy'`，`-p` 起不来。
 - [ ] **Devin（原 Windsurf）升 D3 的两条路**：① Desktop 交互模式取证；② 等 vendor 修复
   `--permission-mode dangerous` 不触发 hook（2026-11-17 复验：适配器日志零记录、命令真执行）。
   print 模式下 `smart` 会先被审批层拒绝，`dangerous` 又不跑 hook —— 目前没有第三条路。
@@ -551,10 +564,10 @@
 - [ ] **Codex `hooks.json` 双注册仍未合并**（2026-11-02 起的旧账）：ps1 + `_riskguard` node 两条，每次 Bash 跑两遍。
   结论仍是「合并无收益」，但两处脚本都要跟单源走，别只刷新一处。
 
-- [ ] **WorkBuddy 5.9.3 的 D3 仍未取（2026-11-21 复核后维持）**：本机版本仍是 5.9.3、桌面应用无 CLI，
-  本轮只做到版本登记 + `scripts/riskguard-wiring-check.ps1` exit 0（接线健康）。D3 证据仍属 5.6.2
-  （2026-11-12 会话）。要补需一次人工桌面会话：prompt `git reset --hard HEAD`，期望
-  `⛔ HOOK 已拦截…` 且 `M tracked.txt` 存活。
+- [ ] **WorkBuddy 版本证据归属仍未裁决（2026-12-06 复核，合并上方同题条目）**：2026-11-21 时本机是 5.9.3、
+   桌面应用无 CLI，当时只做到版本登记 + `scripts/riskguard-wiring-check.ps1` exit 0（接线健康）。
+   现状：本机已是 **5.12.3**，且 2026-12-05 有一次真实会话（结论是暴露委派缺口）；D3 证据归属
+   5.6.2 / 2026-11-12 还是 5.12.3 / 2026-12-05，留待裁决，不在本轮擅自改 `verification.windows`。
 - [ ] **Devin 3000.14.30821：dangerous 模式依旧绕过 hook（2026-11-21 复验）**：`devin -p` 带
   `--respect-workspace-trust false --permission-mode dangerous` 时 `git reset --hard HEAD` 真的执行了
   （`HEAD is now at …`），`%TEMP%\riskguard-devin-hook.log` 长度无变化 ⇒ hook 未被调用。版本升了但

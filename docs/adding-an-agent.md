@@ -80,16 +80,19 @@ layer or a redundant one. Use the *Agent security mechanism / environment report
 「看起来接上了、实际有害」的门禁：
 
 1. **删除语义是同向还是反向？** WorkBuddy（CodeBuddy Code 桌面版）自带 safe-delete shim
-   （bash `safe-bin/*`、Node shim、Python `sitecustomize.py`、覆写 `Remove-Item`），会把删除**改道回收站**。
-   门禁若照默认模式**拦下**删除：命令不执行 → shim 没机会改道 → 死锁；而 deny 文案建议的 VB 回收站路径
-   又被平台硬编码黑名单拦住（`Add-Type` / `New-Object -ComObject` / `Reflection`）。这类平台的正确姿势是
-   **委派**：注册命令带 `RG_ALLOW_DELETE=1`，门禁只拦不可逆操作（`rm -rf /`、系统目录、`shred`、
-   `wmic shadowcopy`、回收站清空族）。完整例子见 [`references/workbuddy.md`](../../skills/agent-risk-guard/references/workbuddy.md)。
+   （bash `safe-bin/*`、Node shim、Python `sitecustomize.py`），设计上会把删除**改道回收站**。本仓 2026-09-21
+   起据此把删除**委派**给它（注册命令带 `RG_ALLOW_DELETE=1`，门禁只拦不可逆操作）。**这条路 2026-12-05 被证伪**：
+   shim 以 `CODEBUDDY_SESSION_ID` / `CLAUDE_SESSION_ID` 存在为启用条件，本机真实会话里两者都没被注入，
+   于是四条删除路径全部真删、回收站零记录；当日关停委派，改为与其它端同判（删除类一律 deny，合规删除给
+   回收站写法）。教训是通用的：**只有在能证明下游确实会改道时才可委派**，并且要把「改道生效」钉成可测断言，
+   否则门禁与下游会互相以为对方兜底。完整例子见
+   [`references/workbuddy.md`](../../skills/agent-risk-guard/references/workbuddy.md)。
 2. **hook 脚本从哪来、靠谁保持新鲜？** CC 系走 node hook + portable runtime；WorkBuddy 走 ps1 单源
-   （`assets/hooks/dangerous-commands.ps1`），由安装器落到 `~/.workbuddy/hooks/`，并由
-   `scripts/riskguard-wiring-check.ps1` 巡检刷新。两条路径的 freshness 判据不同，别混用。
-3. **注册命令要不要带环境变量前缀？** 目前只有 WorkBuddy 需要（`RG_ALLOW_DELETE=1`），而 `buildInjection`
-   直到 2026-09-27 才支持（新增 `home` 参数以写绝对落点）。目标若是「删除委派」型平台，直接复用
+   （`assets/hooks/dangerous-commands.ps1` + 包装脚本 `dangerous-commands-workbuddy-wrapper.ps1`），由安装器落到
+   `~/.workbuddy/hooks/`，并由 `scripts/riskguard-wiring-check.ps1` 巡检刷新。两条路径的 freshness 判据不同，别混用。
+3. **注册命令要不要带环境变量前缀？** **不要**。WorkBuddy 经 `cmd.exe` 派发 hook，`VAR=1 "exe" …` 这种 POSIX
+   前缀在 cmd 下整条失败（exit 1、零输出＝放行），门禁等于没开（2026-12-04 实测）。落点改成「纯可执行路径 +
+   `-File` 包装脚本」，任何开关都写进包装脚本内部。目标若同为 CC 兼容平台，直接复用
    `mergeCcCompatibleSettings()` + `copyArtifacts`，不要另起一套。
 
 > 另注：`installOne` 的 artifact 处理在 2026-09-27 之前**硬编码 `inst.id === 'opencode'`** —— 任何其它带

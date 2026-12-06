@@ -222,7 +222,7 @@ hook 脚本的输出 JSON 格式是否被各 Agent 正确识别，取决于各�
 | Oh My Pi (omp) | 同 Pi（共用同一份扩展） | ✅ 已实测（D3；只覆盖 shell） | `~/.omp/agent/hooks/pre/riskguard.ts`；`-p` 需 `--auto-approve`；依据 `compatibility.json` 的 `omp` 条 |
 | Kimi Code | `exit 2` + stderr 作原因（无 stdout JSON；共用桥的契约） | ✅ 已实测（D3；官方语义 fail-open —— hook 崩溃/超时/非 0·2 退出码都放行） | `~/.kimi-code/config.toml` 的 `[[hooks]]` → 共用桥；依据 `compatibility.json` 的 `kimi-code` 条 |
 | MiniMax Code | 同 Kimi：`exit 2` + stderr 作拒绝原因 | ✅ 已实测（D3；官方语义 fail-open） | `~/.minimax/hooks.json` → 共用桥；CLI 名是 `mcode`；依据 `compatibility.json` 的 `minimax-code` 条 |
-| WorkBuddy | `hookSpecificOutput.permissionDecision` | ✅ 已实测（D3，soft：删除**委派**给平台 safe-delete，不可逆操作仍拦） | `~/.workbuddy/settings.json`（Claude Code 兼容）；D3 证据版本见 `compatibility.json` 的 `workbuddy` 条 |
+| WorkBuddy | `hookSpecificOutput.permissionDecision` | ✅ 已实测（D3，soft：删除类一律 deny——委派已于 2026-12-05 关停，回收站写法放行） | `~/.workbuddy/settings.json`（Claude Code 兼容）→ 包装脚本 `dangerous-commands-workbuddy.ps1`；D3 证据版本见 `compatibility.json` 的 `workbuddy` 条 |
 | Devin (ex-Windsurf) | `{"decision":"block","reason":…}` 或 `exit 2`（适配器自有协议，matcher `exec`） | 🟡 D2：`--permission-mode dangerous` 下 hook 不被调用 | 接线已在位；等 vendor 修复或桌面交互取证；依据 `compatibility.json` 的 `windsurf` 条 |
 | Aider | 无内建 | ❌ 无门禁 | 只能 `.aiderignore` + 外部隔离 |
 | Goose / Hermes / Cline | 未接线（vendor 形式未取） | ⚠️ 未取 D 级 | 注册表里标 `documentedOnly`、`compatibility.json` 无对应条目；机制参考 `references/` 下各自页面，**不要写成已保护** |
