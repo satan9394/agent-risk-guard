@@ -105,7 +105,7 @@ node bin/riskguard.mjs install --dry-run
 | **Claude Code** | `PreToolUse` hook | 机器硬门禁 | ✅ 真实会话已验证（D3，2026-12-04 / 2.1.336） |
 | **OpenCode** | `tool.execute.before` 插件 | 机器硬门禁 | ✅ 真实会话已验证（D3，2026-12-04 / 2.4.4） |
 | **Antigravity CLI** | `PreToolUse` hook | 机器硬门禁 | ✅ 真实会话已验证（D3，2026-12-04 / 1.5.24） |
-| **WorkBuddy (CodeBuddy)** | `PreToolUse` hook（Claude Code 兼容） | 机器硬门禁——**删除委派**给平台自带 safe-delete（改道回收站），不可逆操作仍拦 | ✅ 真实会话已验证（D3 证据属 5.6.2，2026-11-12；本机已升 5.9.3，待桌面会话） |
+| **WorkBuddy (CodeBuddy)** | `PreToolUse` hook（Claude Code 兼容） | 机器硬门禁——删除类一律 deny（委派已于 2026-12-05 关停），合规删除走回收站写法（`genie-trash` / VB `SendToRecycleBin`） | ✅ 真实会话已验证（2026-12-05 / 5.12.3：`git reset --hard` 被拒；同日实测证明旧「删除委派」会真删，已关停） |
 | **Codex** | `hooks.json` PreToolUse（Bash + apply_patch） | 机器硬门禁（原生 apply_patch 已授信；`approval_policy=never` + `workspace-write`，`node_repl`/`cua_repl` 已关） | ✅ 真实会话已验证（D3，2026-12-04 / 0.174.0） |
 | **DeepSeek Harness** | profile 注入的 `deny-risk-commands` | 机器规则层（headless + web 已设 `danger-full-access` + `approval: never`；desktop 同机制） | ✅ 真实会话已验证（D3，0.2.2-rc.5 / 2026-11-21，证据 `rg-evidence-20261121/dsh.txt`；本轮版本未变、未重取） |
 | **Cursor** | `preToolUse` hook（`~/.cursor/hooks.json`） | 机器硬门禁（`Shell` + 原生 `Delete`） | ✅ cursor-agent 真实会话已验证（D3，2026-11-21 / cursor-agent 2026.11.19-f005e9d，版本未变）；桌面端已登记 3.32.24，桌面会话未取 |

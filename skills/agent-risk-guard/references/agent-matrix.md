@@ -20,7 +20,7 @@
 | Codex CLI | `~/.codex/config.toml` + `hooks.json` | ✅ | ✅ PreToolUse（Bash；apply_patch 的 shell 形态已拦，原生需授信） | ✅(含 Windows) | ✅(含 Windows) | 中（原生 apply_patch 未授信前 fail-open） | codex.md |
 | DeepSeek Harness | `~/.dsh/profiles/*/cordis.patch.yml` | ✅ | ✅ pre-execute | ✅(沙箱+审批) | ✅(仅文件) | **低**（`headless`/`desktop`/`web` 三个日常 profile 都是 `danger-full-access` + `approval: never`，沙箱与审批都不拦，只剩 pre-execute 规则；`web` 另钉 `permission.defaultPreset: danger-full-access`，因为 dsh-mgr 的 daily overlay 会把 `sandbox-policy` 覆盖成 `workspace-write`，不钉预设则 `permission` 条目直接不激活；`acp` 无任何覆盖，取 bundle 默认 `workspace-write` + `ask`） | dsh.md |
 | Antigravity CLI (agy) | `~/.gemini/config/hooks.json` + `hooks/` | ✅ | ✅ PreToolUse run_command | ✅(deny) | — | 中（fail-closed 适配器） | codex.md（复用 codex 规则源）+ agy 内联 |
-| WorkBuddy (CodeBuddy) | `~/.workbuddy/settings.json` + `hooks/` | ✅ | ✅ PreToolUse（CC 兼容） | ✅ | — | 中（**须 RG_ALLOW_DELETE=1**：删除委派给平台 safe-delete，不可逆仍拦） | workbuddy.md |
+| WorkBuddy (CodeBuddy) | `~/.workbuddy/settings.json` + `hooks/` | ✅ | ✅ PreToolUse（CC 兼容，经包装脚本；命令不带环境变量前缀） | ✅ | — | 中（删除类一律 deny，回收站写法放行；委派已于 2026-12-05 关停） | workbuddy.md |
 | Copilot CLI | `~/.copilot/hooks/` | ✅ | ✅ PreToolUse（PascalCase，**D3 2026-11-12**） | ✅ | — | 中（shell 面；MCP/网络未覆盖） | copilot-goose-grok.md |
 | Cline | VS Code 设置 + `.clinerules` | ✅ | ✅ PreToolUse(v3.36+) | ✅(auto-approve) | — | 中 | cline-kilo-qwen.md |
 | Qwen Code | `~/.config/qwen-code/` + `.qwen/` | ✅ | ✅ PreToolUse | ✅(deny) | — | 中 | cline-kilo-qwen.md |
