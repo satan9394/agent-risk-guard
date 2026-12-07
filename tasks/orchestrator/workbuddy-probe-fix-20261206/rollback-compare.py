@@ -7,6 +7,7 @@
 
 import hashlib
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -43,6 +44,21 @@ def workbuddy_block(lines):
     return out
 
 
+# node --test 的输出自带每次不同的耗时（`(13.48ms)`），不剥掉的话本文件每次重跑都不一样，
+# 「可复跑」就变成了空话。剥掉之后同一份代码的输出是稳定的。
+TIMING = re.compile(r"\s*\(\d+(?:\.\d+)?ms\)")
+assert TIMING.search("✔ x (13.48ms)") is not None
+
+# 夹具目录是 mkdtemp 生成的（`rg-wb-probe-CBCTGO`），每次跑都不一样 —— 它出现在失败详情的
+# 路径里。归一成占位符，否则本文件仍然不可复现。
+TMPDIR = re.compile(r"rg-wb-probe-[A-Za-z0-9]+")
+assert TMPDIR.search("...rg-wb-probe-CBCTGO\\.workbuddy") is not None
+
+
+def normalize(line: str) -> str:
+    return TMPDIR.sub("rg-wb-probe-<tmp>", TIMING.sub("", line))
+
+
 def main() -> int:
     current = TARGET.read_bytes()
     old = subprocess.run(
@@ -50,7 +66,14 @@ def main() -> int:
         cwd=ROOT, capture_output=True, check=True,
     ).stdout
     new_sha, old_sha = sha(current), sha(old)
-    report = []
+    report = [
+        "# 回退对照：把 runtime-probe.ts 换回 41b265d~1 的旧实现，跑新测试与 doctor --verbose",
+        "#",
+        "# 由 rollback-compare.py 生成（未手写）。per-test 耗时与 mkdtemp 目录名已归一（每次运行都会变），",
+        "# 因此「跑本脚本 → `node scripts/redact-paths.ts --write`」之后，同一份代码重跑本文件应逐字节一致",
+        "# （已实测两次哈希相同）。",
+        "",
+    ]
 
     def collect(tag):
         rc_t, t_lines = run(["node", "--test", str(TEST)])
@@ -59,12 +82,16 @@ def main() -> int:
         report.append(f"===== {tag} =====")
         report.append(f"[test] exit={rc_t}")
         for ln in t_lines:
-            if any(k in ln for k in ("pass ", "fail ", "✖", "not ok", "workbuddy probe")):
-                report.append("   " + ln.strip())
+            s = normalize(ln).strip()
+            # 显式列出保留的行：`✔/✖` 是 per-test 结果，`pass /fail ` 是汇总，`AssertionError` 是失败详情。
+            # 注意不能让别的词意外命中：旧版本里 `AssertionError` 行之所以进得来，是因为命令里带
+            # `Bypass -File`，其 "pass " 子串命中了过滤词 —— 那种「靠巧合」的过滤不可复现。
+            if any(k in s for k in ("✔", "✖", "pass ", "fail ", "not ok", "workbuddy probe", "AssertionError")):
+                report.append("   " + s)
         report.append(f"[doctor --verbose] exit={rc_d} — workbuddy 段（{len(block)} 行，"
                       f"含 RG_ALLOW_DELETE 的行 {sum('RG_ALLOW_DELETE' in x for x in block)} 条）：")
         for ln in block:
-            report.append("   " + ln)
+            report.append("   " + normalize(ln))
         report.append("")
 
     collect("改后（当前实现，含委派方向纠偏）")

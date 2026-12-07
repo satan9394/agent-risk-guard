@@ -33,6 +33,13 @@ def main() -> int:
                           capture_output=True, text=True).stdout.strip()
     branch = subprocess.run(["git", "branch", "--show-current"], cwd=ROOT,
                             capture_output=True, text=True).stdout.strip()
+    dirty = bool(subprocess.run(["git", "status", "--porcelain"], cwd=ROOT,
+                                capture_output=True, text=True).stdout.strip())
+    # 口径说明：验收要的是「这次**提交**有没有碰规则单源」，所以用提交区间 `git diff origin/main HEAD`；
+    # 另配一条 `git status --porcelain -- <同路径>`，证明工作区也没在偷偷改它们。
+    range_note = ("`git diff --stat origin/main -- <paths>` 与 `git status --porcelain -- <paths>`："
+                  "前者把已提交与未提交的差异一起算，后者兜住未跟踪文件（采集时工作区脏 = "
+                  + ("是" if dirty else "否") + "）")
 
     code_and_ledger = ("packages/installer/src/runtime-probe.ts,packages/installer/src/discovery.ts,"
                        "packages/installer/test/runtime-probe-workbuddy.test.ts,docs/decisions.md")
@@ -51,14 +58,22 @@ def main() -> int:
         ("文档闸门：路径脱敏", ["node", "scripts/check-redaction.ts"], 1, 0, None),
         ("接线巡检（部署副本 vs 单源）", ["pwsh", "-NoProfile", "-File", "scripts/riskguard-wiring-check.ps1"], 3, 0, None),
         ("doctor", ["node", "bin/riskguard.mjs", "doctor"], 1, 0, None),
-        ("doctor --verbose 的 workbuddy 段（改后；要求 0 行委派告警）",
+        ("doctor --verbose 的 workbuddy 段（改后；要求段存在且 0 行委派告警）",
          [PY, "-X", "utf8", "tasks/orchestrator/workbuddy-probe-fix-20261206/verbose-workbuddy.py"], 12, 0, None),
+        ("verbose-workbuddy 自检（空段 / doctor 非零 / 有告警三种都必须红）",
+         [PY, "-X", "utf8", "tasks/orchestrator/workbuddy-probe-fix-20261206/verbose-workbuddy.py", "--selftest"], 6, 0, None),
         ("决策记账闸门：代码变更 + 改账本（正面对照）",
          ["node", "scripts/check-decisions-row.mjs"], 3, 0, {"CHANGED_FILES": code_and_ledger}),
         ("决策记账闸门：代码变更 + 不改账本（反面对照，期望 exit 1）",
          ["node", "scripts/check-decisions-row.mjs"], 4, 1, {"CHANGED_FILES": code_only}),
-        ("范围自证：规则单源 / 引擎 / hook 脚本无改动",
-         ["git", "diff", "--stat", "origin/main", "--", "assets/hooks", "skills/agent-risk-guard/scripts", "assets/dsh"], 10, 0, None),
+        ("范围自证：与 origin/main 的差异为空（含工作区）",
+         ["git", "diff", "--stat", "origin/main", "--",
+          "assets/hooks", "assets/opencode", "assets/dsh", "skills/agent-risk-guard/scripts",
+          "packages/installer/src/deploy.ts"], 10, 0, None),
+        ("范围自证：这些路径没有未跟踪 / 未提交项",
+         ["git", "status", "--porcelain", "--",
+          "assets/hooks", "assets/opencode", "assets/dsh", "skills/agent-risk-guard/scripts",
+          "packages/installer/src/deploy.ts"], 10, 0, None),
         ("cmd 包装壳删除向量探针（hook 层）",
          [PY, "-X", "utf8", "tasks/orchestrator/workbuddy-probe-fix-20261206/wb-cmd-del-probe.py"], 45, 0, None),
     ]
@@ -67,11 +82,15 @@ def main() -> int:
         "# WorkBuddy 委派开关判定方向纠偏 —— 验收闸门原始输出",
         "",
         f"- 采集时间：{datetime.datetime.now().isoformat(timespec='seconds')}",
-        f"- 分支：{branch}（采集时在工作区；父提交 {head}）",
+        f"- 分支：{branch}  HEAD：{head}",
+        f"- 范围口径：{range_note}",
         "- 采集方式：`capture-gates.py`（同目录）逐条执行，记录「命令 / 退出码 / 输出尾部」。本文件由脚本生成，未手写。",
         "- 判据说明：探针的 `ALLOW` 指 stdout 为空 —— Claude Code hook 契约里空输出即允许，属正常路径。",
-        "- 「范围自证」一条无输出即为通过（`git diff --stat` 对 `assets/hooks` / skill 内 sh|ps1 引擎 / DSH patch 为空）。",
-        "- 本批只改 `packages/installer/src`（probe 与 registry notes）与文档；**规则单源、四个引擎、语料一行未动**。",
+        "- 「范围自证」两条均为空输出才算通过：① `git diff --stat origin/main -- …`（已提交 + 未提交的差异一起算）；",
+        "  ② `git status --porcelain -- …`（兜住未跟踪文件）。覆盖 `assets/hooks` / `assets/opencode` / `assets/dsh` /",
+        "  skill 内 sh 引擎 / **`packages/installer/src/deploy.ts`（规则唯一单源）**。",
+        "- 本批改动范围：`packages/installer/src`（runtime-probe / discovery 两处）、`packages/installer/test`（本回归）、",
+        "  文档与 `test-all.ps1`；**规则单源 `defaultDenyRules()`、四个引擎、语料一行未动**（由上一条实测）。",
         "",
     ]
 
