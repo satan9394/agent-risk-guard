@@ -42,13 +42,19 @@
 
 ### Fixed
 
-- **`doctor` 对 WorkBuddy 委派开关的判定方向反了（2026-12-06）**。`probeAgentRuntime('workbuddy')` 仍按
-  2026-09-21 的旧立场工作：命令里没有 `RG_ALLOW_DELETE=1` 就报 `WARNING: … (deadlock)`，于是
-  **正确接线反而被警告**，而真正该报的「委派被重新打开」一句话没有。现改为「命令或包装脚本里把开关赋值成 `1`
-  才告警」，判据只认赋值行（包装脚本注释里的 `RG_ALLOW_DELETE=1` 是历史说明，不是行为），并把
-  `discovery.ts` 里 `workbuddy` 的 notes 同步到「委派已关停」。新增
-  `packages/installer/test/runtime-probe-workbuddy.test.ts` 三个方向断言（正确接线不报 / 脚本改回 1 必报 /
-  命令塞回前缀必报）；已做变异验证：把断言回退成旧语义会让三条全红，还原后 sha256 一致。
+- **`doctor` 对 WorkBuddy 委派开关的判定方向反了（2026-12-06）**。2026-12-05 关停删除委派后，
+  `probeAgentRuntime('workbuddy')` 仍按 2026-09-21 的旧立场工作：「命令里没有 `RG_ALLOW_DELETE=1`
+  就报 `WARNING: … (deadlock)`」。两种接线各错一次：
+  ① 命令直指引擎（`dangerous-commands.ps1`）时，**正常接线被报成 `(deadlock)` 缺陷**；
+  ② 命令指向包装脚本（现役接线）时，旧判据是整文件正则，被包装脚本注释里的历史说明
+  （`# RG_ALLOW_DELETE=1 "C:/…"`）骗成「委派已开」——于是**真把开关改回 `1` 也不报**，
+  而这正是唯一需要报的回归。
+  现改为：判据只看**赋值行**（跳过 `#` 注释行），命令或包装脚本把开关赋值成 `1` 才报
+  「委派被重新打开」；命令直连引擎不再误报。`discovery.ts` 的 workbuddy `notes` 同步为
+  「委派已关停，删除类一律 deny」。新增 `packages/installer/test/runtime-probe-workbuddy.test.ts`
+  四条方向断言（正确接线不出现委派行 / 脚本改回 1 必报 / 命令塞回前缀必报 / 引擎直连不得误报）；
+  **回退实测**：把 `runtime-probe.ts` 换回 `41b265d~1`，该文件 `pass 1 / fail 3`（②③④ 红），
+  还原后 sha256 与改前一致。证据 `tasks/orchestrator/workbuddy-probe-fix-20261206/rollback-vs-new.txt`。
 - **ps1 引擎路径候选健壮性（2026-12-05）**：`node -e "require('./packages/...')"` 这类命令里，
   解释器后第一个「像路径」的 token 含引号/括号，`Test-Path -LiteralPath` 会抛「路径中具有非法字符」，
   引擎以 exit 1 退出、桥按 fail-closed 误拒整条命令。现把候选路径的 `Test-Path`/`Resolve-Path`

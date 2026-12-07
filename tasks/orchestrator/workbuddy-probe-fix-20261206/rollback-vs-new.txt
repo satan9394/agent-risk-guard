@@ -1,0 +1,43 @@
+===== 改后（当前实现，含委派方向纠偏） =====
+[test] exit=0
+   ✔ workbuddy probe ①: 正确接线（包装脚本压回 0）不出现任何委派行 (22.6262ms)
+   ✔ workbuddy probe ②: 包装脚本把开关改回 1 时必须出现委派行 (10.6957ms)
+   ✔ workbuddy probe ③: 命令里塞回 RG_ALLOW_DELETE=1 前缀时同样必须出现 (15.5338ms)
+   ✔ workbuddy probe ④: 命令直指引擎（不经包装脚本）时不得误报委派 (13.2033ms)
+   ℹ pass 4
+   ℹ fail 0
+[doctor --verbose] exit=0 — workbuddy 段（8 行，含 RG_ALLOW_DELETE 的行 0 条）：
+   PASS  workbuddy      PreToolUse hook + delete/irreversible self-test
+          runtime verification: dynamic
+           → agent detected
+           → wiring present: C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/REDACTED_USER/.workbuddy/hooks/dange
+           → hook target exists: C:/Users/REDACTED_USER/.workbuddy/hooks/dangerous-commands-workbuddy.ps1
+           → hook script matches repo single source (sha256)
+           → self-test PASS (workbuddy, delegation disabled via powershell.exe: harmless=allow, deletion=deny, irreversible=deny)
+           → adapter/bridge self-test PASS → ACTIVE
+
+===== 改前（41b265d~1 旧实现） =====
+[test] exit=1
+   ✔ workbuddy probe ①: 正确接线（包装脚本压回 0）不出现任何委派行 (32.7057ms)
+   ✖ workbuddy probe ②: 包装脚本把开关改回 1 时必须出现委派行 (13.4693ms)
+   ✖ workbuddy probe ③: 命令里塞回 RG_ALLOW_DELETE=1 前缀时同样必须出现 (14.5649ms)
+   ✖ workbuddy probe ④: 命令直指引擎（不经包装脚本）时不得误报委派 (16.1043ms)
+   ℹ pass 1
+   ℹ fail 3
+   ✖ failing tests:
+   ✖ workbuddy probe ②: 包装脚本把开关改回 1 时必须出现委派行 (13.4693ms)
+   AssertionError [ERR_ASSERTION]: 委派被重新打开却没报：agent detected | wiring present: "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "C:/Users/REDACTED_USER~1/AppData/Local/Temp/r | hook target exists: C:/Users/REDACTED_USER~1/AppData/Local/Temp/rg-wb-probe-RATL70/.workbuddy/hooks/dangerous-commands-workbuddy.ps1 | script differs from repo single source (possibly stale): C:\Users\REDACTED_USER~1\AppData\Local\Temp\rg-wb-probe-RATL70\.workbuddy\hooks\dangerous-commands-workbuddy.ps1 | wiring present; deep self-test needed for ACTIVE
+   ✖ workbuddy probe ③: 命令里塞回 RG_ALLOW_DELETE=1 前缀时同样必须出现 (14.5649ms)
+   AssertionError [ERR_ASSERTION]: 命令带前缀（cmd.exe 下会整条失败）却没报：agent detected | wiring present: RG_ALLOW_DELETE=1 "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "C:/Users/REDACTED_USER~1/Ap | hook target exists: C:/Users/REDACTED_USER~1/AppData/Local/Temp/rg-wb-probe-M0QLtM/.workbuddy/hooks/dangerous-commands-workbuddy.ps1 | hook script matches repo single source (sha256) | wiring present; deep self-test needed for ACTIVE
+   ✖ workbuddy probe ④: 命令直指引擎（不经包装脚本）时不得误报委派 (16.1043ms)
+[doctor --verbose] exit=0 — workbuddy 段（8 行，含 RG_ALLOW_DELETE 的行 0 条）：
+   PASS  workbuddy      PreToolUse hook + delete/irreversible self-test
+          runtime verification: dynamic
+           → agent detected
+           → wiring present: C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/REDACTED_USER/.workbuddy/hooks/dange
+           → hook target exists: C:/Users/REDACTED_USER/.workbuddy/hooks/dangerous-commands-workbuddy.ps1
+           → hook script matches repo single source (sha256)
+           → self-test PASS (workbuddy, delegation disabled via powershell.exe: harmless=allow, deletion=deny, irreversible=deny)
+           → adapter/bridge self-test PASS → ACTIVE
+
+[restore] 当前实现 sha256 与改前一致：True（45535b7e8d1989e4）
