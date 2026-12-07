@@ -1,15 +1,16 @@
 # WorkBuddy 委派开关判定方向纠偏 —— 验收闸门原始输出
 
-- 采集时间：2026-12-07T00:51:10
-- 分支：main  HEAD：8683511
+- 采集时间：2026-12-07T01:08:50
+- 分支：main  HEAD：f7c2928
 - 范围口径：`git diff --stat origin/main -- <paths>` 与 `git status --porcelain -- <paths>`：前者把已提交与未提交的差异一起算，后者兜住未跟踪文件（采集时工作区脏 = 是）
 - 采集方式：`capture-gates.py`（同目录）逐条执行，记录「命令 / 退出码 / 输出尾部」。本文件由脚本生成，未手写。
 - 判据说明：探针的 `ALLOW` 指 stdout 为空 —— Claude Code hook 契约里空输出即允许，属正常路径。
-- 「范围自证」两条均为空输出才算通过：① `git diff --stat origin/main -- …`（已提交 + 未提交的差异一起算）；
-  ② `git status --porcelain -- …`（兜住未跟踪文件）。覆盖 `assets/hooks` / `assets/opencode` / `assets/dsh` /
-  skill 内 sh 引擎 / **`packages/installer/src/deploy.ts`（规则唯一单源）**。
+- 「范围自证」两条均为空输出才算通过：① `git diff --stat origin/main -- …`（origin/main 对**工作区**，
+  已提交 + 未提交的差异一起算）；② `git status --porcelain -- …`（兜住未跟踪文件）。
+- 覆盖路径：`assets/hooks` / `assets/opencode` / `assets/dsh` / skill 内 sh 引擎 /
+  **`packages/installer/src/deploy.ts`（规则唯一单源）** / **`tests/adversarial` 与 `packages/core/test`（语料）**。
 - 本批改动范围：`packages/installer/src`（runtime-probe / discovery 两处）、`packages/installer/test`（本回归）、
-  文档与 `test-all.ps1`；**规则单源 `defaultDenyRules()`、四个引擎、语料一行未动**（由上一条实测）。
+  文档与 `test-all.ps1`。**规则单源、四个引擎、语料一行未动** —— 这三类分别由上一条的路径清单实测覆盖。
 
 ## 新增回归：doctor 委派开关方向 —— OK
 $ node --test packages/installer/test/runtime-probe-workbuddy.test.ts
@@ -19,7 +20,7 @@ exit=0
     ℹ cancelled 0
     ℹ skipped 0
     ℹ todo 0
-    ℹ duration_ms 182.2507
+    ℹ duration_ms 258.4726
 
 ## installer 全套 —— OK
 $ node --test packages/installer/test/
@@ -29,7 +30,7 @@ exit=0
     ℹ cancelled 0
     ℹ skipped 0
     ℹ todo 0
-    ℹ duration_ms 3874.1271
+    ℹ duration_ms 4148.6988
 
 ## adapter 判定矩阵（真 spawn） —— OK
 $ node --test tests/adapter/workbuddy-injection.test.ts
@@ -39,7 +40,7 @@ exit=0
     ℹ cancelled 0
     ℹ skipped 0
     ℹ todo 0
-    ℹ duration_ms 4282.569
+    ℹ duration_ms 4891.4461
 
 ## 文档闸门：D 级措辞 —— OK
 $ node scripts/check-compatibility-docs.ts
@@ -117,12 +118,12 @@ exit=1
     被拒绝的变更同样要记 —— "哪些想法被否决过、为什么"和"哪些被采纳"一样有价值。
 
 ## 范围自证：与 origin/main 的差异为空（含工作区） —— OK
-$ git diff --stat origin/main -- assets/hooks assets/opencode assets/dsh skills/agent-risk-guard/scripts packages/installer/src/deploy.ts
+$ git diff --stat origin/main -- assets/hooks assets/opencode assets/dsh skills/agent-risk-guard/scripts packages/installer/src/deploy.ts tests/adversarial packages/core/test
 exit=0
     <无输出>
 
 ## 范围自证：这些路径没有未跟踪 / 未提交项 —— OK
-$ git status --porcelain -- assets/hooks assets/opencode assets/dsh skills/agent-risk-guard/scripts packages/installer/src/deploy.ts
+$ git status --porcelain -- assets/hooks assets/opencode assets/dsh skills/agent-risk-guard/scripts packages/installer/src/deploy.ts tests/adversarial packages/core/test
 exit=0
     <无输出>
 

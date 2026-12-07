@@ -35,8 +35,9 @@ def main() -> int:
                             capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "status", "--porcelain"], cwd=ROOT,
                                 capture_output=True, text=True).stdout.strip())
-    # 口径说明：验收要的是「这次**提交**有没有碰规则单源」，所以用提交区间 `git diff origin/main HEAD`；
-    # 另配一条 `git status --porcelain -- <同路径>`，证明工作区也没在偷偷改它们。
+    # 口径：`git diff origin/main -- <paths>` 是 **origin/main 对工作区**（已提交 + 未提交一起算），
+    # 不是 `origin/main..HEAD` 的提交区间；另配 `git status --porcelain -- <paths>` 兜住未跟踪文件。
+    # 两条都为空，才说明这些路径既没被这次提交改、也没被工作区改动。
     range_note = ("`git diff --stat origin/main -- <paths>` 与 `git status --porcelain -- <paths>`："
                   "前者把已提交与未提交的差异一起算，后者兜住未跟踪文件（采集时工作区脏 = "
                   + ("是" if dirty else "否") + "）")
@@ -69,11 +70,13 @@ def main() -> int:
         ("范围自证：与 origin/main 的差异为空（含工作区）",
          ["git", "diff", "--stat", "origin/main", "--",
           "assets/hooks", "assets/opencode", "assets/dsh", "skills/agent-risk-guard/scripts",
-          "packages/installer/src/deploy.ts"], 10, 0, None),
+          "packages/installer/src/deploy.ts",
+          "tests/adversarial", "packages/core/test"], 10, 0, None),
         ("范围自证：这些路径没有未跟踪 / 未提交项",
          ["git", "status", "--porcelain", "--",
           "assets/hooks", "assets/opencode", "assets/dsh", "skills/agent-risk-guard/scripts",
-          "packages/installer/src/deploy.ts"], 10, 0, None),
+          "packages/installer/src/deploy.ts",
+          "tests/adversarial", "packages/core/test"], 10, 0, None),
         ("cmd 包装壳删除向量探针（hook 层）",
          [PY, "-X", "utf8", "tasks/orchestrator/workbuddy-probe-fix-20261206/wb-cmd-del-probe.py"], 45, 0, None),
     ]
@@ -86,11 +89,12 @@ def main() -> int:
         f"- 范围口径：{range_note}",
         "- 采集方式：`capture-gates.py`（同目录）逐条执行，记录「命令 / 退出码 / 输出尾部」。本文件由脚本生成，未手写。",
         "- 判据说明：探针的 `ALLOW` 指 stdout 为空 —— Claude Code hook 契约里空输出即允许，属正常路径。",
-        "- 「范围自证」两条均为空输出才算通过：① `git diff --stat origin/main -- …`（已提交 + 未提交的差异一起算）；",
-        "  ② `git status --porcelain -- …`（兜住未跟踪文件）。覆盖 `assets/hooks` / `assets/opencode` / `assets/dsh` /",
-        "  skill 内 sh 引擎 / **`packages/installer/src/deploy.ts`（规则唯一单源）**。",
+        "- 「范围自证」两条均为空输出才算通过：① `git diff --stat origin/main -- …`（origin/main 对**工作区**，",
+        "  已提交 + 未提交的差异一起算）；② `git status --porcelain -- …`（兜住未跟踪文件）。",
+        "- 覆盖路径：`assets/hooks` / `assets/opencode` / `assets/dsh` / skill 内 sh 引擎 /",
+        "  **`packages/installer/src/deploy.ts`（规则唯一单源）** / **`tests/adversarial` 与 `packages/core/test`（语料）**。",
         "- 本批改动范围：`packages/installer/src`（runtime-probe / discovery 两处）、`packages/installer/test`（本回归）、",
-        "  文档与 `test-all.ps1`；**规则单源 `defaultDenyRules()`、四个引擎、语料一行未动**（由上一条实测）。",
+        "  文档与 `test-all.ps1`。**规则单源、四个引擎、语料一行未动** —— 这三类分别由上一条的路径清单实测覆盖。",
         "",
     ]
 

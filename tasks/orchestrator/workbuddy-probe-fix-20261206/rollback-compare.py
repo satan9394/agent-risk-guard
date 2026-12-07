@@ -83,10 +83,19 @@ def main() -> int:
         report.append(f"[test] exit={rc_t}")
         for ln in t_lines:
             s = normalize(ln).strip()
-            # 显式列出保留的行：`✔/✖` 是 per-test 结果，`pass /fail ` 是汇总，`AssertionError` 是失败详情。
-            # 注意不能让别的词意外命中：旧版本里 `AssertionError` 行之所以进得来，是因为命令里带
-            # `Bypass -File`，其 "pass " 子串命中了过滤词 —— 那种「靠巧合」的过滤不可复现。
-            if any(k in s for k in ("✔", "✖", "pass ", "fail ", "not ok", "workbuddy probe", "AssertionError")):
+            # 只保留三类行，判据全部锚定行首，避免子串巧合命中：
+            #   `✔ / ✖`        —— per-test 结果（node --test spec reporter 的行首符号）
+            #   `ℹ pass N` / `ℹ fail N` —— 汇总行（锚定 "ℹ pass " / "ℹ fail "，不是裸 "pass "）
+            #   `AssertionError` —— 失败详情
+            # 历史坑：旧版直接匹配 "pass "，结果 `-ExecutionPolicy Bypass -File` 里的 "pass "（By**pass **）
+            # 与 `✖ failing tests:` 的子串 `fail ` 都会命中，等于凭巧合收行。
+            KEEP = (
+                s.startswith("✔") or s.startswith("✖")
+                or re.match(r"^ℹ\s+pass \d+", s) is not None
+                or re.match(r"^ℹ\s+fail \d+", s) is not None
+                or s.startswith("AssertionError")
+            )
+            if KEEP:
                 report.append("   " + s)
         report.append(f"[doctor --verbose] exit={rc_d} — workbuddy 段（{len(block)} 行，"
                       f"含 RG_ALLOW_DELETE 的行 {sum('RG_ALLOW_DELETE' in x for x in block)} 条）：")
