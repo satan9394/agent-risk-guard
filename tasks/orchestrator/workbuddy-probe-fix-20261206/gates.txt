@@ -1,7 +1,7 @@
 # WorkBuddy 委派开关判定方向纠偏 —— 验收闸门原始输出
 
-- 采集时间：2026-12-06T23:38:19
-- 分支：main（采集时在工作区；父提交 f3b8c47）
+- 采集时间：2026-12-07T00:18:03
+- 分支：main（采集时在工作区；父提交 1020217）
 - 采集方式：`capture-gates.py`（同目录）逐条执行，记录「命令 / 退出码 / 输出尾部」。本文件由脚本生成，未手写。
 - 判据说明：探针的 `ALLOW` 指 stdout 为空 —— Claude Code hook 契约里空输出即允许，属正常路径。
 - 「范围自证」一条无输出即为通过（`git diff --stat` 对 `assets/hooks` / skill 内 sh|ps1 引擎 / DSH patch 为空）。
@@ -10,22 +10,22 @@
 ## 新增回归：doctor 委派开关方向 —— OK
 $ node --test packages/installer/test/runtime-probe-workbuddy.test.ts
 exit=0
-    ℹ pass 3
+    ℹ pass 4
     ℹ fail 0
     ℹ cancelled 0
     ℹ skipped 0
     ℹ todo 0
-    ℹ duration_ms 323.3554
+    ℹ duration_ms 308.698
 
 ## installer 全套 —— OK
 $ node --test packages/installer/test/
 exit=0
-    ℹ pass 61
+    ℹ pass 62
     ℹ fail 0
     ℹ cancelled 0
     ℹ skipped 0
     ℹ todo 0
-    ℹ duration_ms 5651.9275
+    ℹ duration_ms 6070.0674
 
 ## adapter 判定矩阵（真 spawn） —— OK
 $ node --test tests/adapter/workbuddy-injection.test.ts
@@ -35,7 +35,7 @@ exit=0
     ℹ cancelled 0
     ℹ skipped 0
     ℹ todo 0
-    ℹ duration_ms 7651.0461
+    ℹ duration_ms 7290.0936
 
 ## 文档闸门：D 级措辞 —— OK
 $ node scripts/check-compatibility-docs.ts
@@ -61,7 +61,7 @@ exit=0
 ## 文档闸门：路径脱敏 —— OK
 $ node scripts/check-redaction.ts
 exit=0
-    OK: 511 个文本文件，未发现未脱敏的身份路径（形状层 + 本机身份层）。
+    OK: 512 个文本文件，未发现未脱敏的身份路径（形状层 + 本机身份层）。
 
 ## 接线巡检（部署副本 vs 单源） —— OK
 $ pwsh -NoProfile -File scripts/riskguard-wiring-check.ps1
@@ -74,6 +74,20 @@ exit=0
 $ node bin/riskguard.mjs doctor
 exit=0
     Summary: 14 PASS / 0 WARN / 0 FAIL / 4 SKIP
+
+## doctor --verbose 的 workbuddy 段（改后；要求 0 行委派告警） —— OK
+$ D:\Python\Agents\Scripts\python.exe -X utf8 tasks/orchestrator/workbuddy-probe-fix-20261206/verbose-workbuddy.py
+exit=0
+    doctor exit=0; workbuddy 段 8 行
+    PASS  workbuddy      PreToolUse hook + delete/irreversible self-test
+           runtime verification: dynamic
+            → agent detected
+            → wiring present: C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/Users/REDACTED_USER/.workbuddy/hooks/dange
+            → hook target exists: C:/Users/REDACTED_USER/.workbuddy/hooks/dangerous-commands-workbuddy.ps1
+            → hook script matches repo single source (sha256)
+            → self-test PASS (workbuddy, delegation disabled via powershell.exe: harmless=allow, deletion=deny, irreversible=deny)
+            → adapter/bridge self-test PASS → ACTIVE
+    含 RG_ALLOW_DELETE 的行：无
 
 ## 决策记账闸门：代码变更 + 改账本（正面对照） —— OK
 $ CHANGED_FILES=packages/installer/src/runtime-probe.ts,packages/installer/src/discovery.ts,packages/installer/test/runtime-probe-workbuddy.test.ts,docs/decisions.md node scripts/check-decisions-row.mjs
@@ -138,4 +152,4 @@ exit=0
              <empty stdout>
 
 ## 汇总
-闸门 14 条，与期望不一致 0 条（全部符合期望）
+闸门 15 条，与期望不一致 0 条（全部符合期望）

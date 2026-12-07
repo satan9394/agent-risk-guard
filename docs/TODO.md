@@ -172,14 +172,19 @@
       保持 D3。2026-12-06 的 hook 探针属命令行级复现，**不构成** D4 所需的真实会话。
       `compatibility.json` 的 workbuddy 条目已同批去委派化（notes / `conditionalAvailability`），见本节上方。
 - [x] **`doctor` 对委派开关的判定方向反了（2026-12-06 已修）**：`probeAgentRuntime('workbuddy')` 里还留着
-      2026-09-21 的旧立场 ——「命令里没有 `RG_ALLOW_DELETE=1` 就报 `WARNING: … (deadlock)`」，于是**正确接线
-      反而被警告**（开关现在是 `'0'`），而真正该报的「委派被重新打开」一句都没有；`discovery.ts` 里
-      workbuddy 的 `notes` 也还写着「必须以 RG_ALLOW_DELETE=1 委派删除」。
-      现改为：命令或包装脚本里**把开关赋值成 1** 才告警，且判据只看赋值行（包装脚本注释里的
-      `RG_ALLOW_DELETE=1` 是历史说明，不是行为，否则会误报）；`notes` 同步为「委派已关停，删除类一律 deny」。
-      回归：新增 `packages/installer/test/runtime-probe-workbuddy.test.ts` 三个方向断言（正确接线不报 /
-      脚本改回 1 必报 / 命令塞回前缀必报）；**变异验证**——把断言回退成旧语义，三条全红（`✖ ×3`），
-      还原后文件 sha256 与改前一致。
+      2026-09-21 的旧立场 ——「命令里没有 `RG_ALLOW_DELETE=1` 就报 `WARNING: … (deadlock)`」。两种接线各错一次：
+      ① 命令**直指引擎**（`dangerous-commands.ps1`，不经过包装脚本）时，正常接线被报成 `(deadlock)` 缺陷；
+      ② 命令**指向包装脚本**（现役接线）时，旧判据是整文件正则，被包装脚本注释里的历史说明
+      （`# RG_ALLOW_DELETE=1 "C:/…"`）骗成「委派已开」——于是真把开关改回 `1` 也不报，而这是唯一该报的回归。
+      `discovery.ts` 里 workbuddy 的 `notes` 也还写着「必须以 RG_ALLOW_DELETE=1 委派删除」。
+      现改为：判据只看**赋值行**（跳过 `#` 注释行），命令或包装脚本把开关赋值成 1 才告警；引擎直连不再误报；
+      `notes` 同步为「委派已关停，删除类一律 deny」。
+      回归：`packages/installer/test/runtime-probe-workbuddy.test.ts` 四条方向断言（正确接线不出现委派行 /
+      脚本改回 1 必报 / 命令塞回前缀必报 / 引擎直连不得误报）。**回退实测**（不是推断）：把
+      `runtime-probe.ts` 换回 `41b265d~1`，该文件 **pass 1 / fail 3**（②③④ 红，① 因旧实现被注释骗成
+      「委派已开」而恰好绿），还原后 sha256 与改前一致；`doctor --verbose` 的 workbuddy 段改前改后均为 8 行、
+      均无委派告警（说明 ② 那种回归旧实现是静默的）。证据
+      `tasks/orchestrator/workbuddy-probe-fix-20261206/rollback-vs-new.txt`。
 
 ## 已知残余（2026-12-04 逐条裁决，不再当待办挂着）
 

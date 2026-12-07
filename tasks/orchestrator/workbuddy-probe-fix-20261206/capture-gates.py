@@ -51,6 +51,8 @@ def main() -> int:
         ("文档闸门：路径脱敏", ["node", "scripts/check-redaction.ts"], 1, 0, None),
         ("接线巡检（部署副本 vs 单源）", ["pwsh", "-NoProfile", "-File", "scripts/riskguard-wiring-check.ps1"], 3, 0, None),
         ("doctor", ["node", "bin/riskguard.mjs", "doctor"], 1, 0, None),
+        ("doctor --verbose 的 workbuddy 段（改后；要求 0 行委派告警）",
+         [PY, "-X", "utf8", "tasks/orchestrator/workbuddy-probe-fix-20261206/verbose-workbuddy.py"], 12, 0, None),
         ("决策记账闸门：代码变更 + 改账本（正面对照）",
          ["node", "scripts/check-decisions-row.mjs"], 3, 0, {"CHANGED_FILES": code_and_ledger}),
         ("决策记账闸门：代码变更 + 不改账本（反面对照，期望 exit 1）",
