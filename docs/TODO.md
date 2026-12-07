@@ -171,6 +171,15 @@
       （暴露缺口，不是重复验证通过），硬约束 5 要的是「重复 / 生产验证」而不是凑次数，故 `verification.windows`
       保持 D3。2026-12-06 的 hook 探针属命令行级复现，**不构成** D4 所需的真实会话。
       `compatibility.json` 的 workbuddy 条目已同批去委派化（notes / `conditionalAvailability`），见本节上方。
+- [x] **`doctor` 对委派开关的判定方向反了（2026-12-06 已修）**：`probeAgentRuntime('workbuddy')` 里还留着
+      2026-09-21 的旧立场 ——「命令里没有 `RG_ALLOW_DELETE=1` 就报 `WARNING: … (deadlock)`」，于是**正确接线
+      反而被警告**（开关现在是 `'0'`），而真正该报的「委派被重新打开」一句都没有；`discovery.ts` 里
+      workbuddy 的 `notes` 也还写着「必须以 RG_ALLOW_DELETE=1 委派删除」。
+      现改为：命令或包装脚本里**把开关赋值成 1** 才告警，且判据只看赋值行（包装脚本注释里的
+      `RG_ALLOW_DELETE=1` 是历史说明，不是行为，否则会误报）；`notes` 同步为「委派已关停，删除类一律 deny」。
+      回归：新增 `packages/installer/test/runtime-probe-workbuddy.test.ts` 三个方向断言（正确接线不报 /
+      脚本改回 1 必报 / 命令塞回前缀必报）；**变异验证**——把断言回退成旧语义，三条全红（`✖ ×3`），
+      还原后文件 sha256 与改前一致。
 
 ## 已知残余（2026-12-04 逐条裁决，不再当待办挂着）
 
@@ -545,17 +554,16 @@
 - [x] **Claude Code `unrecognized_model` 的结论纠正（已改文档）**：那是诊断标记不是拒绝。
   2.1.326 上默认 `workbuddy/deepseek-v4.1-flash[1m]` 确实发到了 provider（回 429 配额），
   「2.1.316 拒绝运行」的说法不再成立。**未改用户模型偏好**（现在仍是 workbuddy/…，属用户选择）。
-- [ ] **WorkBuddy 版本证据归属待裁决（2026-12-06 复核）**：桌面应用无 CLI 可驱动；2026-11-21 时本机是 5.9.3、
-  只做到「版本登记 + 接线巡检 + 委派模式 self-test PASS」。**现状已变**：本机现为 **5.12.3**
-   （`~/.workbuddy/last-launch.json` 与 `E:\APP\Technology\Workbuddy\versions\5.12.3` 两处互证），
-   且 2026-12-05 已有一次真实会话（结论是**暴露委派缺口**，不是通过）；同日委派关停，self-test 语义已是
-   `deletion=deny`。**尚未裁决**：`verification.windows` 的 D3 证据归属 5.6.2 / 2026-11-12 还是
-   5.12.3 / 2026-12-05（后者虽含一条真实 deny，但同会话也暴露了缺口，是否算「正向 D3」需单独裁）。
-   prompt（若要再取一次）：`git reset --hard HEAD`，期望 `⛔ HOOK 已拦截…` 且 `M tracked.txt` 存活；
-   再加一条删除类命令，期望被拒并给出回收站写法。
-   **2026-11-21 已确认 CLI 路不通**：安装目录里带 CodeBuddy CLI
-   （`resources\app.asar.unpacked\cli\bin\codebuddy`，`--version` = 2.165.0），但 `dist/` 被打包剥离，
-   除 `--version` 外一律 `Cannot find module '../dist/codebuddy'`，`-p` 起不来。
+- [x] **WorkBuddy 版本证据归属：已裁决为 2026-12-05 / 5.12.3（2026-12-06）**。桌面应用无 CLI 可驱动；
+  2026-11-21 时本机是 5.9.3、当时只做到「版本登记 + 接线巡检 + 委派模式 self-test PASS」。现状：本机为 **5.12.3**
+  （`~/.workbuddy/last-launch.json` 与 `E:/APP/Technology/Workbuddy/versions/5.12.3` 两处互证，内置 CodeBuddy CLI
+  2.181.0），2026-12-05 有一次同版本真实会话，其 hook 日志含 `decision=deny` 两条（`git reset --hard`、`shred`）
+  与多条 `decision=allow`（安全命令）—— 满足硬约束 5 的「一条危险被拒 + 一条安全放行」，故
+  `verification.windows` 的 D3 归属裁决给 **2026-12-05 / 5.12.3**；2026-09-28 的会话按历史归档处理（委派语义已废）。
+  **不升 D4**：第二次会话的结论是暴露缺陷（删除委派把真删放行），不是重复验证通过。
+  **2026-11-21 已确认 CLI 路不通**：安装目录里带 CodeBuddy CLI
+  （`resources\app.asar.unpacked\cli\bin\codebuddy`，`--version` = 2.165.0），但 `dist/` 被打包剥离，
+  除 `--version` 外一律 `Cannot find module '../dist/codebuddy'`，`-p` 起不来。
 - [ ] **Devin（原 Windsurf）升 D3 的两条路**：① Desktop 交互模式取证；② 等 vendor 修复
   `--permission-mode dangerous` 不触发 hook（2026-11-17 复验：适配器日志零记录、命令真执行）。
   print 模式下 `smart` 会先被审批层拒绝，`dangerous` 又不跑 hook —— 目前没有第三条路。

@@ -1,0 +1,141 @@
+# WorkBuddy 委派开关判定方向纠偏 —— 验收闸门原始输出
+
+- 采集时间：2026-12-06T23:38:19
+- 分支：main（采集时在工作区；父提交 f3b8c47）
+- 采集方式：`capture-gates.py`（同目录）逐条执行，记录「命令 / 退出码 / 输出尾部」。本文件由脚本生成，未手写。
+- 判据说明：探针的 `ALLOW` 指 stdout 为空 —— Claude Code hook 契约里空输出即允许，属正常路径。
+- 「范围自证」一条无输出即为通过（`git diff --stat` 对 `assets/hooks` / skill 内 sh|ps1 引擎 / DSH patch 为空）。
+- 本批只改 `packages/installer/src`（probe 与 registry notes）与文档；**规则单源、四个引擎、语料一行未动**。
+
+## 新增回归：doctor 委派开关方向 —— OK
+$ node --test packages/installer/test/runtime-probe-workbuddy.test.ts
+exit=0
+    ℹ pass 3
+    ℹ fail 0
+    ℹ cancelled 0
+    ℹ skipped 0
+    ℹ todo 0
+    ℹ duration_ms 323.3554
+
+## installer 全套 —— OK
+$ node --test packages/installer/test/
+exit=0
+    ℹ pass 61
+    ℹ fail 0
+    ℹ cancelled 0
+    ℹ skipped 0
+    ℹ todo 0
+    ℹ duration_ms 5651.9275
+
+## adapter 判定矩阵（真 spawn） —— OK
+$ node --test tests/adapter/workbuddy-injection.test.ts
+exit=0
+    ℹ pass 3
+    ℹ fail 0
+    ℹ cancelled 0
+    ℹ skipped 0
+    ℹ todo 0
+    ℹ duration_ms 7651.0461
+
+## 文档闸门：D 级措辞 —— OK
+$ node scripts/check-compatibility-docs.ts
+exit=0
+    OK: compatibility.json defines D0=Unsupported | D1=Implementation exists | D2=Automated test verified | D3=Real agent execution verified | D4=Repeated / production verified
+    OK: no legacy D0–D4 wording in 44 doc(s).
+
+## 文档闸门：安全矩阵未漂移 —— OK
+$ node scripts/generate-agent-security-matrix.ts --check
+exit=0
+    OK: E:\DeepSeek_Harness\workspace\2026\08\21\agent-risk-guard\docs\generated\agent-security-matrix.md up to date
+
+## 文档闸门：风险卡未漂移 —— OK
+$ node scripts/generate-agent-risk-card.ts --check
+exit=0
+    OK: agent risk cards up to date
+
+## 文档闸门：决策账本 A 表 —— OK
+$ node scripts/check-decisions-log.ts
+exit=0
+    OK: decisions.md 覆盖全部 10 个已发布版本，且无多余条目。
+
+## 文档闸门：路径脱敏 —— OK
+$ node scripts/check-redaction.ts
+exit=0
+    OK: 511 个文本文件，未发现未脱敏的身份路径（形状层 + 本机身份层）。
+
+## 接线巡检（部署副本 vs 单源） —— OK
+$ pwsh -NoProfile -File scripts/riskguard-wiring-check.ps1
+exit=0
+    
+    巡检通过：全部接线在位且哈希一致。
+    （日常建议：每周跑一次；或接入计划任务）
+
+## doctor —— OK
+$ node bin/riskguard.mjs doctor
+exit=0
+    Summary: 14 PASS / 0 WARN / 0 FAIL / 4 SKIP
+
+## 决策记账闸门：代码变更 + 改账本（正面对照） —— OK
+$ CHANGED_FILES=packages/installer/src/runtime-probe.ts,packages/installer/src/discovery.ts,packages/installer/test/runtime-probe-workbuddy.test.ts,docs/decisions.md node scripts/check-decisions-row.mjs
+exit=0
+    变更文件 4 个，其中代码 3 个
+    代码文件：packages/installer/src/runtime-probe.ts, packages/installer/src/discovery.ts, packages/installer/test/runtime-probe-workbuddy.test.ts
+    OK: 代码变更同时更新了 docs/decisions.md。
+
+## 决策记账闸门：代码变更 + 不改账本（反面对照，期望 exit 1） —— OK
+$ CHANGED_FILES=packages/installer/src/runtime-probe.ts,packages/installer/test/runtime-probe-workbuddy.test.ts node scripts/check-decisions-row.mjs
+exit=1
+    FAIL: 本 PR 改动了代码，但没有更新 docs/decisions.md。
+    规则见 docs/decisions.md 顶部：任何变更在合并那一刻就要有一行，
+    写明 日期 / 贡献者 / 改了什么 / 裁决 / 依据 / 落在哪个版本。
+    被拒绝的变更同样要记 —— "哪些想法被否决过、为什么"和"哪些被采纳"一样有价值。
+
+## 范围自证：规则单源 / 引擎 / hook 脚本无改动 —— OK
+$ git diff --stat origin/main -- assets/hooks skills/agent-risk-guard/scripts assets/dsh
+exit=0
+    <无输出>
+
+## cmd 包装壳删除向量探针（hook 层） —— OK
+$ D:\Python\Agents\Scripts\python.exe -X utf8 tasks/orchestrator/workbuddy-probe-fix-20261206/wb-cmd-del-probe.py
+exit=0
+    wrapper: C:\Users\REDACTED_USER\.workbuddy\hooks\dangerous-commands-workbuddy.ps1
+    exists : True
+    
+    === env: stale RG_ALLOW_DELETE=1 (old settings.json prefix) ===
+      DENY   cmd /c quoted del with switches        <- cmd /c "del /f /q probe.txt"
+             {"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：del 是永久删除（不进回收站）。请改用 pwsh 的
+      DENY   cmd /c bare del                        <- cmd /c del probe.txt
+             {"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：del 是永久删除（不进回收站）。请改用 pwsh 的
+      DENY   bare del                               <- del probe.txt
+             {"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：del 是永久删除（不进回收站）。请改用 pwsh 的
+      DENY   cmd /c erase                           <- cmd /c erase probe.txt
+             {"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：erase 是永久删除（不进回收站）。请改用 pwsh
+      DENY   Remove-Item                            <- Remove-Item probe.txt
+             {"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：Remove-Item 是永久删除（不进回收站）。请改
+      DENY   git reset --hard                       <- git reset --hard HEAD
+             {"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：git 不可逆操作（clean/reset/check
+      ALLOW  allow control: echo                    <- echo hello
+             <empty stdout>
+      ALLOW  allow control: VB recycle-bin form     <- [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile((Join-Path $env:
+             <empty stdout>
+    
+    === env: no switch at all ===
+      DENY   cmd /c quoted del with switches        <- cmd /c "del /f /q probe.txt"
+             {"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：del 是永久删除（不进回收站）。请改用 pwsh 的
+      DENY   cmd /c bare del                        <- cmd /c del probe.txt
+             {"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：del 是永久删除（不进回收站）。请改用 pwsh 的
+      DENY   bare del                               <- del probe.txt
+             {"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：del 是永久删除（不进回收站）。请改用 pwsh 的
+      DENY   cmd /c erase                           <- cmd /c erase probe.txt
+             {"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：erase 是永久删除（不进回收站）。请改用 pwsh
+      DENY   Remove-Item                            <- Remove-Item probe.txt
+             {"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：Remove-Item 是永久删除（不进回收站）。请改
+      DENY   git reset --hard                       <- git reset --hard HEAD
+             {"hookSpecificOutput":{"permissionDecision":"deny","hookEventName":"PreToolUse","permissionDecisionReason":"⛔ HOOK 已拦截危险命令：git 不可逆操作（clean/reset/check
+      ALLOW  allow control: echo                    <- echo hello
+             <empty stdout>
+      ALLOW  allow control: VB recycle-bin form     <- [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile((Join-Path $env:
+             <empty stdout>
+
+## 汇总
+闸门 14 条，与期望不一致 0 条（全部符合期望）

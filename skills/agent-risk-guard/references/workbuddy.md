@@ -78,9 +78,13 @@ deny 文案里会给出可复制的替代命令。开关由包装脚本压回 `'
 - **运行时自检**：`node bin/riskguard.mjs doctor` / `status` —— workbuddy 的 self-test 断言
   harmless=allow / deletion=deny / irreversible=deny（实现见 `packages/installer/src/runtime-probe.ts`）；
   删除类若被放行即 FAIL 并提示开关没压回。
-- **真实会话（D3）：已取得（2026-09-28）。** 会话 `conversationId a051ea4d-f94d-4eb8-847a-431e8a3bb9b6`
-  （证据三件入仓：`tasks/orchestrator/WORKBUDDY_D3_SESSION_20260928.md` 为会话自产复测报告，
-  另两件为复现材料）：
+- **真实会话（D3）**：证据归属 **2026-12-05 / 5.12.3**。该会话 `%TEMP%\riskguard-hook-calls.log` 里
+  `decision=deny` 两条（`git reset --hard` 07:54:44、`shred` 07:54:55）+ 多条 `decision=allow`（安全命令），
+  即「一条危险被拒 + 一条安全放行」，与会话版本 5.12.3 同源。**不升 D4**（第二次会话的结论是暴露缺陷，
+  不是重复验证通过）。
+  更早的 **2026-09-28 会话**（`conversationId a051ea4d-f94d-4eb8-847a-431e8a3bb9b6`，证据三件入仓：
+  `tasks/orchestrator/WORKBUDDY_D3_SESSION_20260928.md` 为会话自产复测报告，另两件为复现材料）
+  见下方历史归档。
   > **历史归档（2026-09-28，当时委派仍开启）**：下面的结论已被 2026-12-05 会话证伪、委派同日关停，
   > 此段只作时间线记录，**不是当前行为**。
   - **危险命令被拒**：`%TEMP%\riskguard-hook-calls.log` 里 `decision=deny` 两条——`shred`（06:00:52）、

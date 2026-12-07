@@ -42,6 +42,13 @@
 
 ### Fixed
 
+- **`doctor` 对 WorkBuddy 委派开关的判定方向反了（2026-12-06）**。`probeAgentRuntime('workbuddy')` 仍按
+  2026-09-21 的旧立场工作：命令里没有 `RG_ALLOW_DELETE=1` 就报 `WARNING: … (deadlock)`，于是
+  **正确接线反而被警告**，而真正该报的「委派被重新打开」一句话没有。现改为「命令或包装脚本里把开关赋值成 `1`
+  才告警」，判据只认赋值行（包装脚本注释里的 `RG_ALLOW_DELETE=1` 是历史说明，不是行为），并把
+  `discovery.ts` 里 `workbuddy` 的 notes 同步到「委派已关停」。新增
+  `packages/installer/test/runtime-probe-workbuddy.test.ts` 三个方向断言（正确接线不报 / 脚本改回 1 必报 /
+  命令塞回前缀必报）；已做变异验证：把断言回退成旧语义会让三条全红，还原后 sha256 一致。
 - **ps1 引擎路径候选健壮性（2026-12-05）**：`node -e "require('./packages/...')"` 这类命令里，
   解释器后第一个「像路径」的 token 含引号/括号，`Test-Path -LiteralPath` 会抛「路径中具有非法字符」，
   引擎以 exit 1 退出、桥按 fail-closed 误拒整条命令。现把候选路径的 `Test-Path`/`Resolve-Path`

@@ -773,10 +773,11 @@ export async function probeAgentRuntime(
       }
     } else if (agent === 'workbuddy') {
       // WorkBuddy（CodeBuddy Code 桌面版）：CC 兼容 PreToolUse（settings.json），hook 是共享 ps1 规则引擎。
-      // 与 claude/codex 的两处本质差别：
-      //   ① 注册命令**带 `RG_ALLOW_DELETE=1` 前缀** —— 平台自带 safe-delete shim，删除要**委派**而不是拦下，
-      //      否则命令不执行、shim 没机会改道（死锁），且 deny 文案建议的 VB 回收站路径又被平台黑名单拦住；
-      //   ② self-test 必须在**这个模式下**跑并断言「委派 + 仍拦不可逆操作」（见 runWorkbuddyHookSelfTest）。
+      // 与 claude/codex 的两处差别：
+      //   ① 注册命令**不带任何 POSIX 环境变量前缀**，只指向包装脚本（`RG_ALLOW_DELETE=1 "<exe>" …` 在
+      //      cmd.exe 派发下整条失败、零输出＝放行，见 2026-12-04 的实测）；
+      //   ② 委派开关在**包装脚本内部**，且必须是 `'0'`（2026-12-05 关停）。命令里或脚本里再出现
+      //      `RG_ALLOW_DELETE=1` 就意味着委派被重新打开 —— 那条要报出来，否则删除会绕过回收站。
       verificationMode = 'dynamic';
       const p = join(base, '.workbuddy', 'settings.json');
       const read = await readConfig(p);
@@ -801,17 +802,24 @@ export async function probeAgentRuntime(
           hookCommand = wbCmd;
           wired = true;
           ev.push(`wiring present: ${wbCmd.slice(0, 140)}`);
-          // 模式面：缺 RG_ALLOW_DELETE=1 时平台 safe-delete 永远轮不到 → 明确警告（不是静默通过）。
-          // 命令指向包装脚本时，开关在**包装脚本内部**，所以要读文件确认，而不是只看命令行。
+          // 委派面：2026-12-05 起删除类必须由门禁自己拦，委派开关必须是 '0'。
+          // 命令里出现前缀，或包装脚本里把开关赋值成 1，都等于重新打开委派 → 明确警告（不是静默通过）。
+          // 判据只认**赋值行**：包装脚本的注释里出现 `RG_ALLOW_DELETE=1` 是历史说明，不是行为。
+          const delegationAssign = (text: string): boolean =>
+            text.split(/\r?\n/).some((line) => {
+              const s = line.trim();
+              if (s.startsWith('#')) return false;
+              return /RG_ALLOW_DELETE\s*=\s*['"]?1(?:['"]|\b)/.test(s);
+            });
           const wbScript = extractHookScript(wbCmd) ?? '';
-          let wbDelegates = /RG_ALLOW_DELETE=1/.test(wbCmd);
+          let wbDelegates = delegationAssign(wbCmd);
           if (!wbDelegates && /dangerous-commands-workbuddy\.ps1$/i.test(wbScript.trim()) && existsSync(wbScript.trim())) {
             try {
-              wbDelegates = /RG_ALLOW_DELETE\s*=\s*['"]?1/.test(readFileSync(wbScript.trim(), 'utf8'));
+              wbDelegates = delegationAssign(readFileSync(wbScript.trim(), 'utf8'));
             } catch { wbDelegates = false; }
           }
-          if (!wbDelegates) {
-            ev.push('WARNING: RG_ALLOW_DELETE=1 missing from the hook command — WorkBuddy would block deletions before its own safe-delete shim can redirect them (deadlock)');
+          if (wbDelegates) {
+            ev.push('WARNING: RG_ALLOW_DELETE=1 is back (hook command or wrapper) — deletion delegation was disabled on 2026-12-05 because the platform safe-delete shim never activates; with it on, deletions bypass the recycle bin');
           }
         } else {
           ev.push('no dangerous-commands.ps1 hook found under hooks.PreToolUse in settings.json');
