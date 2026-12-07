@@ -164,7 +164,7 @@ export const AGENT_REGISTRY: AgentDescriptor[] = [
     // `--home <fake>` 密闭失效，并在 macOS/Linux 上永远判「未安装」）。
     // settings.json 只要装了 WorkBuddy 就在，hooks 目录作为第二证据（我方 hook 落点）。
     configRel: ['.workbuddy/settings.json'], probePaths: ['.workbuddy/settings.json', '.workbuddy/hooks'],
-    notes: 'CC 兼容 PreToolUse（~/.workbuddy/settings.json）→ dangerous-commands.ps1（ps1 规则引擎）；平台自带 safe-delete，必须以 RG_ALLOW_DELETE=1 委派删除；D2(2026-09-27 自动判定实测)',
+    notes: 'CC 兼容 PreToolUse（~/.workbuddy/settings.json）→ 包装脚本 dangerous-commands-workbuddy.ps1 → dangerous-commands.ps1（ps1 规则引擎）；删除委派已于 2026-12-05 关停（平台 safe-delete shim 实测不生效），删除类一律 deny；D2(2026-09-27 自动判定实测)',
   },
 ];
 
