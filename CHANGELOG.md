@@ -73,7 +73,10 @@
   既没有任何入口、又以无条件 `exit 0` 收尾，等于永远绿的检查；现改为「可疑未登记非 0 即 `exit 1`」并接进
   `test-all.ps1`，同时把密封测试整份接进 CI（`ps1-hook` 作业加 `pip install pyyaml` + 运行 T1–T12）。
   另有 6 个开发期工具/手动诊断确认**不该进 CI**、缺的只是标注；`devin-riskguard-adapter.ps1` 在 devin 卸载后
-  成了无接线对象的死代码，保留还是归档待裁。报告 `tasks/orchestrator/GATE_CHAIN_AUDIT_20261210.md`。
+  成了无接线对象的死代码（用户裁决：保留现状、不再跟踪）。2026-12-10 同日落地「`@no-ci` 清单」：
+  新增 `docs/SCRIPTS-NOT-IN-REGRESSION.md`（6 个脚本逐个写明为什么不进自动化、怎么用），各文件头加一行
+  `@no-ci` 标记，并在 `AGENTS.md` 交叉引用表里约定「表里没有的脚本必须有一个入口跑它」。
+  报告 `tasks/orchestrator/GATE_CHAIN_AUDIT_20261210.md`。
 - **`doctor` 对 WorkBuddy 委派开关的判定方向反了（2026-12-06）**。2026-12-05 关停删除委派后，
   `probeAgentRuntime('workbuddy')` 仍按 2026-09-21 的旧立场工作：「命令里没有 `RG_ALLOW_DELETE=1`
   就报 `WARNING: … (deadlock)`」。两种接线各错一次：

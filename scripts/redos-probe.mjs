@@ -1,3 +1,4 @@
+// @no-ci one-off evidence / manual tool - NOT part of the regression chain (see docs/SCRIPTS-NOT-IN-REGRESSION.md)
 /**
  * redos-probe.mjs — Code scanning `js/polynomial-redos` 告警的**实测**证据。
  *

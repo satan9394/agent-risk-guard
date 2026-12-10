@@ -484,15 +484,18 @@
   **没有任何入口跑它、且无条件 `exit 0`** —— 现改为「可疑未登记非 0 即 `exit 1`」并接进 `test-all.ps1`，
   实测 `登记 14 / 可疑未登记 0`、exit 0）。**仍待决定**两条，见下。
 
-- [ ] **`assets/hooks/devin-riskguard-adapter.ps1` 现在是死代码（2026-12-10 登记，待裁）**：devin 2026-12-07 卸载，
-  PR #91 只删了巡检里的 devin 目标，适配器与 `references/windsurf-zed-warp.md` 仍在。二选一：
-  ① 保留（devin 重装即可用，代价是仓库里多一份无接线对象、且没人跑它）；② 归档到 `tasks/` 并在
-  `docs/adding-an-agent.md` 留一行「重装 devin 时从这里取」。**不要**直接删（devin 的 D2 证据链还引用它）。
+- [x] ~~**`assets/hooks/devin-riskguard-adapter.ps1` 现在是死代码**~~（2026-12-10 登记，**当日用户裁决：不管了**）：
+  devin 2026-12-07 卸载、PR #91 只删了巡检里的 devin 目标，适配器与 `references/windsurf-zed-warp.md` 保留现状，
+  **不归档、不删、不接线**。重装 devin 时照 `references/windsurf-zed-warp.md` 重新接线即可；本行只留指针，
+  不再作为待办跟踪。
 
-- [ ] **6 个「不参与回归」的脚本缺统一标注（2026-12-10 登记）**：`agent-canary.mjs` / `oracle-diff.mjs` /
-  `redos-probe.mjs` / `riskguard-heartbeat.ps1` / `check-delete-rights.ps1` / `skills/.../sync-prod.ps1`
-  都只被文档引用、不进 CI（判据见 `GATE_CHAIN_AUDIT_20261210.md` §2）。建议要么在 `docs/` 加一张
-  「不参与回归的脚本」表，要么在各文件头加一行 `@no-ci`。收益：下一个人不用再花半小时重新清点。
+- [x] **6 个「不参与回归」的脚本缺统一标注（2026-12-10 登记并当日落地）**：新增 `docs/SCRIPTS-NOT-IN-REGRESSION.md`
+  作为 `@no-ci` 清单（逐个写明「为什么不进自动化」与「怎么用」），6 个文件头各加一行
+  `@no-ci one-off evidence / manual tool - NOT part of the regression chain (…)`：
+  `scripts/agent-canary.mjs` / `scripts/oracle-diff.mjs` / `scripts/redos-probe.mjs` /
+  `scripts/riskguard-heartbeat.ps1` / `scripts/check-delete-rights.ps1` / `skills/.../sync-prod.ps1`
+  （每个文件只加 1 行注释，`git diff --numstat` 逐个核对过；改动后 `node --check` 与 PS parser 均 0 错误）。
+  约定写进 `AGENTS.md` 的交叉引用表：**表里没有的脚本必须有一个入口跑它**。
 
 ## agy（Antigravity CLI）相关欠账
 

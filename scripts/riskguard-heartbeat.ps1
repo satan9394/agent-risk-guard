@@ -1,3 +1,4 @@
+# @no-ci one-off evidence / manual tool - NOT part of the regression chain (see docs/SCRIPTS-NOT-IN-REGRESSION.md)
 param(
     [double]$MaxAgeHours = 24,
     [switch]$Json

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @no-ci one-off evidence / manual tool - NOT part of the regression chain (see docs/SCRIPTS-NOT-IN-REGRESSION.md)
 // oracle-diff.mjs — 三引擎裁决收集器（不执行命令、不调度、不改文件）
 //
 // 对语料里的每条命令，收集三列判定：

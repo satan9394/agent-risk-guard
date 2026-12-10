@@ -72,3 +72,4 @@ hook / 插件机制**拒绝**危险命令。核心铁律是「删除必须进回
 | 新增一个 Agent 的契约 | `docs/adding-an-agent.md`（含 §2.4「同协议 ≠ 同接线」） |
 | 各 Agent 接线细节 | `skills/agent-risk-guard/references/*.md` |
 | 待办与已知边界 | `docs/TODO.md`、`tasks/orchestrator/*` |
+| 哪些脚本**故意不进回归** | `docs/SCRIPTS-NOT-IN-REGRESSION.md`（`@no-ci` 清单；表里没有的脚本必须有一个入口跑它） |
