@@ -4,9 +4,13 @@
 # 用法：把下面这个 insert 块合并进你的 profile 的 cordis.patch.yml（如 ~/.dsh/profiles/<profile>/cordis.patch.yml），
 #       在顶层数组末尾追加即可；改完热加载生效（2026-08 实测，无需重启 dsh web）。
 # 注意：规则为正则，忽略大小写；命中即在 pwsh/bash 工具派发前拒绝命令（tools/pre-execute 门禁）。可自行增删规则。
-# ⚠️ 规则必须是 **JS 合法正则**：插件用 JS `new RegExp(re, 'i')` 编译，PCRE 内联标志（(?m)/(?s)/(?i)）
-#    会让整个 apply() 抛 SyntaxError、插件整行不激活 → 门禁静默 fail-open（2026-11-12 实测）。
-#    需要行首锚点时写 `(?:^|[\r\n])`，不要写 `(?m)`；闸门：tests/adversarial/dsh-rule-js-compat.test.ts。
+# ⚠️ 规则必须是 **JS 合法正则**：闸门 tests/adversarial/dsh-rule-js-compat.test.ts 用裸
+#    `new RegExp(re, 'i')` 逐条编译，PCRE 内联标志（(?m)/(?s)/(?i)）一律算缺陷。
+#    运行期插件的失败语义（2026-12-10 复核 plugins/deny-risk-commands/index.js 的 apply()）：
+#    开头的 (?ims) 先被转成 JS flag，其余不合法的规则只跳过该条并打一条
+#    `rule skipped (invalid pattern …)` 告警 —— **不连坐整个插件**；代价是被跳过的那条规则
+#    等于 fail-open（2026-11-12 那一版是裸 new RegExp，一条坏规则就让整行不激活）。
+#    需要行首锚点时写 `(?:^|[\r\n])`，不要写 `(?m)`。
 #
 # 作用域与 fail 语义（如实声明，GAN-AUDIT-5AGENTS finding 4）：
 #   - 作用域：本规则仅对「加载了本 insert 块所在 cordis.patch.yml 的 profile 会话」生效，

@@ -59,13 +59,18 @@
   （风险等级「中」→「低」）；`compatibility.json` 属包文件，本轮零包改动，留待版本刷新时一并改，
   `check-compatibility-docs` 不校验这一层。
 
-- [ ] **巡检的「哈希一致」对换行敏感（2026-12-04 观察，先登记不改）**：`.gitattributes` 把 `*.ps1` 规范成 CRLF，
-  而部署副本有可能是 LF（内容逐行相同，字节差恰好等于行数）。于是**任何一次 checkout 把单源重写成 CRLF 之后，
-  巡检立刻报 `[!!] ps1: claude mcp adapter` / `[!!] ps1: cursor mcp adapter`，直到 `RiskGuard_WiringCheck`
-  在 5 分钟内用 `-Fix` 覆盖回来**。实测（2026-12-04 23:4x）：`git switch main` 后单源 6260 字节 / CRLF 120 行、
-  副本 6140 字节 / CRLF 0 行，`Compare-Object` 无差异而巡检红；计划任务跑完后副本变 6260 / CRLF 120、巡检绿。
-  影响只是假警报（门禁行为不变），但会让人白查一轮。真要消掉：比对前统一换行（读入后 normalize 再算哈希），
-  或部署时按 `.gitattributes` 归一写出。
+- [x] **巡检的「哈希一致」对换行敏感（2026-12-04 登记，2026-12-10 已修）**：`.gitattributes` 把 `*.ps1` 规范成 CRLF，
+  而 installer 写出的部署副本是 LF（内容逐行相同，字节差恰好等于行数）。原判据用 `Get-FileHash` 原始字节，于是
+  **任何一次新装/升级（或 checkout 把单源重写成 CRLF）之后，巡检立刻报 `[!!] ps1: …`，直到 `RiskGuard_WiringCheck`
+  在 5 分钟内用 `-Fix` 覆盖回来**（2026-12-04 实测：单源 6260 B / CRLF 120 行、副本 6140 B / CRLF 0 行，
+  `Compare-Object` 无差异而巡检红）。**修法**：把原先只给 skill 镜像用的 `Get-NormHash`（抹 CR 字节、其余字节不动）
+  上移到文件头，新增 `Test-SameContent`，替换四处比对点（ps1 目标表 / opencode 插件 / shared 引擎 / pi-omp 扩展）；
+  `-Fix` 与备份逻辑未变。**回退即红**：把判据换回原始字节哈希后，同一假 home 上的 LF 副本立刻 `[!!] ps1: claude hooks`；
+  现版同一副本 `[OK]`，尾部追加一行注释仍 `[!!]`（三态矩阵见 `tasks/orchestrator/DOC_ACCURACY_20261210.md` §5）。
+  另外两件同批的事：① 密封测试 `T9e` 的 `failClosed` 断言自 2026-12-04 起就是错的（适配器已改为显式 allow +
+  `failClosed: true`），已改正；② 那份密封测试**此前不在任何自动入口**——这正是它红了 6 天没人发现的原因，
+  现已接入 `test-all.ps1`（69 pass / 0 fail）。**仍未做**：把它接进 CI（需要先 `pip install pyyaml`，
+  否则 `Test-PyYaml` 恒假会让 T3/T6 假红），见下一节。
 
 ## 本地 Agent 适配审计遗留（2026-12-03）
 
@@ -356,8 +361,28 @@
       说明需人工补齐，不再静默放弃。**B3 这条规则已在四个 profile 手工补齐（当时读数各 89 条、巡检 exit 0；
       条数以巡检打印为准）**。
       要真正自动化，二选一：① 给四个 profile 补上那个标记；② 用 `ruamel.yaml` 做保留注释的结构化插入。
-- [ ] **文档过期**：`docs/TODO.md` 里「Codex 双注册未合并」已不成立（现为单引擎）；`assets/dsh/deny-risk-commands.patch.yml`
-      第 7–9 行说「一条坏正则让整个 apply() 抛错」，而插件实际是逐条 try/catch。
+- [x] **文档过期（2026-12-10 结案，零规则 / 零引擎 / 零行为改动）**：三处与磁盘事实相反的陈述已按实测改掉。
+      ① **Codex「双注册未合并」不成立**：现行 `~/.codex/hooks.json` 的 `PreToolUse` 只有 ps1 一条命令
+      （`Bash` 与 `apply_patch` 两个 matcher 各一条，同一个 `dangerous-commands.ps1`），2026-11-02 复核时挂的
+      `_riskguard` node 那条已不存在；`~/.codex/config.toml` 里也只有 `[hooks.state]` 运行态记录，没有内联
+      `[[hooks.PreToolUse]]` ⇒ 现为**单引擎 + 单注册面**。② **DSH 插件的失败语义变了**：`apply()` 现在逐条
+      `try/catch`（开头 `(?ims)` 转成 JS flag，坏规则只跳过该条并打 `rule skipped (invalid pattern …)` 告警），
+      不再是「一条坏正则让整个 apply() 抛错、插件整行不激活」。改到的地方：`assets/dsh/deny-risk-commands.patch.yml`
+      与其 skill 镜像（逐字一致）、`skills/agent-risk-guard/references/dsh.md`、`packages/installer/src/deploy.ts`
+      注释、`tests/adversarial/dsh-rule-js-compat.test.ts` 的头注释与断言文案。**闸门口径不变**：规则集仍须整体
+      通过裸 `new RegExp(re, 'i')`，因为被跳过的那条规则本身就是 fail-open。③ **`ops_bash` 的覆盖面记少了**：
+      `skills/agent-risk-guard/references/dsh.md` 的 ops-ptc 表还写着「插件只匹配 `pwsh`/`bash`」，而现行插件
+      `isShellCall()` 的判据是「参数里有字符串 `command` 即按执行器处理」（例外表默认只有 `str_replace_editor`），
+      故 `ops_bash` **已过闸**；已改为 ✅ 生效，并注明 `dsh-ops` 的 `global.bash: false` 只是本机选择、
+      不再是规避手段（真跑一次 `ops_bash` 的拒/放原文仍待取证，见上方 2026-11-12 那条）。历史账本
+      （`docs/decisions.md` 与 `CHANGELOG.md` 的 2026-11-12 / 09-30 两条）按「不追改历史」保留原样。
+      证据：本会话逐文件读回原文（`~/.codex/hooks.json` 39 行、`config.toml` 无内联 hooks 段、
+      `plugins/deny-risk-commands/index.js` 第 67–89 行、三个 profile 的 `package.json` 均为
+      `link:E:/DeepSeek_Harness/plugins/deny-risk-commands`）；裁决行见 `docs/decisions.md` 2026-12-10。
+      **实跑**（本机 pwsh，同日）：`dsh-rule-js-compat` 4/4、`rule-alignment` 1/1、`check-decisions-row`
+      （注入 7 文件）与 `check-decisions-log` / `check-compatibility-docs` / 矩阵 `--check` / `check-redaction`
+      全 exit 0；`riskguard-wiring-check.ps1` exit 0（四 profile 各 127 条一致、skill 镜像 == 单源）；
+      `.\test-all.ps1` 全部通过。数字与原文见 `tasks/orchestrator/DOC_ACCURACY_20261210.md` §3。
 
 ## 已知过拦（登记延后，不开新轮）
 
@@ -444,6 +469,30 @@
   （`~/.risk-guard-backup/wiring-check-task.log` 09-29 起累计 300+ 条）。**修法（已落地）**：抽取改
   格式无关的 `Get-RuleEntries`（`re|||reason` 规范化 + 正确解析 `''` 转义）+ `-Fix` 按字符偏移从后往前
   原位替换整条。密封测试扩 **T6**；回退对比：块式文件旧逻辑缺 74 / 新逻辑缺 0。
+
+- [x] **密封测试要进 CI（2026-12-10 登记并当日接线）**：`tasks/orchestrator/rg-wiring-check-sealed-test.ps1` 守的是
+  `scripts/riskguard-wiring-check.ps1`（每 5 分钟 `-Fix` 覆盖生产副本的热脚本），但它此前**不在 CI、也不在
+  `test-all.ps1`** —— 直接后果是 `T9e` 从 2026-12-04（cursor 适配器改「显式 allow + `failClosed: true`」）
+  起一直是红的，6 天无人发现。落地：① 整份套件接进 `test-all.ps1`（本机 69 pass / 0 fail）；
+  ② `.github/workflows/ci.yml` 的 `ps1-hook` 作业加两步 —— `python -m pip install pyyaml`（`Test-PyYaml` 缺
+  yaml 恒假会让 T3/T6 假红）+ `pwsh -File tasks/orchestrator/rg-wiring-check-sealed-test.ps1`，位置在 ps1 七套之后、
+  跨端闸门之前。**CI 侧的实际运行结果以本切片 PR 为准**（本地无法预演 GitHub runner）。
+
+- [x] **同类风险：还有哪些闸门「存在但不在执行链上」（2026-12-10 清点完毕）**：清点报告
+  `tasks/orchestrator/GATE_CHAIN_AUDIT_20261210.md`。结论：54 个候选里 40+ 在执行链上；6 个属开发期工具/手动诊断
+  （**不该进 CI**，缺的是「不参与回归」的标注）；1 个真缺口已补（`scripts/check-agent-coverage.ts` 原先
+  **没有任何入口跑它、且无条件 `exit 0`** —— 现改为「可疑未登记非 0 即 `exit 1`」并接进 `test-all.ps1`，
+  实测 `登记 14 / 可疑未登记 0`、exit 0）。**仍待决定**两条，见下。
+
+- [ ] **`assets/hooks/devin-riskguard-adapter.ps1` 现在是死代码（2026-12-10 登记，待裁）**：devin 2026-12-07 卸载，
+  PR #91 只删了巡检里的 devin 目标，适配器与 `references/windsurf-zed-warp.md` 仍在。二选一：
+  ① 保留（devin 重装即可用，代价是仓库里多一份无接线对象、且没人跑它）；② 归档到 `tasks/` 并在
+  `docs/adding-an-agent.md` 留一行「重装 devin 时从这里取」。**不要**直接删（devin 的 D2 证据链还引用它）。
+
+- [ ] **6 个「不参与回归」的脚本缺统一标注（2026-12-10 登记）**：`agent-canary.mjs` / `oracle-diff.mjs` /
+  `redos-probe.mjs` / `riskguard-heartbeat.ps1` / `check-delete-rights.ps1` / `skills/.../sync-prod.ps1`
+  都只被文档引用、不进 CI（判据见 `GATE_CHAIN_AUDIT_20261210.md` §2）。建议要么在 `docs/` 加一张
+  「不参与回归的脚本」表，要么在各文件头加一行 `@no-ci`。收益：下一个人不用再花半小时重新清点。
 
 ## agy（Antigravity CLI）相关欠账
 
@@ -577,8 +626,12 @@
 - [ ] **omp 18.22.0 的取证陷阱（已在 references 记录）**：`omp -p` 默认要审批，非交互环境直接报
   `requires approval but no interactive UI available`。复验必须带 `--auto-approve`（或 `--approval-mode=yolo`），
   否则会把「没跑起来」误读成「被拦住了」。若哪天 omp 改了默认值，本条要重新确认。
-- [ ] **Codex `hooks.json` 双注册仍未合并**（2026-11-02 起的旧账）：ps1 + `_riskguard` node 两条，每次 Bash 跑两遍。
-  结论仍是「合并无收益」，但两处脚本都要跟单源走，别只刷新一处。
+- [x] ~~**Codex `hooks.json` 双注册仍未合并**~~（2026-11-02 起的旧账，**2026-12-10 复核后作废**）：实读现网
+  `~/.codex/hooks.json`，`PreToolUse` 下只有自包含的 `~/.codex/hooks/dangerous-commands.ps1`（`Bash` 与
+  `apply_patch` 两个 matcher 各一条），2026-11-02 那条 `_riskguard` 的 `node … pre-tool-hook.ts` 已经不在；
+  `~/.codex/config.toml` 只有 `[hooks.state]` 运行态记录、无内联 `[[hooks.PreToolUse]]`。即**「每次 Bash 跑两遍」
+  已不成立**，本条不再需要跟；保留行只为说明 2026-11-02 的「保留两条作冗余」裁决已被接线收敛取代，
+  别再照它去两处刷新同一个脚本（判据与改法见上方「文档过期」条）。
 
 - [ ] **Devin 3000.14.30821：dangerous 模式依旧绕过 hook（2026-11-21 复验）**：`devin -p` 带
   `--respect-workspace-trust false --permission-mode dangerous` 时 `git reset --hard HEAD` 真的执行了

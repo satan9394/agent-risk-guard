@@ -76,6 +76,23 @@ if ($LASTEXITCODE -ne 0) {
 }
 Write-Output ""
 
+# ============ 已装 Agent 的「未登记」覆盖扫描 ============
+# 2026-12-10 接入：脚本自 2026-12-04 就在仓库里，但**没有任何执行入口调用它**（不在 CI、也不在
+# test-all），而且它以 `exit 0` 收尾 —— 一个永远绿的检查等于没有检查。现在「可疑未登记」非 0
+# 即 exit 1（判据：`~/AppData/Local/Programs` 与 `~/.config` 下名字像 Agent、却既没登记也没写进
+# KNOWN_UNREGISTERED 的目录），由本入口兜住；装了新 Agent 却没接线时会在这里被点名。
+Write-Output "=== agent coverage (installed vs compatibility.json) ==="
+$covOut = node "$ROOT\scripts\check-agent-coverage.ts" 2>&1
+$covCode = $LASTEXITCODE
+$covOut | Select-Object -Last 1
+if ($covCode -ne 0) {
+    Write-Output "❌ agent coverage FAILED"
+    $script:fails++
+} else {
+    Write-Output "✅ agent coverage PASS"
+}
+Write-Output ""
+
 # ============ hook 判定回归（D3：真实 spawn；ps1 五套 + sh 四套）============
 # 套件来源 = **仓库内** `skills/agent-risk-guard/tests/`，与 CI 用的是同一份、同一位置。
 # （改动前这里指向仓库外的 `..\agent-risk-guard-audit\tests\`；那个树不在 git 里，CI checkout 拿不到，
@@ -125,6 +142,23 @@ if ($shFailed) {
     $script:fails++
 } else {
     Write-Output "✅ hook sh PASS"
+}
+Write-Output ""
+
+# ============ 生产接线巡检的密封测试（假 USERPROFILE，绝不碰生产面）============
+# 2026-12-10 加入：这个套件此前**不在任何自动入口里**（不在 CI，也不在 test-all），
+# 于是 `T9e` 自 2026-12-04 改 failClosed 起一直是红的而无人发现（断言没跟着改）。
+# 它守的 `scripts/riskguard-wiring-check.ps1` 是每 5 分钟会 `-Fix` 覆盖生产副本的热脚本。
+Write-Output "=== wiring-check sealed test (T1-T12, fake USERPROFILE) ==="
+$sealedPath = Join-Path $ROOT 'tasks\orchestrator\rg-wiring-check-sealed-test.ps1'
+$sealedOut = & pwsh -NoProfile -ExecutionPolicy Bypass -File $sealedPath 2>&1
+$sealedCode = $LASTEXITCODE
+Write-Output ($sealedOut | Select-Object -Last 1)
+if ($sealedCode -ne 0) {
+    Write-Output "❌ wiring-check sealed test FAILED"
+    $script:fails++
+} else {
+    Write-Output "✅ wiring-check sealed test PASS"
 }
 Write-Output ""
 

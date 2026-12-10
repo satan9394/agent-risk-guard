@@ -249,7 +249,7 @@ $j9 = Get-Content $c9 -Raw -Encoding UTF8 | ConvertFrom-Json
 $e9 = @($j9.hooks.preToolUse)[0]
 Assert 'T9c schema version is 1' ($j9.version -eq 1)
 Assert 'T9d matcher covers Shell + Delete' (($e9.matcher -match 'Shell') -and ($e9.matcher -match 'Delete'))
-Assert 'T9e failClosed is false (ps1 allow = empty stdout)' ($e9.failClosed -eq $false)
+Assert 'T9e failClosed is true (adapter emits explicit allow since 2026-12-04)' ($e9.failClosed -eq $true)
 Assert 'T9f timeout >= 10s' ([int]$e9.timeout -ge 10)
 Assert 'T9g command points at the cursor adapter' ($e9.command -match 'cursor-riskguard-adapter\.ps1')
 Assert 'T9h ps1 copy restored into cursor hooks dir' (Test-Path (Join-Path $h9 '.cursor\hooks\dangerous-commands.ps1'))
@@ -278,6 +278,30 @@ $null = Invoke-WC $h11 'powershell' -Fix
 $bk11 = Join-Path $h11 '.risk-guard-backup\riskguard-wiring-check'
 Assert 'T11a invalid config left byte-identical' ((Get-Content $c11 -Raw -Encoding UTF8) -eq $badCfg)
 Assert 'T11b no cursor backup written (fix path not taken)' (-not (Test-Path $bk11) -or @(Get-ChildItem $bk11 -Filter '*cursor-hooks.json*' -ErrorAction SilentlyContinue).Count -eq 0)
+
+# ---------- T12: ps1 副本只有行尾不同（LF vs CRLF）时不算漂移（2026-12-10）----------
+# 回归背景：`.gitattributes` 把 `*.ps1` 规范成 CRLF（检出时改写），而 installer 写出的部署副本是 LF。
+# 旧判据用字节哈希，于是每次新装/升级后巡检都报 `[!!] ps1: …`，直到 5 分钟后的 `-Fix` 覆盖回 CRLF 才转绿
+# ——纯假警报。现改为忽略 CRLF/LF 的内容哈希；本用例同时钉住「真漂移仍然要报」。
+Write-Host "`n== T12: LF-only ps1 copy is not drift; real content change still is ==" -ForegroundColor Cyan
+$tmp12 = New-FakeHome ('fake-t12-' + (Get-Date -Format 'HHmmssfff')); $h12 = $tmp12[0]
+$null = Invoke-WC $h12 'powershell' -Fix
+$p12 = Join-Path $h12 '.claude\hooks\dangerous-commands.ps1'
+Assert 'T12 pre: ps1 copy exists after -Fix' (Test-Path $p12)
+$b12 = [IO.File]::ReadAllBytes($p12)
+$lf12 = [System.Collections.Generic.List[byte]]::new()
+for ($i = 0; $i -lt $b12.Length; $i++) {
+  if ($b12[$i] -eq 0x0D -and ($i + 1) -lt $b12.Length -and $b12[$i + 1] -eq 0x0A) { continue }
+  $lf12.Add($b12[$i])
+}
+[IO.File]::WriteAllBytes($p12, $lf12.ToArray())
+Assert 'T12 pre: the rewritten copy really is smaller (LF only)' ($lf12.Count -lt $b12.Length)
+$o12 = Invoke-WC $h12 'powershell'
+Assert 'T12a LF-only copy not reported as drift' (($o12 -match '\[OK\][^\n]*ps1: claude hooks') -and -not ($o12 -match '\[!!\][^\n]*ps1: claude hooks'))
+[IO.File]::AppendAllText($p12, "`n# drift-probe", [Text.UTF8Encoding]::new($false))
+$o12b = Invoke-WC $h12 'powershell'
+Assert 'T12b real content drift still reported' ($o12b -match '\[!!\][^\n]*ps1: claude hooks')
+Assert 'T12c -Fix heals it back to the single source' ((Invoke-WC $h12 'powershell' -Fix) -and -not ((Invoke-WC $h12 'powershell') -match '\[!!\][^\n]*ps1: claude hooks'))
 
 Write-Host "`n===== sealed test total: $($script:pass) pass / $($script:fail) fail =====" -ForegroundColor Cyan
 if ($script:fail -gt 0) { exit 1 }

@@ -96,4 +96,7 @@ if (suspicious.length) {
 }
 
 console.log(`\n登记 ${registered.length} 个；未找到落点 ${missing} 个；可疑未登记 ${suspicious.length} 个`);
-process.exit(0);
+// 2026-12-10：此前无条件 `exit 0` —— 一个「永远绿」的检查等于没有检查，且它自 2026-12-04 起
+// **不在任何执行入口**（不在 CI、也不在 test-all）。现在「可疑未登记」非 0 即 exit 1，
+// 由 `test-all.ps1` 兜住（本地机器才装了 Agent，CI runner 上 HOME/LOCAL 里没有这些目录，恒 0）。
+process.exit(suspicious.length > 0 ? 1 : 0);
