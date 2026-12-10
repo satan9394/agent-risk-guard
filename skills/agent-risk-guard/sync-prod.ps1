@@ -1,4 +1,5 @@
-﻿# sync-prod.ps1 — 生产部署入口（薄封装）
+﻿# @no-ci one-off evidence / manual tool - NOT part of the regression chain (see docs/SCRIPTS-NOT-IN-REGRESSION.md)
+# sync-prod.ps1 — 生产部署入口（薄封装）
 #
 # 2026-09-19 重写：本脚本原先自己实现「DSH patch 追加 + hook 覆盖」，与
 # scripts/riskguard-wiring-check.ps1 职责重叠且已过时，实测有两个真实缺陷：
