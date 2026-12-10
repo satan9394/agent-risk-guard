@@ -100,9 +100,26 @@ Write-Check '单源 copilot 适配器存在' (Test-Path $srcCopilotAdapter) $src
 Write-Check '单源 grok 适配器存在' (Test-Path $srcGrokAdapter) $srcGrokAdapter
 if (-not (Test-Path $srcPs1) -or -not (Test-Path $srcPs1Agy) -or -not (Test-Path $srcOc) -or -not (Test-Path $srcDsh) -or -not (Test-Path $srcBridge) -or -not (Test-Path $srcPiExt) -or -not (Test-Path $srcSh) -or -not (Test-Path $srcCursorAdapter) -or -not (Test-Path $srcCopilotAdapter) -or -not (Test-Path $srcGrokAdapter)) { exit 2 }
 
-function Test-Hash([string]$expected, [string]$path) {
-  if (-not (Test-Path $path)) { return $false }
-  return ((Get-FileHash $path -Algorithm SHA256).Hash -eq $expected)
+# 2026-12-10：ps1/ts 副本的判据从「字节哈希」改为「忽略 CRLF/LF 的内容哈希」。
+# 原因（`docs/TODO.md` 2026-12-04「巡检的哈希一致对换行敏感」）：`.gitattributes` 把 `*.ps1` 规范成
+# CRLF（检出时改写），而 installer 写出的部署副本是 LF —— 内容逐行相同、字节差恰好等于行数，于是每次
+# 新装/升级后巡检都报 `[!!] ps1: …`，直到 5 分钟后的 `-Fix` 用单源（CRLF）覆盖回来才转绿。
+# 那是纯假警报（门禁行为不变，人却白查一轮）。归一化只抹掉 CR 字节、**不动任何其它字节**，
+# 所以真正的漂移（少一条规则、多一行、改一个字）仍然对不上。
+function Get-NormHash([string]$path) {
+  $bytes = [System.IO.File]::ReadAllBytes($path)
+  $out = [System.Collections.Generic.List[byte]]::new()
+  for ($i = 0; $i -lt $bytes.Length; $i++) {
+    if ($bytes[$i] -eq 0x0D -and ($i + 1) -lt $bytes.Length -and $bytes[$i + 1] -eq 0x0A) { continue }
+    $out.Add($bytes[$i])
+  }
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  return [BitConverter]::ToString($sha.ComputeHash($out.ToArray())).Replace('-', '')
+}
+
+function Test-SameContent([string]$source, [string]$dest) {
+  if (-not (Test-Path $source) -or -not (Test-Path $dest)) { return $false }
+  return ((Get-NormHash $source) -eq (Get-NormHash $dest))
 }
 
 # ---- 1. ps1 生产 hook vs 各自的单源 ----
@@ -141,16 +158,15 @@ $ps1Targets = @(
   @{ dest = (Join-Path $userHome '.grok\hooks\grok-riskguard-adapter.ps1');            src = $srcGrokAdapter; label = 'grok adapter' }
 )
 foreach ($t in $ps1Targets) {
-  $ok = Test-Hash (Get-FileHash $t.src -Algorithm SHA256).Hash $t.dest
+  $ok = Test-SameContent $t.src $t.dest
   Write-Check ("ps1: " + $t.label) $ok $t.dest
   if (-not $ok) { Restore-Single-Source $t.dest $t.src $t.label }
 }
 
 # ---- 2. opencode 生产插件 vs 单源 ----
 Write-Host "`n[opencode 插件]"
-$hashOc = (Get-FileHash $srcOc -Algorithm SHA256).Hash
 $ocDest = Join-Path $userHome '.config\opencode\plugins\agent-risk-guard.ts'
-$ok = Test-Hash $hashOc $ocDest
+$ok = Test-SameContent $srcOc $ocDest
 Write-Check 'opencode 插件 hash 一致' $ok $ocDest
 if (-not $ok) { Restore-Single-Source $ocDest $srcOc 'opencode' }
 # opencode.json 注册检查（V1/V2 形态分流）
@@ -471,17 +487,8 @@ $srcSkill = Join-Path $repo 'skills\agent-risk-guard'
 $liveSkill = Join-Path $userHome '.claude\skills\custom\agent-risk-guard-audit'
 # skill 是**镜像**：按内容比对、忽略行尾差异。
 # 理由：仓库工作区的 EOL 是 git 产物（`.gitattributes` 的 `eol=crlf` 会在 checkout 时重写），
-# 要求镜像跟随它没有意义 —— 生产 hook 那几段才需要字节级严格比对。
-function Get-NormHash([string]$path) {
-  $bytes = [System.IO.File]::ReadAllBytes($path)
-  $out = [System.Collections.Generic.List[byte]]::new()
-  for ($i = 0; $i -lt $bytes.Length; $i++) {
-    if ($bytes[$i] -eq 0x0D -and ($i + 1) -lt $bytes.Length -and $bytes[$i + 1] -eq 0x0A) { continue }
-    $out.Add($bytes[$i])
-  }
-  $sha = [System.Security.Cryptography.SHA256]::Create()
-  return [BitConverter]::ToString($sha.ComputeHash($out.ToArray())).Replace('-', '')
-}
+# 要求镜像跟随它没有意义。
+# 2026-12-10：`Get-NormHash` 已上移到文件头部（与 ps1/ts 副本比对共用同一份实现），这里不再重复定义。
 # ---- 4a. skill 内镜像 == assets 生产单源（必须先于 4b，见上方说明）----
 # 2026-09-23：本段此前**只比 ps1 一个文件**，其余镜像全靠人工记忆，于是三处同型漂移并存
 # 而巡检报绿：
@@ -977,7 +984,7 @@ $rgTargets = @(
   @{ dest = (Join-Path $rgHome 'dangerous-commands.sh');  src = $srcSh;     label = 'shared sh engine' }
 )
 foreach ($t in $rgTargets) {
-  $ok = Test-Hash (Get-FileHash $t.src -Algorithm SHA256).Hash $t.dest
+  $ok = Test-SameContent $t.src $t.dest
   Write-Check ("shared: " + $t.label) $ok $t.dest
   if (-not $ok) { Restore-Single-Source $t.dest $t.src $t.label }
 }
@@ -989,7 +996,7 @@ $extTargets = @(
   @{ dest = $ompDest; label = 'omp extension' }
 )
 foreach ($t in $extTargets) {
-  $ok = Test-Hash (Get-FileHash $srcPiExt -Algorithm SHA256).Hash $t.dest
+  $ok = Test-SameContent $srcPiExt $t.dest
   Write-Check ("extension: " + $t.label) $ok $t.dest
   if (-not $ok) { Restore-Single-Source $t.dest $srcPiExt $t.label }
 }

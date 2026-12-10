@@ -174,6 +174,18 @@ jobs:
           if ($failed.Count -gt 0) { Write-Host "FAILED: $($failed -join '; ')"; exit 1 }
           Write-Host "ps1 + agy + stdin-encoding suites: $($suites.Count)/$($suites.Count) green on both engines, counts identical"
 
+      # 密封测试（2026-12-10 新增）：此前它**不在任何执行链上** —— 既不在 CI，也不在 test-all.ps1，
+      # 于是 T9e 自 2026-12-04（cursor 适配器改「显式 allow + failClosed: true」）起一直是红的而无人发现。
+      # 它守的是 scripts/riskguard-wiring-check.ps1：那条每 5 分钟 `-Fix` 覆盖生产副本的热脚本。
+      # 依赖 PyYAML：脚本用 yaml 判「-Fix 后的 patch 语法合法」，缺 yaml 时 Test-PyYaml 恒返回假 → T3/T6 假红。
+      - name: Install PyYAML (sealed test validates patched YAML)
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check --no-input pyyaml
+
+      - name: Run wiring-check sealed test (T1-T12, fake USERPROFILE)
+        shell: pwsh
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tasks/orchestrator/rg-wiring-check-sealed-test.ps1
+
       # 跨端一致性闸门（2026-09-27 新增）：它需要**两端同时在场**，所以必须挂在有 ps1 端的作业上。
       # 背景：此前它只在开发者的 Windows 机器上跑过；Linux/macOS 作业里会 SKIP，而 SKIP 与 PASS 在
       # CI 摘要里同色 → 「跨端一致性从未验证」被一片绿色掩盖（正是 sh 端 join bug 能溜过去的原因）。

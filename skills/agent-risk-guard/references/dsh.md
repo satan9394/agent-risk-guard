@@ -74,8 +74,15 @@ cmd /c | pwsh/powershell -Command 内嵌删除
 ### 规则必须是 JS 正则（本轮真实故障，已修）
 
 DSH 的 `deny-risk-commands` 插件用 **JS** `new RegExp(rule.re, 'i')` 逐条编译
-`config.rules`。JS **不支持 PCRE 内联标志**（`(?m)` / `(?s)` / `(?i)`），**一条规则写错就
-让整个 `apply()` 抛错 → 插件整行不激活 → 删除门禁静默失效（fail-open）**。
+`config.rules`。JS **不支持 PCRE 内联标志**（`(?m)` / `(?s)` / `(?i)`）；2026-11-12 那一版是裸
+`new RegExp`，**一条规则写错就让整个 `apply()` 抛错 → 插件整行不激活 → 删除门禁静默失效（fail-open）**。
+
+> **2026-12-10 复核（失败语义已变，结论未变）**：现行插件
+> `E:\DeepSeek_Harness\plugins\deny-risk-commands\index.js`（web / headless / acp 三个 profile 均以
+> `link:` 指向它，改源码即生效）的 `apply()` 已改为逐条 `try/catch`，并把**开头**的 `(?ims)` 转成 JS flag：
+> 一条坏规则只跳过该条并打 `rule skipped (invalid pattern …)` 告警，**不再连坐整个插件**。
+> 但被跳过的那条规则本身就是 fail-open，所以闸门仍按**裸** `new RegExp(re, 'i')` 判定，
+> 「行首锚点写 `(?:^|[\r\n])`」的写法约定继续有效。
 
 - 现场报错（`E:\DeepSeek_Harness\.dsh-daily\logs\dsh-2026_11_12.err.log`）：
   `dsh: warning: 1 entry did not activate` +
@@ -98,20 +105,26 @@ DSH 的 `deny-risk-commands` 插件用 **JS** `new RegExp(rule.re, 'i')` 逐条�
 
 ### ops-ptc 模式的覆盖面（本机默认 preset）
 
-`dsh-ops` 的 `ops-ptc` preset 会把官方 read/glob/grep 换成 `ops_*`，shell 侧有两个不同来源，**门禁只认其中一个**：
+`dsh-ops` 的 `ops-ptc` preset 会把官方 read/glob/grep 换成 `ops_*`，shell 侧有两个不同来源。**判据自 2026-11-12 起是结构性的**：
+插件不再按工具白名单认 `pwsh`/`bash`，而是「参数里有字符串 `command` 就按执行器处理」，例外表默认只有
+`str_replace_editor`（它的 `command` 是编辑动作名）——依据 `E:\DeepSeek_Harness\plugins\deny-risk-commands\index.js`
+的 `isShellCall()` / `DEFAULT_NON_SHELL_TOOLS`（2026-12-10 复核）。
 
 | 工具 | 谁发布 | 命令参数 | 过 `tools/pre-execute` 时 `exec.name` | 本仓库限制规则是否生效 |
 |---|---|---|---|---|
 | `pwsh` | 宿主 `@deepseek-ai/dsh-tool-pwsh` | `command` | `pwsh` | ✅ 生效 |
 | `bash` | 宿主 `@deepseek-ai/dsh-tool-bash`（Windows 默认 disabled） | `command` | `bash` | ✅ 生效 |
-| `ops_bash` | `dsh-ops`（自带 MSYS bash） | `command` | `ops_bash` | ❌ **不生效**（插件只匹配 `pwsh`/`bash`） |
+| `ops_bash` | `dsh-ops`（自带 MSYS bash） | `command` | `ops_bash` | ✅ **生效**（结构性判据，已不是缺口） |
 
 - **PTC 内层调用仍过闸**：`run_code` 里 `tools.pwsh({command})` 走的是同一个工具管线
   （`@deepseek-ai/dsh-tools` 的 `pipeline.js` 在派发前 `ctx.waterfall(..., 'tools/pre-execute', exec, ...)`），
   工具名保持 `pwsh`，所以 PTC 不构成绕过。
-- **唯一的缺口是 `ops_bash`**：它是另一个工具名，插件白名单里没有。本机 `~/.dsh/profiles/web/cordis.patch.yml`
-  已按此规避——`dsh-ops` 的 `global.bash: false`（不发布 `ops_bash`）+ `hidePwsh: false`（保留官方 `pwsh`），
-  `agent-preset-registry.selectedDefault: ops-ptc` 仍指向 ops-ptc。**改动这三项中的任何一项前先确认门禁认得新工具名。**
+- **`ops_bash` 已从缺口里划掉（2026-11-12 补判据，2026-12-10 复核）**：原先插件只认 `pwsh`/`bash` 两个工具名，
+  dsh-ops 发布 `ops_bash` 时不过闸；现按结构性判据覆盖，16 条用例矩阵（含 `ops_bash`、`pwsh_persistent`、
+  未知同名工具、编辑器误杀）全 PASS，见 `docs/TODO.md`「dsh-ops 的 `ops_bash` 白名单缺口」。
+  本机 `~/.dsh/profiles/web/cordis.patch.yml` 仍是 `dsh-ops` 的 `global.bash: false`（不发布 `ops_bash`）+
+  `hidePwsh: false`，**但现在这只是本机的选择、不再是绕开缺口的规避手段**；改这几项之前仍要跑一次巡检。
+  仍未取的证据：一次真跑 `ops_bash` 的拒/放原始输出（`docs/TODO.md` 同日条目已登记）。
 - 实证（0.2.2-rc.2，headless profile，2026-11-12）：`pwsh` 调 `git reset --hard HEAD` 返回
   `Error: 高危：git reset --hard 丢弃工作区改动`、脏改动保留；同会话 `git status --short` 正常返回 ` M tracked.txt`。
 

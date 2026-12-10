@@ -40,8 +40,40 @@
   WorkBuddy 与其余 Agent 同判：删除类一律 deny，合规删除走回收站写法。真实部署后实测四条路径全 deny、
   无害命令 allow、回收站写法 allow；`doctor` 14 PASS，`workbuddy-injection.test.ts` 3/3。
 
+### Docs
+
+- **三处「文档过期」纠偏（2026-12-10，零规则 / 零引擎 / 零断言改动）**。① 五个文件原先统一写着
+  「一条坏正则让整个 `apply()` 抛错、插件整行不激活」：`assets/dsh/deny-risk-commands.patch.yml` 及其
+  `skills/agent-risk-guard/assets/dsh/` 逐字镜像、`skills/agent-risk-guard/references/dsh.md`、
+  `packages/installer/src/deploy.ts` 注释、`tests/adversarial/dsh-rule-js-compat.test.ts` 头注释与断言文案。
+  实读 `plugins/deny-risk-commands/index.js`（web / headless / acp 三个 profile 均 `link:` 指向它）：
+  `buildRegExp()` 把**开头**的 `(?ims)` 转成 JS flag，`apply()` 逐条 `try/catch`，坏规则只跳过该条并打
+  `rule skipped (invalid pattern …)` 告警 —— **不连坐整个插件**，已按此改写；同时保留「被跳过的那条即
+  fail-open」这条代价，闸门口径不变（仍按裸 `new RegExp(re,'i')` 判定）。② `docs/TODO.md` 的
+  「Codex `hooks.json` 双注册未合并」按磁盘事实作废：`~/.codex/hooks.json` 的 `PreToolUse` 只剩 ps1 一条
+  命令（`Bash` / `apply_patch` 两个 matcher 各一条），2026-11-02 挂的 `_riskguard` node 条目已不在，
+  `config.toml` 只有 `[hooks.state]`、无内联 `[[hooks.PreToolUse]]` ⇒ 单引擎 + 单注册面。③ `skills/agent-risk-guard/references/dsh.md`
+  的 ops-ptc 覆盖面表把 `ops_bash` 记成「❌ 不生效（插件只匹配 `pwsh`/`bash`）」，与 2026-11-12 起的结构性判据相反：
+  `isShellCall()` 只要求参数里有字符串 `command`（例外表默认只有 `str_replace_editor`），`ops_bash` 已过闸；
+  现改为 ✅ 生效，并注明 `dsh-ops` 的 `global.bash: false` 已不是规避手段、只是本机选择。历史账本
+  （2026-11-12 / 09-30 两条）按「不追改历史」保留原样，新裁决见 `docs/decisions.md` 2026-12-10。
+
 ### Fixed
 
+- **巡检「哈希一致」对换行敏感 + 密封测试 T9e 腐烂（2026-12-10）**。① `scripts/riskguard-wiring-check.ps1`
+  的 ps1/ts 副本比对用的是 `Get-FileHash` 原始字节，而 `.gitattributes` 把 `*.ps1` 规范成 CRLF、installer 写出的
+  部署副本是 LF —— 内容逐行相同却字节不等，于是每次新装/升级后巡检都报 `[!!] ps1: …`，直到 5 分钟后的 `-Fix`
+  用单源覆盖回来（2026-12-04 实测登记，纯假警报）。现把原先只给 skill 镜像用的 `Get-NormHash` 上移到文件头、
+  新增 `Test-SameContent` 并替换四处比对点；归一化只抹 CR 字节，真漂移照样报红。② 同一批发现密封测试
+  `T9e` 自 2026-12-04 起一直断言 `failClosed = false`（适配器早已改成显式 allow + `failClosed: true`），
+  根因是该套件**不在任何自动入口**——现断言改正、整份套件接进 `test-all.ps1`，并新增 **T12**（LF 副本不算漂移 /
+  真漂移仍报 / `-Fix` 能治）。证据见 `tasks/orchestrator/DOC_ACCURACY_20261210.md` §5。
+- **闸门「存在但不在执行链上」清点（2026-12-10）**。由密封测试腐烂反推：把 54 个脚本 + `scripts/*.ts`、
+  `bin/*.mjs` 逐个数「有没有入口跑它」。真缺口只有一个 —— `scripts/check-agent-coverage.ts`（2026-12-04 加）
+  既没有任何入口、又以无条件 `exit 0` 收尾，等于永远绿的检查；现改为「可疑未登记非 0 即 `exit 1`」并接进
+  `test-all.ps1`，同时把密封测试整份接进 CI（`ps1-hook` 作业加 `pip install pyyaml` + 运行 T1–T12）。
+  另有 6 个开发期工具/手动诊断确认**不该进 CI**、缺的只是标注；`devin-riskguard-adapter.ps1` 在 devin 卸载后
+  成了无接线对象的死代码，保留还是归档待裁。报告 `tasks/orchestrator/GATE_CHAIN_AUDIT_20261210.md`。
 - **`doctor` 对 WorkBuddy 委派开关的判定方向反了（2026-12-06）**。2026-12-05 关停删除委派后，
   `probeAgentRuntime('workbuddy')` 仍按 2026-09-21 的旧立场工作：「命令里没有 `RG_ALLOW_DELETE=1`
   就报 `WARNING: … (deadlock)`」。两种接线各错一次：
@@ -1243,3 +1275,25 @@ monorepo 工作区初版（内部开发基线）：M1 Core + M2 CLI 雏形 + D1 
 
 [1.0.0]: https://github.com/satan9394/agent-risk-guard/releases/tag/v1.0.0
 [0.1.0]: https://github.com/satan9394/agent-risk-guard/releases/tag/v0.1.0
+
+
+## 2026-12-07 · 接管 Kimi 会话并把 WorkBuddy 委派关停的残留收干净
+
+- **Agent**：@opencode
+- **改动**：
+  - `packages/installer/src/runtime-probe.ts`：WorkBuddy 分支的委派判定方向反转。原判据是「命令里没有 `RG_ALLOW_DELETE=1` 就报 `(deadlock)`」，两种接线各错一次——命令直指引擎时把正常接线报成缺陷；命令指向包装脚本时，整文件正则被脚本注释里的历史说明骗成「委派已开」，于是真把开关改回 `1` 也不报。现改为只看赋值行（跳过 `#` 注释），赋值成 `1` 才告警。
+  - `packages/installer/src/discovery.ts`：workbuddy 的 `notes` 改成「包装脚本 → 引擎；委派已关停，删除类一律 deny」。
+  - 新增 `packages/installer/test/runtime-probe-workbuddy.test.ts`（4 条方向断言：正确接线无委派行 / 脚本改回 1 必报 / 命令塞回前缀必报 / 引擎直连不得误报），并挂进 `test-all.ps1`。
+  - 文档同向：`CHANGELOG.md`、`docs/TODO.md`、`docs/decisions.md`（B 表补 2026-12-06 一行）、`README.md`、`skills/agent-risk-guard/SKILL.md`、`references/agent-matrix.md`、`references/workbuddy.md`、`docs/adding-an-agent.md` §2.4、`packages/installer/compatibility.json`（notes / conditionalAvailability / componentInventory.version 5.9.3→5.12.3）。
+  - 证据目录 `tasks/orchestrator/workbuddy-probe-fix-20261206/`：`gates.txt`（17 条闸门）、`capture-gates.py`、`rollback-compare.py` + `rollback-vs-new.txt`（回退对照）、`verbose-workbuddy.py`（含 `--selftest`）、`wb-cmd-del-probe.py`。
+  - 裁决：`verification.windows` 的 D3 证据归属判给 2026-12-05 / 5.12.3（该会话 hook 日志有 `git reset --hard`、`shred` 两条 deny + 多条 allow，满足硬约束 5），2026-09-28 的会话按历史归档；仍不升 D4。
+- **验证**：
+  - 新测试 `pass 4 / fail 0`；`node --test packages/installer/test/` `pass 62 / fail 0`；`tests/adapter/workbuddy-injection.test.ts` `pass 3 / fail 0`。
+  - 回退实测（不是推断）：把 `runtime-probe.ts` 换回关停前的实现，新测试 **pass 1 / fail 3**（②③④ 红，① 因旧实现被注释骗成「委派已开」而恰好绿），还原后 sha256 一致；脚本可复跑，跑两遍 + 脱敏后 `rollback-vs-new.txt` 哈希相同。
+  - `doctor` 14 PASS / 0 WARN / 0 FAIL；`doctor --verbose` 的 workbuddy 段 8 行、0 行提到 `RG_ALLOW_DELETE`；`verbose-workbuddy.py --selftest` 4 条演练全 PASS（空段 / doctor 非零 / 有告警都判红）。
+  - 范围自证：`git diff --stat` 对规则单源 `deploy.ts`、四个引擎、`tests/adversarial` 与 `packages/core/test`（语料）均为空。
+  - 本地 `test-all.ps1` 全量：ps1 七套（148/148、20/20、32/32、59/59、119/119、28/28、6/6）、pwsh 七套同值、sh 四套（171/171、40/40、208/208、34/34）全通过。
+  - CI：#83 / #84 / #85（12-06 的文档收口三批）、#87 / #88 / #89 / #90（委派方向纠偏与证据硬化四批）均全绿后合并。
+- **待办**：
+  - 平台层事实仍未取：WorkBuddy 工具层是否仍拒绝 `cmd.exe`、沙箱是否仍禁 `Add-Type` / `New-Object -ComObject` / `Reflection`——需要人开 GUI 跑一次真实会话，文档里按「未验证」写。
+  - 工作区有一处不属于本批的未提交改动 `scripts/register-wiring-check-task.ps1`（另一会话的 S4U 登录类型，任务计划闪窗修复），保留未动。

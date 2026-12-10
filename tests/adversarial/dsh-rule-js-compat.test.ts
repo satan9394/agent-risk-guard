@@ -4,8 +4,17 @@
  * 背景（2026-11-12 本机实测，DSH 0.2.2-rc.2）：
  *   DSH 的 deny-risk-commands 插件用 JS `new RegExp(rule.re, 'i')` 逐条编译
  *   `cordis.patch.yml` 里 `config.rules` 的每条规则。JS 不支持 PCRE 的内联标志
- *   `(?m)` / `(?s)`，一条规则写错就会让整个 `apply()` 抛错 → 插件整行不激活
- *   （启动日志 `dsh: warning: 1 entry did not activate`），**删除门禁静默失效（fail-open）**。
+ *   `(?m)` / `(?s)`；当时插件是裸 `new RegExp`，一条规则写错就让整个 `apply()` 抛错
+ *   → 插件整行不激活（启动日志 `dsh: warning: 1 entry did not activate`），
+ *   **删除门禁静默失效（fail-open）**。
+ *
+ * 2026-12-10 复核现行插件（`E:\DeepSeek_Harness\plugins\deny-risk-commands\index.js`，
+ *   web / headless / acp 三个 profile 都以 `link:` 指向它）：`apply()` 已改为逐条
+ *   try/catch，并把开头的 `(?ims)` 转成 JS flag —— 一条坏规则只跳过该条并打
+ *   `rule skipped (invalid pattern …)` 告警，**不再连坐整个插件**。
+ *   闸门口径不变：被跳过的那条规则本身就是 fail-open，所以规则集仍必须整体通过
+ *   **裸 `new RegExp(re, 'i')`** 编译（插件那层前缀转换不能当兜底，否则同一份规则
+ *   下发给 Claude Code filter matcher / OpenCode 插件时仍会炸）。
  *   实测原始报错（E:\DeepSeek_Harness\.dsh-daily\logs\dsh-2026_11_12.err.log）：
  *     deny-risk-commands (deny-risk-commands): SyntaxError: Invalid regular expression:
  *     /(?m)^\s*\*\*\*\s*(?:Delete File|Move to):/i: Invalid group
@@ -44,7 +53,7 @@ function assertAllCompile(rules: string[], source: string): void {
       bad.push(`  ${re}\n    → ${(error as Error).message}`);
     }
   }
-  assert.equal(bad.length, 0, `${source}：${bad.length}/${rules.length} 条规则无法被 JS new RegExp 编译（DSH 插件会整行不激活 → 门禁 fail-open）:\n${bad.join('\n')}`);
+  assert.equal(bad.length, 0, `${source}：${bad.length}/${rules.length} 条规则无法被 JS new RegExp 编译（DSH 插件会跳过该条 → 该条 fail-open，其余宿主同样炸）:\n${bad.join('\n')}`);
 }
 
 test('DSH patch：每条规则都能被 JS new RegExp(re, "i") 编译', () => {
